@@ -12,6 +12,7 @@ components:
 resources:
   - ./authelia/ks.yaml
   - ./authentik/ks.yaml
+  - ./keycloak/ks.yaml
   - ./lldap/ks.yaml
   - ./pocket-id/ks.yaml
   - ./rauthy/ks.yaml

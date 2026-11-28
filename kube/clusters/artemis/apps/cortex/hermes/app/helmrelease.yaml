@@ -202,7 +202,7 @@ spec:
               TERMINAL_MAX_FOREGROUND_TIMEOUT: "1800"
               HERMES_DASHBOARD: "1"
               HERMES_DASHBOARD_PUBLIC_URL: https://hermes.dcunha.io
-              HERMES_DASHBOARD_OIDC_ISSUER: https://id.dcunha.io
+              HERMES_DASHBOARD_OIDC_ISSUER: https://keycloak.dcunha.io/realms/dcunha
               HERMES_DASHBOARD_OIDC_CLIENT_ID: hermes
               HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
                 valueFrom:
@@ -279,6 +279,8 @@ spec:
               key: agentgateway
           - extract:
               key: hermes
+          - extract:
+              key: keycloak
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
@@ -286,7 +288,7 @@ spec:
           template:
             data:
               AGENTGATEWAY_API_KEY: "{{ .KEY_HERMES }}"
-              HERMES_DASHBOARD_OIDC_CLIENT_SECRET: "{{ .HERMES_OIDC_CLIENT_SECRET }}"
+              HERMES_DASHBOARD_OIDC_CLIENT_SECRET: "{{ .HERMES_CLIENT_SECRET }}"
               MEMINI_API_KEY: "{{ .MEMINI_API_KEY }}"
               API_SERVER_KEY: "{{ .API_SERVER_KEY }}"
               FORGEJO_PAT: "{{ .DUSK_BOT_CLUSTER_TOKEN }}"

@@ -1,0 +1,138 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: keycloak
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: keycloak
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+    controllers:
+      keycloak:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: quay.io/keycloak/keycloak
+              tag: 26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+            args:
+              - start
+            env:
+              KC_CACHE: local
+              KC_DB: postgres
+              KC_DB_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: keycloak-postgres
+                    key: POSTGRES_PASSWORD
+              KC_DB_URL_DATABASE:
+                valueFrom:
+                  secretKeyRef:
+                    name: keycloak-postgres
+                    key: POSTGRES_DATABASE
+              KC_DB_URL_HOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: keycloak-postgres
+                    key: POSTGRES_HOST
+              KC_DB_URL_PORT:
+                valueFrom:
+                  secretKeyRef:
+                    name: keycloak-postgres
+                    key: POSTGRES_PORT
+              KC_DB_URL_PROPERTIES: "?sslmode=verify-full&sslrootcert=/var/run/secrets/postgres-server-ca/ca.crt"
+              KC_DB_USERNAME:
+                valueFrom:
+                  secretKeyRef:
+                    name: keycloak-postgres
+                    key: POSTGRES_USERNAME
+              KC_HEALTH_ENABLED: "true"
+              KC_HOSTNAME: https://keycloak.dcunha.io
+              KC_HTTP_ENABLED: "true"
+              KC_HTTP_MANAGEMENT_PORT: &management 9000
+              KC_HTTP_PORT: &port 8080
+              KC_PROXY_HEADERS: xforwarded
+            envFrom:
+              - secretRef:
+                  name: keycloak
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health/live
+                    port: *management
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health/ready
+                    port: *management
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health/started
+                    port: *management
+                  periodSeconds: 5
+                  timeoutSeconds: 5
+                  failureThreshold: 60
+            resources:
+              requests:
+                cpu: 100m
+                memory: 768Mi
+              limits:
+                memory: 1Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false
+              capabilities:
+                drop:
+                  - ALL
+    externalSecrets:
+      env:
+        forceRename: keycloak
+        dataFrom:
+          - extract:
+              key: keycloak
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+    route:
+      app:
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            url: https://keycloak.dcunha.io/realms/dcunha/.well-known/openid-configuration
+            conditions: ["[STATUS] == 200"]
+        hostnames:
+          - keycloak.dcunha.io
+        parentRefs:
+          - name: edge-gateway
+            namespace: network
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+          management:
+            port: *management

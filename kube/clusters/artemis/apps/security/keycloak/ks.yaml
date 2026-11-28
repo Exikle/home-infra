@@ -1,0 +1,44 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: keycloak
+spec:
+  targetNamespace: security
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: keycloak
+  path: ./kube/clusters/artemis/apps/security/keycloak/app
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: keycloak
+  interval: 1h
+  components:
+    - ../../../../components/postgres/app
+  postBuild:
+    substitute:
+      APP: keycloak
+  wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: keycloak-config
+spec:
+  targetNamespace: security
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: keycloak
+  path: ./kube/clusters/artemis/apps/security/keycloak/config
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: keycloak
+  interval: 1h
+  dependsOn:
+    - name: keycloak
+  wait: true
+  force: true
