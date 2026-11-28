@@ -1,0 +1,35 @@
+version: 1
+metadata:
+  name: Authentication with password and passkey
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Authentication flow
+      required: true
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    id: passkey-validation
+    identifiers:
+      name: authentication-passkey-validation
+    attrs:
+      device_classes:
+        - webauthn
+      not_configured_action: skip
+      webauthn_user_verification: preferred
+  - model: authentik_stages_identification.identificationstage
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      password_stage:
+        !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
+      user_fields:
+        - username
+        - email
+      webauthn_stage: !KeyOf passkey-validation
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    identifiers:
+      name: default-authentication-mfa-validation
+    attrs:
+      device_classes:
+        - static
+        - totp

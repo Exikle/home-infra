@@ -3,6 +3,7 @@ include_core: true
 
 exclude:
   - kube/clusters/artemis/apps/media/recyclarr/app/resources/recyclarr.yml
+  - kube/clusters/artemis/apps/security/authentik/app/resources/*.yaml
 
 overrides:
   - name: kustomize
