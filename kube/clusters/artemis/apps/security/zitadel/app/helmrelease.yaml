@@ -1,0 +1,86 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: zitadel
+  annotations:
+    postgres.dcunha.io/skip-patch: "true"
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: zitadel
+  interval: 1h
+  values:
+    annotations:
+      reloader.stakater.com/auto: "true"
+    env:
+      - name: ZITADEL_DATABASE_POSTGRES_DSN
+        valueFrom:
+          secretKeyRef:
+            name: zitadel-postgres
+            key: url
+    envVarsSecret: zitadel
+    extraVolumeMounts:
+      - name: postgres-server-ca
+        mountPath: /var/run/secrets/postgres-server-ca
+        readOnly: true
+    extraVolumes:
+      - name: postgres-server-ca
+        secret:
+          defaultMode: 0440
+          secretName: postgres-server-ca
+    gateway:
+      httpRoute:
+        enabled: true
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            url: https://zitadel.dcunha.io/debug/healthz
+            conditions: ["[STATUS] == 200"]
+        hostnames:
+          - zitadel.dcunha.io
+        parentRefs:
+          - name: edge-gateway
+            namespace: network
+    initJob:
+      command: zitadel
+    login:
+      annotations:
+        reloader.stakater.com/auto: "true"
+      gateway:
+        httpRoute:
+          enabled: true
+          hostnames:
+            - zitadel.dcunha.io
+          parentRefs:
+            - name: edge-gateway
+              namespace: network
+      resources:
+        requests:
+          cpu: 10m
+          memory: 128Mi
+        limits:
+          memory: 256Mi
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+    zitadel:
+      configmapConfig:
+        DefaultInstance:
+          LoginPolicy:
+            AllowRegister: false
+            PasswordlessType: 1
+        ExternalDomain: zitadel.dcunha.io
+        ExternalPort: 443
+        ExternalSecure: true
+        FirstInstance:
+          InstanceName: dcunha
+          Org:
+            Machine: null
+            Name: dcunha
+        TLS:
+          Enabled: false
+      masterkeySecretName: zitadel
