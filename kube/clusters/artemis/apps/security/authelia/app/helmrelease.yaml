@@ -1,0 +1,149 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: authelia
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: authelia
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+    controllers:
+      authelia:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/authelia/authelia
+              tag: 4.39.28@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54
+            env:
+              AUTHELIA_AUTHENTICATION_BACKEND_LDAP_PASSWORD_FILE: /secrets/ldap-password
+              AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE: /secrets/authelia/oidc-hmac-secret
+              AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /secrets/authelia/reset-password-jwt-secret
+              AUTHELIA_SESSION_SECRET_FILE: /secrets/authelia/session-secret
+              AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /secrets/authelia/storage-encryption-key
+              AUTHELIA_STORAGE_POSTGRES_PASSWORD_FILE: /secrets/postgres-password
+              X_AUTHELIA_CONFIG: /config/configuration.yml
+              X_AUTHELIA_CONFIG_FILTERS: template
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: &port 9091
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  periodSeconds: 5
+                  failureThreshold: 30
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    externalSecrets:
+      secrets:
+        dataFrom:
+          - extract:
+              key: authelia
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          template:
+            data:
+              grafana-client-secret-digest: "{{ .GRAFANA_CLIENT_SECRET_DIGEST }}"
+              oidc-hmac-secret: "{{ .OIDC_HMAC_SECRET }}"
+              oidc-jwks.pem: "{{ .OIDC_JWKS_PRIVATE_KEY_B64 | b64dec }}"
+              reset-password-jwt-secret: "{{ .RESET_PASSWORD_JWT_SECRET }}"
+              session-secret: "{{ .SESSION_SECRET }}"
+              storage-encryption-key: "{{ .STORAGE_ENCRYPTION_KEY }}"
+    persistence:
+      config:
+        type: configMap
+        name: authelia-config
+        advancedMounts:
+          authelia:
+            app:
+              - path: /config/configuration.yml
+                readOnly: true
+                subPath: configuration.yml
+      ldap-password:
+        type: secret
+        defaultMode: 0o440
+        name: lldap
+        advancedMounts:
+          authelia:
+            app:
+              - path: /secrets/ldap-password
+                readOnly: true
+                subPath: LLDAP_LDAP_USER_PASS
+      postgres-password:
+        type: secret
+        defaultMode: 0o440
+        name: authelia-postgres
+        advancedMounts:
+          authelia:
+            app:
+              - path: /secrets/postgres-password
+                readOnly: true
+                subPath: POSTGRES_PASSWORD
+      secrets:
+        type: secret
+        defaultMode: 0o440
+        name: authelia
+        advancedMounts:
+          authelia:
+            app:
+              - path: /secrets/authelia
+                readOnly: true
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          authelia:
+            app:
+              - path: /tmp
+    route:
+      app:
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            url: https://authelia.dcunha.io/api/health
+            conditions: ["[STATUS] == 200"]
+        hostnames:
+          - authelia.dcunha.io
+        parentRefs:
+          - name: edge-gateway
+            namespace: network
+    service:
+      app:
+        ports:
+          http:
+            port: *port
