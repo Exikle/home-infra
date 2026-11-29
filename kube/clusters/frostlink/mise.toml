@@ -250,6 +250,48 @@ mise run //:log info "Suspended" root flux-system/flux-system targets "${targets
 mise run //:log info "Now wait for the user to confirm the live deployment, then run land"
 '''
 
+[tasks.flate]
+description = "Run flate on the Flux artifact of this cluster, as CI builds it — pass flate arguments without --path"
+usage = '''
+arg "<args>" var=#true help="flate arguments, without --path. --base <rev> compares with the artifact of that revision"
+'''
+run = '''
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+build_tree() {
+    mkdir -p "$2"
+    flux build artifact --path "$1" --ignore-paths "$FLUX_ARTIFACT_IGNORE" --output "$2.tgz" >/dev/null 2>&1 \
+        || mise run //:log fatal "flux build artifact failed" path "$1"
+    tar -xzf "$2.tgz" -C "$2"
+    rm "$2.tgz"
+}
+eval "in=(${usage_args:-})"
+args=()
+base=""
+want_base=""
+for a in "${in[@]}"; do
+    if [[ -n "$want_base" ]]; then
+        base="$a"
+        want_base=""
+        continue
+    fi
+    case "$a" in
+        --base) want_base=1 ;;
+        --base=*) base="${a#--base=}" ;;
+        *) args+=("$a") ;;
+    esac
+done
+build_tree "$MISE_MONOREPO_ROOT" "$tmp/head"
+if [[ -n "$base" ]]; then
+    mkdir -p "$tmp/base-src"
+    git -C "$MISE_MONOREPO_ROOT" archive "$base" | tar -x -C "$tmp/base-src" \
+        || mise run //:log fatal "git archive failed" revision "$base"
+    build_tree "$tmp/base-src" "$tmp/base"
+    args+=(--path-orig "$tmp/base")
+fi
+flate "${args[@]}" --path "$tmp/head"
+'''
+
 [tasks.render-ks]
 hide = true
 usage = '''
@@ -266,13 +308,8 @@ if [[ "$usage_ns/$usage_ks" == "flux-system/base" ]]; then
         --kustomization-file "$MISE_CONFIG_ROOT/apps/flux-system/base/ks.yaml" --dry-run
     exit 0
 fi
-tree="$(mktemp -d)"
-trap 'rm -rf "$tree"' EXIT
-flux build artifact --path "$MISE_MONOREPO_ROOT" --ignore-paths "$FLUX_ARTIFACT_IGNORE" --output "$tree/artifact.tgz" >/dev/null 2>&1 \
-    || mise run //:log fatal "flux build artifact failed" path "$MISE_MONOREPO_ROOT"
-tar -xzf "$tree/artifact.tgz" -C "$tree"
-rm "$tree/artifact.tgz"
-FLATE_ALLOW_MISSING_KINDS=Secret flate build ks --path "$tree" --namespace "$usage_ns" --output yaml "$usage_ks"
+FLATE_ALLOW_MISSING_KINDS=Secret mise run "//${MISE_CONFIG_ROOT#"$MISE_MONOREPO_ROOT"/}:flate" \
+    build ks --no-progress --namespace "$usage_ns" --output yaml "$usage_ks"
 '''
 
 [tasks.restore-pvc]

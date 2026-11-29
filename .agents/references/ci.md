@@ -139,9 +139,10 @@ both. For a pull request, the job reads the file list of the PR from the API. Th
 base. So a diff against it also holds everything that merged since then.
 
 Then one job per picked cluster runs on the default runner image. The job installs `flate` with
-`mise-action` from the shared mise-config pin. Then it runs
-`flate build all --path kube/clusters/<cluster>` with `FLATE_ALLOW_MISSING_KINDS=Secret` and
-`FLATE_DISABLE_CHART_DIGEST_TRACKING=true`. If the render breaks, the job fails. A cluster that the
+`mise-action` from the shared mise-config pin. It removes the folder of the other cluster, as the
+Flux artifact of the cluster does. Then it runs `flate build all --path .` from the repo root, with
+`FLATE_ALLOW_MISSING_KINDS=Secret` and `FLATE_DISABLE_CHART_DIGEST_TRACKING=true`. If the render
+breaks, the job fails. A cluster that the
 change does not reach gets no render job. If the change reaches no cluster, one placeholder job,
 `Render none`, runs and skips all its steps. Forgejo creates no job at all from an empty matrix,
 and a job that `needs` it then stays `blocked` forever (seen on #3456).
@@ -158,7 +159,11 @@ the required checks pass. Before the gate, only Kritika was required, so PRs mer
 render still ran (#3441 on 2026-11-22).
 
 The render reads the git checkout, not the artifact. flate resolves every `spec.path` from the repo
-root, so this view equals what Flux gets. `FLATE_ALLOW_MISSING_KINDS=Secret` lets the render go on
+root, and from 0.8.1 it runs the `apps` ArtifactGenerator offline. So this view equals what Flux
+gets. flate needs a tree with one cluster in it. With both clusters, the two `cert-manager` app
+folders resolve to the same artifact name and the render fails. With `--path kube/clusters/<cluster>`,
+flate cannot find the `ExternalArtifact` sources. Locally, `mise run //kube/clusters/<cluster>:flate`
+builds that tree for you (`flux-validate` skill). `FLATE_ALLOW_MISSING_KINDS=Secret` lets the render go on
 when a Secret exists only in the live cluster, such as one that 1Password creates. The render
 still applies the per-cluster `valuesFrom` ConfigMaps (`app-structure.md` § Per-cluster values).
 
