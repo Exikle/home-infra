@@ -432,7 +432,7 @@ compiled order, where `template` already runs before `kubernetes`.
 ### Guard 1 — `template ANY ANY dcunha.io`, NXDOMAIN for 2+ label names
 
 Talos 1.14 applies the DHCPv4 search domain, so the `resolv.conf` of every pod now ends with
-`dcunha.io`. With `ndots:5`, a name like `postgres-rw.database.svc.cluster.local` (4 dots) goes
+`dcunha.io`. With `ndots:5`, a name like `postgres-19-rw.database.svc.cluster.local` (4 dots) goes
 through the search list before the resolver tries it as an absolute name. `<anything>.dcunha.io`
 resolved through a Cloudflare wildcard. So upstream answered `172.64.80.1` and not the ClusterIP.
 glibc callers (immich, paperless, zigbee, forgesync…) broke. busybox/musl was not affected, because
@@ -504,7 +504,7 @@ expected results are:
 | `A ghcr.io.dcunha.io`    | NXDOMAIN           |
 | `AAAA ghcr.io.dcunha.io` | NXDOMAIN           |
 
-Make sure of the result live from a glibc pod (`kubectl exec -n database postgres-1 -c postgres`).
+Make sure of the result live from a glibc pod (`kubectl exec -n database postgres-19-1 -c postgres`).
 musl images resolve names in a different way, and they hide the original class of bug.
 
 ## BGP / Control-Plane Endpoint

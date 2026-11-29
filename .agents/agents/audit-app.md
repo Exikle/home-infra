@@ -143,7 +143,7 @@ onto shared Postgres. Read both. This is what they set today:
   1Password item `postgres-artemis`. The Secret holds three DSN keys (`url`, `url_node`,
   `url_prisma`) and the discrete fields `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DATABASE`,
   `POSTGRES_USERNAME` and `POSTGRES_PASSWORD`. Every DSN points at
-  `postgres-rw.database.svc:5432` with `sslmode=verify-full`.
+  `postgres-19-rw.database.svc:5432` with `sslmode=verify-full`.
 - It also creates a `<app>-postgres` ConfigMap with `PGSSLMODE: verify-full` and `PGSSLROOTCERT`.
   The app connects with the Secret, not the ConfigMap.
 - It emits a `ResourceSetInputProvider` named `<app>-postgres`. The `postgres-tenants` ResourceSet

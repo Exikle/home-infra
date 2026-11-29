@@ -180,7 +180,7 @@ This was a file-only lint. It did **not** check:
 
 - component substitutions against the pod's real uid, controller kind, or ACL keys in another
   namespace
-- whether the app's database driver can actually authenticate against `postgres-rw`
+- whether the app's database driver can actually authenticate against `postgres-19-rw`
 - resource requests and limits against observed usage
 - what a tinyauth or OIDC gate would break among machine-to-machine callers
 - live Service ports, HTTPRoute parents, HPA targets, or backup freshness

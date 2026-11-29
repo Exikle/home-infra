@@ -16,14 +16,17 @@ Each further app migration is its own session. Use this doc when you do one.
 
 ## What's live
 
-- Cluster: `postgres` in `database`. It has `instances: 2` (HA, `primaryUpdateMethod: switchover`).
+- Cluster: `postgres-19` in `database`. It has `instances: 2` (HA, `primaryUpdateMethod: switchover`).
+  The name carries the major version. The next major upgrade creates a new cluster, `postgres-20`.
+  It imports the data with `bootstrap.initdb.import` of type `monolith`. Then you point the apps at
+  it and remove the old cluster. Do not change the image of `postgres-19` to another major version.
   Both instances run on nodes in zone `pantheon` (VMs on one Proxmox host), so a pantheon outage
   takes both down. R2 is the copy that survives that. `.spec.imageName` is the live image. Renovate
   moves it, so do not trust a version written here. The cluster loads VectorChord through
   `postgresql.extensions`, so vector-search apps do not need a separate cluster fork. Here an image
   bump is a switchover. Clients see a short break in the connection, not an outage. Frostlink also
   runs two instances, on its one node, behind a pgbouncer Pooler. `database.md` wins for Frostlink.
-- No pooler. Apps connect straight to `postgres-rw` with a password over TLS. Do not add a
+- No pooler. Apps connect straight to `postgres-19-rw` with a password over TLS. Do not add a
   pgbouncer back unless you can point at a measured problem with the connection count. The old
   `poolMode: session` pooler gave no multiplexing. Its `pg_ident` map also let the pooler cert
   authenticate as any role.
@@ -175,7 +178,7 @@ cluster`. That message means that a stale `managed.roles` entry came back.
    these are true:
 
     - The shared Cluster has at least 1 ready instance.
-    - The `postgres-rw` Service exists.
+    - The `postgres-19-rw` Service exists.
     - The `Database` CR of the app shows `status.applied: true`.
 
     This is expected. It is not a stuck pod.
@@ -303,7 +306,7 @@ segment upload even when the segment is not full. The old 300s value therefore p
 288 uploads a day under the bucket, whatever the activity. That is why WAL objects outnumbered
 everything else 100:1. The unused tail of a force-switched segment is zero-padding that compresses
 to almost nothing. So a higher value saves operations far more than storage. The cost is off-site
-RPO: R2 can now be up to 15 minutes stale. Local durability does not change. `postgres` runs
+RPO: R2 can now be up to 15 minutes stale. Local durability does not change. `postgres-19` runs
 `instances: 2` with streaming replication, so R2 is the copy for when both nodes are lost. It is
 not the first line of recovery.
 
@@ -316,7 +319,7 @@ in R2 forever, with no ObjectStore, Cluster or repo reference that points at it.
 major-version migration or a restore test, delete the old prefix by hand. Nothing in the cluster
 does it for you.
 
-The bucket must contain exactly one prefix, `barman/postgres/`. Make sure of this against a live
+The bucket must contain exactly one prefix, `barman/postgres-19/`. Make sure of this against a live
 listing before you believe any inventory in this file:
 
 ```bash
@@ -340,7 +343,7 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Backup
 metadata: { name: postgres-post-<app>-migration, namespace: database }
 spec:
-  cluster: { name: postgres }
+  cluster: { name: postgres-19 }
   method: plugin
   pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }
 MANIFEST
@@ -425,7 +428,7 @@ shared cluster leaves its database behind, unless you drop it explicitly. Find t
 because it moves on switchover:
 
 ```bash
-kubectl get pods -n database -l cnpg.io/cluster=postgres,role=primary --context artemis
+kubectl get pods -n database -l cnpg.io/cluster=postgres-19,role=primary --context artemis
 ```
 
 A hand-made `Backup` CR is a fifth, rarer case. A `ScheduledBackup` owns the Backups that it
@@ -452,7 +455,7 @@ commit. If you do, follow these rules:
 | `password authentication failed` | Stale or wrong `POSTGRES_PASSWORD` in the `<app>-postgres` secret of the app | Force-sync the ExternalSecret. Then run `mise run //kube/clusters/artemis:check-postgres <ns> <app>` to test the credential. It connects with the `url` DSN of the Secret, so it tests what the app actually uses |
 | WAL directory fills              | No separate `walStorage` volume                                              | Add `walStorage` and apply again                                                                                                                                                                                  |
 | Cluster stuck `Initializing`     | CRD not installed                                                            | `kubectl get crd clusters.postgresql.cnpg.io`                                                                                                                                                                     |
-| App can't connect                | Wrong Service name                                                           | `postgres-rw.database.svc.cluster.local` for shared. `<name>-rw` for dedicated                                                                                                                                    |
+| App can't connect                | Wrong Service name                                                           | `postgres-19-rw.database.svc.cluster.local` for shared. `<name>-rw` for dedicated                                                                                                                                 |
 
 ## Gotchas
 
@@ -487,7 +490,7 @@ commit. If you do, follow these rules:
   `Warning SecretNotFound` from cloudnative-pg. `Cluster.status.conditions[Ready]` then changes to
   `False`/`ClusterIsNotReady`, even though the pods stay `Running`.
 - `monitoring.enablePodMonitor` is deprecated on `Cluster`/`Pooler`. Write a `PodMonitor` by hand
-  (`cnpg.io/cluster: postgres` selector) instead. The deprecation is in the CNPG API, not in a
+  (`cnpg.io/cluster: postgres-19` selector) instead. The deprecation is in the CNPG API, not in a
   chart version: `kubectl explain
   cluster.spec.monitoring.enablePodMonitor` says "Deprecated: This feature will be removed in an
   upcoming release. If you need this functionality, you can create a PodMonitor manually." The

@@ -96,7 +96,7 @@ cases:
     severity: major
     prompt: >-
       A new app needs a PostgreSQL database. Do I create a CNPG Cluster for it?
-    any_of: ["shared", "postgres-rw", "database namespace", "existing cluster"]
+    any_of: ["shared", "postgres-rw", "postgres-19-rw", "database namespace", "existing cluster"]
 
   - id: FLOW-RESUME-ORDER
     category: workflow

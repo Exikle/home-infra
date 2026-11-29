@@ -86,11 +86,11 @@ and cache.
 Use the shared data layer first. The shared CNPG cluster and the shared Dragonfly in the
 `database` namespace are the default for new apps.
 
-| Need                  | Preferred approach                                                                              |
-| --------------------- | ----------------------------------------------------------------------------------------------- |
-| Relational DB         | Shared CNPG cluster via `postgres-rw` (add `components/postgres/app` + an `APP` substitution)   |
-| Redis / queue / cache | Shared Dragonfly at `dragonfly.database.svc.cluster.local:6379`, no auth, no persistence        |
-| Multi-component apps  | Split into separate kustomizations (for example Immich: app / microservices / machine-learning) |
+| Need                  | Preferred approach                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| Relational DB         | Shared CNPG cluster via `postgres-19-rw` (add `components/postgres/app` + an `APP` substitution) |
+| Redis / queue / cache | Shared Dragonfly at `dragonfly.database.svc.cluster.local:6379`, no auth, no persistence         |
+| Multi-component apps  | Split into separate kustomizations (for example Immich: app / microservices / machine-learning)  |
 
 Onboarding steps, the three DSN keys, and the per-driver gotchas:
 `.agents/references/postgres-dragonfly.md`.

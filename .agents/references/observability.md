@@ -7,7 +7,7 @@
 - Grafana is a `Grafana` CR (`observability/grafana/instance/grafana.yaml`). The operator
   reconciles it into Deployment `grafana-deployment`. It is not an app-template HelmRelease. There
   is no `GrafanaFolder` CR.
-- Grafana is stateless. Its database is the shared Postgres (`grafana` on `postgres-rw`,
+- Grafana is stateless. Its database is the shared Postgres (`grafana` on `postgres-19-rw`,
   `sslmode=verify-full`), and `/var/lib/grafana` is an `emptyDir`. There is no PVC. Everything that
   Grafana serves comes from CRDs. The admin password comes from an ExternalSecret, and users come
   from Pocket-ID OIDC. A wiped pod loses nothing. Plugins download again on start.
@@ -380,7 +380,7 @@ come from vendored rule sets.
 
 ## chaski Notification Templates
 
-`kube/clusters/artemis/apps/observability/chaski/app/helmrelease.yaml` renders every Pushover
+`kube/base/observability/chaski/app/helmrelease.yaml` renders every Pushover
 notification. Four payload shapes reach it. `route-title`, `route-message` and `route-url` send
 each shape to its templates in this order:
 
