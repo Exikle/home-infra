@@ -240,8 +240,11 @@ pulls it. In each cluster, one Flux `ArtifactGenerator`, `apps`, cuts that artif
 artifact per app. source-watcher runs it. It lives in `kube/base/flux-system/artifactgenerator.yaml`,
 and both clusters apply that same file.
 
-It uses `pathPattern: "@repo/kube/clusters/{cluster}/apps/{namespace}/{app}"`. The artifact of a
-cluster holds only its own cluster folder, so `{cluster}` matches exactly one name. For each app
+It uses `pathPattern: "@repo/kube/clusters/${CLUSTER}/apps/{namespace}/{app}"`. The `base`
+Kustomization fills in `${CLUSTER}`, so each generator matches only the folder of its own cluster.
+Do not use a `{cluster}` wildcard there. Flux would work, because the artifact of a cluster holds
+only its own folder. But flate reads the git tree, which holds both clusters, and the two
+`cert-manager` folders would then resolve to one artifact name. For each app
 folder, it makes one `ExternalArtifact` named `{app}` in the namespace `{namespace}`. So two apps
 with the same folder name in two namespaces (for example `agentgateway`) do not clash. Each
 artifact holds these folders, at their repo paths:

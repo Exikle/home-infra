@@ -7,19 +7,19 @@ metadata:
 spec:
   artifacts:
     - copy:
-        - from: "@repo/kube/clusters/{cluster}/apps/{namespace}/{app}/**"
-          to: "@artifact/kube/clusters/{cluster}/apps/{namespace}/{app}/"
+        - from: "@repo/kube/clusters/${CLUSTER}/apps/{namespace}/{app}/**"
+          to: "@artifact/kube/clusters/${CLUSTER}/apps/{namespace}/{app}/"
         - from: "@repo/kube/base/{namespace}/{app}/**"
           optional: true
           to: "@artifact/kube/base/{namespace}/{app}/"
-        - from: "@repo/kube/clusters/{cluster}/components/**"
-          to: "@artifact/kube/clusters/{cluster}/components/"
+        - from: "@repo/kube/clusters/${CLUSTER}/components/**"
+          to: "@artifact/kube/clusters/${CLUSTER}/components/"
         - from: "@repo/kube/components/**"
           to: "@artifact/kube/components/"
       name: "{app}"
       namespace: "{namespace}"
       originRevision: "@repo"
-  pathPattern: "@repo/kube/clusters/{cluster}/apps/{namespace}/{app}"
+  pathPattern: "@repo/kube/clusters/${CLUSTER}/apps/{namespace}/{app}"
   sources:
     - alias: repo
       kind: OCIRepository
