@@ -9,15 +9,12 @@ Validate and diff Flux manifests offline before you commit. Use `flate`. `mise` 
 
 Always validate before you commit. `main` reconciles directly to production.
 
-Run every `flate` command through the `flate` task of the cluster:
-`mise run //kube/clusters/<cluster>:flate <flate arguments>`. The task builds the same Flux artifact
-that CI pushes, and passes it to flate as `--path`. Do not pass `--path` yourself. flate 0.8.1 runs
-the `apps` ArtifactGenerator offline, so it needs a tree with exactly one cluster in it.
-`--path kube/clusters/<cluster>` fails with `ExternalArtifact ... not found`. The repo root fails,
-because the two `cert-manager` app folders resolve to one artifact name.
+Run `flate` from the repo root with `--path kube/clusters/<cluster>`. flate runs the `apps`
+ArtifactGenerator offline, the same way Flux does (`app-structure.md` § Per-app artifacts). Do not
+use `--path .`. The repo root holds both clusters, and that render fails.
 
-On Frostlink, use the Frostlink tasks (`//kube/clusters/frostlink:render-ks`, `:diff-ks`, `:flate`)
-the same way.
+On Frostlink, use `mise run //kube/clusters/frostlink:render-ks` and `:diff-ks` the same way. Pass
+`--path kube/clusters/frostlink` to the `flate` commands.
 
 ## Quick Render (single kustomization)
 
@@ -25,7 +22,7 @@ the same way.
 mise run //kube/clusters/artemis:render-ks <namespace> <ks-name>
 ```
 
-This task runs `flate build ks` through the `flate` task, with
+This task runs `flate build ks --path kube/clusters/<cluster>`, with
 missing Secrets allowed (`FLATE_ALLOW_MISSING_KINDS=Secret`). It prints the rendered manifests. It
 catches schema errors, missing references, and mistakes in HelmRelease values.
 
@@ -38,7 +35,7 @@ The `<ks-name>` is `metadata.name` from the `ks.yaml` of the app, not the direct
 ## Full Test Suite
 
 ```bash
-mise run //kube/clusters/artemis:flate test all --no-progress
+flate test all --no-progress --path kube/clusters/artemis
 ```
 
 This prints a pytest-style `PASS`/`FAIL`/`SKIPPED` result per resource. The exit code is non-zero
@@ -53,7 +50,7 @@ tolerates every missing Secret input. So it can hide a real error, such as a wro
 name. If you use it, say so in your report:
 
 ```bash
-mise run //kube/clusters/artemis:flate test all --no-progress --allow-missing-kinds Secret
+flate test all --no-progress --path kube/clusters/artemis --allow-missing-kinds Secret
 ```
 
 ## Diff Against the Live Cluster
@@ -78,12 +75,11 @@ local against `main`.
 ## Diff Against Main (changed-only)
 
 ```bash
-mise run //kube/clusters/artemis:flate diff ks --no-progress --base main
+flate diff ks --no-progress --path kube/clusters/artemis --base main
 ```
 
-The task builds the Flux artifact of the revision that `--base` names, and passes it to flate as
-`--path-orig`. Always pass `--base`. The artifact tree has no git history, so flate cannot find a
-merge base without it.
+`--base main` copies the tree of `main` to a temporary folder and compares against it. If you omit
+`--base`, flate uses the merge base with the upstream branch.
 
 Changed-only mode reconciles only the subtree that a change touches. It is fast, also on large
 repos.
@@ -91,13 +87,13 @@ repos.
 ## List All Kustomizations
 
 ```bash
-mise run //kube/clusters/artemis:flate get ks --no-progress --allow-missing-kinds Secret
+flate get ks --no-progress --path kube/clusters/artemis --allow-missing-kinds Secret
 ```
 
 ## Build a Specific HelmRelease
 
 ```bash
-mise run //kube/clusters/artemis:flate build hr <helmrelease-name> -n <namespace> --no-progress
+flate build hr <helmrelease-name> -n <namespace> --no-progress --path kube/clusters/artemis
 ```
 
 This prints the chart output with the values of the cluster. To render every object in one
@@ -108,7 +104,7 @@ namespace, use `build all -n <namespace>` instead.
 1. Render the changed kustomization: `mise run //kube/clusters/artemis:render-ks <ns> <ks>`.
 2. Read the output, and look for changes that you did not expect.
 3. See what the change really moves in the cluster: `mise run //kube/clusters/artemis:diff-ks <ns> <ks>`.
-4. Run the full suite: `mise run //kube/clusters/artemis:flate test all --no-progress`. If a failure names a Secret
+4. Run the full suite: `flate test all --no-progress --path kube/clusters/artemis`. If a failure names a Secret
    that exists only in the live cluster, use the fallback in § Full Test Suite.
 5. If the tests pass, continue with `.agents/skills/modules/test-and-commit.md`. The sequence is in
    `.agents/instructions/commit-style.md` § The sequence. That file wins.

@@ -160,10 +160,9 @@ render still ran (#3441 on 2026-11-22).
 
 The render reads the git checkout, not the artifact. flate resolves every `spec.path` from the repo
 root, and from 0.8.1 it runs the `apps` ArtifactGenerator offline. So this view equals what Flux
-gets. flate needs a tree with one cluster in it. With both clusters, the two `cert-manager` app
-folders resolve to the same artifact name and the render fails. With `--path kube/clusters/<cluster>`,
-flate cannot find the `ExternalArtifact` sources. Locally, `mise run //kube/clusters/<cluster>:flate`
-builds that tree for you (`flux-validate` skill). `FLATE_ALLOW_MISSING_KINDS=Secret` lets the render go on
+gets. The job removes the other cluster, because a render of the repo root with both clusters
+fails. Locally, `--path kube/clusters/<cluster>` gives the same render (`flux-validate` skill).
+`FLATE_ALLOW_MISSING_KINDS=Secret` lets the render go on
 when a Secret exists only in the live cluster, such as one that 1Password creates. The render
 still applies the per-cluster `valuesFrom` ConfigMaps (`app-structure.md` § Per-cluster values).
 
