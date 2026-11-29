@@ -53,7 +53,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/exikle/homebridge
-              tag: 5.29.0@sha256:95befb61d2fcff001f7e6b533f7e8897094c2818d342a713b12f2534c64c0390
+              tag: 5.29.0@sha256:5649cc702871efce5cbf47f5392dd3a466fb56f4e0c41e89fb0c3c4421725f77
             env:
               HOMEBRIDGE_WEBPORT: &port 8581
             probes:
