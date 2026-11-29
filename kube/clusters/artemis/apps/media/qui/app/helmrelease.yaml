@@ -38,16 +38,19 @@ spec:
               QUI__METRICS_HOST: 0.0.0.0
               QUI__METRICS_PORT: &metricsPort 8080
               QUI__OIDC_CLIENT_ID: qui
+              QUI__OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: qui-oidc-credentials
+                    key: client_secret
               QUI__OIDC_DISABLE_BUILT_IN_LOGIN: true
               QUI__OIDC_ENABLED: true
-              QUI__OIDC_ISSUER: https://rauthy.dcunha.io/auth/v1/
+              QUI__OIDC_ISSUER: https://id.dcunha.io
               QUI__OIDC_REDIRECT_URL: https://qui.dcunha.io/api/auth/oidc/callback
               QUI__PORT: &port 80
             envFrom:
               - externalSecretRef:
                   identifier: env
-              - externalSecretRef:
-                  identifier: oidc
             probes:
               liveness:
                 enabled: true
@@ -84,7 +87,6 @@ spec:
         dataFrom:
           - extract:
               key: qui
-        forceRename: qui
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
@@ -92,18 +94,6 @@ spec:
           template:
             data:
               QUI__SESSION_SECRET: "{{ .QUI_SESSION_SECRET }}"
-      oidc:
-        dataFrom:
-          - extract:
-              key: rauthy
-        forceRename: qui-rauthy-oidc
-        secretStoreRef:
-          kind: ClusterSecretStore
-          name: onepassword-connect
-        target:
-          template:
-            data:
-              QUI__OIDC_CLIENT_SECRET: "{{ .QUI_CLIENT_SECRET }}"
     persistence:
       config:
         type: emptyDir

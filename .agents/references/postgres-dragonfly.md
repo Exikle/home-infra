@@ -245,7 +245,7 @@ Dragonfly this way with no gates.
     | 1     | paperless                               | `PAPERLESS_REDIS` URL suffix `/1`          |
     | 2     | immich                                  | `REDIS_DBINDEX: "2"` (app + microservices) |
     | 3     | renovate (package cache)                | `RENOVATE_REDIS_URL` suffix `/3`           |
-    | 4     | authelia (sessions)                     | `session.redis.database_index: 4`          |
+    | 4     | _(free)_                                | —                                          |
     | 5     | trawl (Cloudflare bypass session cache) | `REDIS_URL` suffix `/5`                    |
     | 6     | silo                                    | `REDIS_URL` suffix `/6`                    |
 

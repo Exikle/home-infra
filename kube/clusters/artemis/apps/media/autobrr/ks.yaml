@@ -15,6 +15,9 @@ spec:
     kind: ExternalArtifact
     name: autobrr
   interval: 1h
+  dependsOn:
+    - name: pocket-id-operator
+      namespace: security
   components:
     - ../../../../components/postgres/app
   postBuild:

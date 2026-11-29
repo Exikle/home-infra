@@ -22,9 +22,6 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: media
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: security
       ports:
         - port: 6379
   podSelector:

@@ -18,20 +18,17 @@ spec:
       auto_assign_org: "true"
       auto_assign_org_id: "1"
       auto_assign_org_role: Admin
-      oauth_allow_insecure_email_lookup: "true"
-      signout_redirect_url: https://authelia.dcunha.io/logout?rd=https%3A%2F%2Fgrafana.dcunha.io%2F
     auth.anonymous:
       enabled: "false"
     auth.generic_oauth:
       enabled: "true"
-      name: Authelia
-      auto_login: "true"
+      name: Pocket-ID
       client_id: grafana
       client_secret: $__env{GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET}
       scopes: openid,profile,email,groups
-      auth_url: https://authelia.dcunha.io/api/oidc/authorization
-      token_url: https://authelia.dcunha.io/api/oidc/token
-      api_url: https://authelia.dcunha.io/api/oidc/userinfo
+      auth_url: https://id.dcunha.io/authorize
+      token_url: https://id.dcunha.io/api/oidc/token
+      api_url: https://id.dcunha.io/api/oidc/userinfo
       use_pkce: "true"
       use_refresh_token: "true"
       allow_sign_up: "true"
@@ -84,7 +81,7 @@ spec:
                 - name: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
                   valueFrom:
                     secretKeyRef:
-                      name: grafana-authelia-oidc
+                      name: grafana-admin-password
                       key: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
               securityContext:
                 allowPrivilegeEscalation: false
