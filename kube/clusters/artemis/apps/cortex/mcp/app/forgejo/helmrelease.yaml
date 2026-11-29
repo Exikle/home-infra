@@ -23,7 +23,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/exikle/forgejo-mcp
-              tag: 0.3.1@sha256:775682d74c853da8002743c54a9a6896e09c7157e8e3f809722252f645efb3e8
+              tag: 0.3.1@sha256:d247d072f17b7b4ba0816315c3ddf046265bc6f0aa9076fe83a8ac315f9322dc
             env:
               FORGEJO_DISABLED_AREAS: actions,organizations,packages,repo-settings
               FORGEJO_URL: https://git.dcunha.io
