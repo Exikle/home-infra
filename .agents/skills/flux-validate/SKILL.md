@@ -92,12 +92,19 @@ flate get ks --no-progress --path kube/clusters/artemis --allow-missing-kinds Se
 
 ## Build a Specific HelmRelease
 
+Render the namespace of the HelmRelease, then select the objects of the release by its label:
+
 ```bash
-flate build hr <helmrelease-name> -n <namespace> --no-progress --path kube/clusters/artemis
+flate build all -n <namespace> --no-progress --path kube/clusters/artemis \
+  | yq 'select(.metadata.labels."helm.toolkit.fluxcd.io/name" == "<helmrelease-name>")'
 ```
 
-This prints the chart output with the values of the cluster. To render every object in one
-namespace, use `build all -n <namespace>` instead.
+This prints the chart output with the values of the cluster.
+
+`flate build hr <helmrelease-name>` works only for a shared app whose `ks.yaml` is in `kube/base`
+(for example `metrics-server`). For an app in the namespace menu of a cluster (for example
+`towonel` or `sonarr`), flate 0.8.1 stops with `no HelmRelease named "<name>" in --path`. So use
+the command above for every app.
 
 ## Validate Workflow (pre-commit checklist)
 

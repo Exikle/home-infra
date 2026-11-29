@@ -230,8 +230,10 @@ ConfigMap carries `reconcile.fluxcd.io/watch: Enabled`, so a change to it starts
 
 `render-ks` renders the Flux objects of one Kustomization, not the output of the chart. So it does
 not show the values that a HelmRelease gets. To see the chart output with the values of a
-cluster, run `flate build hr <name> -n <namespace> --path kube/clusters/<cluster>`. That render
-applies the `valuesFrom` ConfigMap of the cluster.
+cluster, run `flate build all -n <namespace> --path kube/clusters/<cluster>`. Then select the
+objects that carry the label `helm.toolkit.fluxcd.io/name: <name>`. That render applies the
+`valuesFrom` ConfigMap of the cluster. `flate build hr` finds only the shared apps under
+`kube/base` (`flux-validate` skill § Build a Specific HelmRelease).
 
 ### Per-app artifacts
 
