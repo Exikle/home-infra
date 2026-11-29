@@ -96,24 +96,18 @@ jobs:
           install_args: github:home-operations/flate
           cache: true
 
-      # flate 0.8.0 cannot run our ArtifactGenerator (no artifacts[].namespace or copy[].optional),
-      # so build the shared-app folder by hand and point the app Kustomizations back at the whole
-      # tree. See scripts/flate-offline.sh.
-      - name: Prepare tree for flate
-        if: matrix.cluster != 'none'
-        env:
-          CLUSTER: ${{ matrix.cluster }}
-        run: scripts/flate-offline.sh . "$CLUSTER"
-
       # Renders every Kustomization and HelmRelease the cluster's Flux would see, from the repo
-      # root (spec.path values are repo-root-relative). Secrets that exist only live are skipped.
+      # root (spec.path values are repo-root-relative). The other cluster's folder is removed
+      # first, as it is from the cluster's Flux artifact. Secrets that exist only live are skipped.
       - name: Render
         if: matrix.cluster != 'none'
         env:
           CLUSTER: ${{ matrix.cluster }}
           FLATE_ALLOW_MISSING_KINDS: Secret
           FLATE_DISABLE_CHART_DIGEST_TRACKING: "true"
-        run: flate build all --no-progress --path "kube/clusters/${CLUSTER}" > /dev/null
+        run: |-
+          for d in kube/clusters/*/; do [ "$d" = "kube/clusters/${CLUSTER}/" ] || rm -rf "$d"; done
+          flate build all --no-progress --path . > /dev/null
 
   # The one check branch protection requires. It always reports: it passes when no cluster
   # needed a render, and fails when the diff or any render failed.

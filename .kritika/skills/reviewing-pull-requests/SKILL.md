@@ -109,25 +109,18 @@ When a chart version or the values of a HelmRelease change, render the HelmRelea
 The checkout holds only the head version. Its `.git` is empty, and the run has no `git` binary. So
 `git diff` and `git log` do not work, and you can render only the new version. Read the change
 itself with `read_diff`. Render from
-the repo root. Give flate the ignore file of the cluster, so that it sees only the folders that the
-Flux artifact of that cluster holds.
-
-flate cannot yet run the `ArtifactGenerator`s of this repo. So first make one copy of the
-checkout for each cluster, and prepare each copy with `scripts/flate-offline.sh <copy> <cluster>`.
-The script points each app Kustomization at the whole copy. Then render each copy:
+the repo root. flate must not see the other cluster's folder, which the Flux artifact of each
+cluster leaves out. So make one copy of the checkout for each cluster, and remove the other
+cluster's folder from each copy. Then render each copy:
 
 ```
-cp -r . /tmp/render-artemis && scripts/flate-offline.sh /tmp/render-artemis artemis
-cp -r . /tmp/render-frostlink && scripts/flate-offline.sh /tmp/render-frostlink frostlink
-flate build hr <name> -n <namespace> --path /tmp/render-artemis --krmignore .kritika/artemis.krmignore --no-progress
-flate build hr <name> -n <namespace> --path /tmp/render-frostlink --krmignore .kritika/frostlink.krmignore --no-progress
+cp -r . /tmp/render-artemis && rm -rf /tmp/render-artemis/kube/clusters/frostlink
+cp -r . /tmp/render-frostlink && rm -rf /tmp/render-frostlink/kube/clusters/artemis
+flate build hr <name> -n <namespace> --path /tmp/render-artemis --no-progress
+flate build hr <name> -n <namespace> --path /tmp/render-frostlink --no-progress
 ```
 
 For a change under `kube/base/` or `kube/components/`, render it on both clusters.
-
-The two `.kritika/*.krmignore` files copy `FLUX_ARTIFACT_IGNORE` from
-`kube/clusters/<cluster>/mise.toml`. If a pull request changes that value, it must update the
-matching krmignore file too. A mismatch is a finding.
 
 - A failure that the change causes is a finding on the changed line: a value that the chart schema
   rejects, or a template that errors on the values of this repo.

@@ -286,12 +286,8 @@ If an artifact goes missing (for example after a folder moves), run
 `mise run //kube/clusters/<cluster>:sync-flux artifactgenerator apps`. Otherwise the generator
 repairs it within an hour.
 
-flate 0.8.0 cannot run the generator. It does not read `artifacts[].namespace` or
-`copy[].optional`. So every offline render first runs `scripts/flate-offline.sh <tree> <cluster>`
-on a copy of the tree. The script points each app Kustomization back at the whole tree and
-deletes the generator from the copy. Every folder that the generator copies already sits at its
-repo path, so nothing else needs to be built. The offline render does not test the copy rules of
-the generator. `render-ks`, the CI render and the kritika review all use the script.
+flate runs the generator offline from version 0.8.1. Earlier versions did not read
+`artifacts[].namespace` or `copy[].optional`.
 
 The layout has one home per app, not one artifact per namespace or per path prefix. Every path is
 a real folder in git, as in the upstream `flux2-kustomize-helm-example`. The only cluster name in
