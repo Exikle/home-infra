@@ -26,7 +26,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/exikle/xbrowsersyncgo
-              tag: 0.3.1@sha256:7e480b8ed320dfab3cbf687f0e83849f294bbc4f8c84adf6621c28e3cb244dfe
+              tag: 0.3.1@sha256:1a7e17c157eeb268d71fedd0e154bc1bc437c208692251674030a83f7cd952ac
             env:
               XBROWSERSYNCGO_DATABASE_URL:
                 valueFrom:
