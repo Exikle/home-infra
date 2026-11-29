@@ -21,12 +21,11 @@ spec:
     auth:
       oidc:
         enabled: true
-        clientId: "401662222905902543"
         additionalScopes:
           - groups
-        existingSecret: renovate-operator-zitadel-oidc
-        fetchUserInfoGroups: true
-        issuerUrl: https://zitadel.dcunha.io
+        clientId: renovate-operator
+        existingSecret: renovate-operator-oidc-credentials
+        issuerUrl: https://id.dcunha.io
         redirectUrl: https://renovate.dcunha.io/auth/callback
     authorization:
       enabled: true

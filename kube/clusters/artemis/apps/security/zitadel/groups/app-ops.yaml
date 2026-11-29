@@ -1,0 +1,8 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.dcunha.io/zitadelgroup_v1alpha1.json
+apiVersion: zitadel.dcunha.io/v1alpha1
+kind: ZitadelGroup
+metadata:
+  name: app-ops
+spec:
+  name: app_ops

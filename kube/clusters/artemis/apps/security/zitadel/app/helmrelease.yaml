@@ -35,13 +35,15 @@ spec:
         enabled: true
         annotations:
           gatus.home-operations.com/endpoint: |-
-            url: https://zitadel.dcunha.io/debug/healthz
+            url: https://sso.dcunha.io/debug/healthz
             conditions: ["[STATUS] == 200"]
         hostnames:
-          - zitadel.dcunha.io
+          - sso.dcunha.io
         parentRefs:
           - name: edge-gateway
             namespace: network
+    image:
+      tag: v4.20.6@sha256:169179455987c52d89c6c719bcd2871d6797e8a8df7c44396cd96d34eec56363
     initJob:
       command: zitadel
     login:
@@ -51,10 +53,12 @@ spec:
         httpRoute:
           enabled: true
           hostnames:
-            - zitadel.dcunha.io
+            - sso.dcunha.io
           parentRefs:
             - name: edge-gateway
               namespace: network
+      image:
+        tag: v4.20.6@sha256:5f35f65e30011f23250c40cc80300eb0e15259c135b088639a60f35a600e7f5b
       resources:
         requests:
           cpu: 10m
@@ -70,17 +74,43 @@ spec:
     zitadel:
       configmapConfig:
         DefaultInstance:
+          DomainPolicy:
+            UserLoginMustBeDomain: false
+          LabelPolicy:
+            HideLoginNameSuffix: true
           LoginPolicy:
             AllowRegister: false
-            PasswordlessType: 1
-        ExternalDomain: zitadel.dcunha.io
+        ExternalDomain: sso.dcunha.io
         ExternalPort: 443
         ExternalSecure: true
         FirstInstance:
           InstanceName: dcunha
           Org:
-            Machine: null
-            Name: dcunha
-        TLS:
-          Enabled: false
+            Machine:
+              Machine:
+                Name: Zitadel Operator
+                Username: zitadel-operator
+              MachineKey: null
+            Name: dcunha.io
+        HTTPClient:
+          DenyList:
+            - localhost
+            - 0.0.0.0/8
+            - 10.0.0.0/11
+            - 10.32.0.0/13
+            - 10.40.0.0/15
+            - 10.44.0.0/14
+            - 10.48.0.0/12
+            - 10.64.0.0/10
+            - 10.128.0.0/9
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 198.18.0.0/15
+            - ::/128
+            - ::1/128
+            - fc00::/7
+            - fe80::/10
       masterkeySecretName: zitadel

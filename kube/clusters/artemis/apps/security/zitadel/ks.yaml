@@ -21,3 +21,64 @@ spec:
     substitute:
       APP: *app
   wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app zitadel-operator
+spec:
+  targetNamespace: security
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kube/clusters/artemis/apps/security/zitadel/operator
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: zitadel
+  interval: 1h
+  dependsOn:
+    - name: zitadel
+  wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app zitadel-instance
+spec:
+  targetNamespace: security
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kube/clusters/artemis/apps/security/zitadel/instance
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: zitadel
+  interval: 1h
+  dependsOn:
+    - name: zitadel
+    - name: zitadel-operator
+  wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app zitadel-groups
+spec:
+  targetNamespace: security
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kube/clusters/artemis/apps/security/zitadel/groups
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: zitadel
+  interval: 1h
+  dependsOn:
+    - name: zitadel-instance
+  wait: true
