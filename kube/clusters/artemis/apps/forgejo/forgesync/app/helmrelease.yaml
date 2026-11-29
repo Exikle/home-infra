@@ -23,7 +23,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/exikle/forgesync
-              tag: 0.0.6@sha256:6e4b553e8f787aa6ab207396193c788529c22615a28b5d36c7c2ed97a0d05e78
+              tag: 0.0.6@sha256:a4a6dd20ec8ce5d1de98f46be1ab72c3369066c9bd01b7b32024a55cd109a289
             args:
               - run
             env:
