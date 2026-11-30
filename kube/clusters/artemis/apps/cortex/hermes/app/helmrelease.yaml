@@ -202,13 +202,17 @@ spec:
               TERMINAL_MAX_FOREGROUND_TIMEOUT: "1800"
               HERMES_DASHBOARD: "1"
               HERMES_DASHBOARD_PUBLIC_URL: https://hermes.dcunha.io
-              HERMES_DASHBOARD_OIDC_ISSUER: https://id.dcunha.io
-              HERMES_DASHBOARD_OIDC_CLIENT_ID: hermes
+              HERMES_DASHBOARD_OIDC_ISSUER: https://sso.dcunha.io
+              HERMES_DASHBOARD_OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: hermes-zitadel-oidc
+                    key: client_id
               HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
                 valueFrom:
                   secretKeyRef:
-                    name: hermes-config
-                    key: HERMES_DASHBOARD_OIDC_CLIENT_SECRET
+                    name: hermes-zitadel-oidc
+                    key: client_secret
               GATEWAY_ALLOWED_USERS: exikle
             probes:
               startup:
