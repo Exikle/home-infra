@@ -20,6 +20,30 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
+    - name: renovate-operator-oidc
+  wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: renovate-operator-oidc
+spec:
+  targetNamespace: kube-system
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: renovate-operator
+  path: ./kube/clusters/artemis/apps/kube-system/renovate-operator/oidc
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: renovate-operator
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  dependsOn:
+    - name: zitadel-groups
+      namespace: security
   wait: true
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json

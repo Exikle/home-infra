@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.dcunha.io/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.dcunha.io/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: renovate-operator
+spec:
+  allowedUserGroups:
+    - name: app-admin
+    - name: app-ops
+  callbackUrls:
+    - "https://renovate.dcunha.io/auth/callback"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://renovate.dcunha.io"
+    - "https://renovate.dcunha.io/auth/logged-out"
+  name: renovate
+  secret:
+    name: renovate-operator-zitadel-oidc

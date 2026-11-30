@@ -23,9 +23,11 @@ spec:
         enabled: true
         additionalScopes:
           - groups
-        clientId: renovate-operator
-        existingSecret: renovate-operator-oidc-credentials
-        issuerUrl: https://id.dcunha.io
+        clientId: from-secret
+        existingSecret: renovate-operator-zitadel-oidc
+        fetchUserInfoGroups: true
+        issuerUrl: https://sso.dcunha.io
+        secretKey: client_secret
         redirectUrl: https://renovate.dcunha.io/auth/callback
     authorization:
       enabled: true
@@ -70,6 +72,26 @@ spec:
               - op: add
                 path: /rules/2/verbs/-
                 value: patch
+          - target:
+              kind: Deployment
+              name: renovate-operator
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: renovate-operator
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: renovate-operator
+                        env:
+                          - name: OIDC_CLIENT_ID
+                            value: null
+                            valueFrom:
+                              secretKeyRef:
+                                name: renovate-operator-zitadel-oidc
+                                key: client_id
           - target:
               kind: GrafanaDashboard
               name: renovate-operator-dashboard
