@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: bazarr
+spec:
+  allowedUserGroups:
+    - name: app-admin
+    - name: app-ops
+  callbackUrls:
+    - "https://bazarr.dcunha.io/oauth2/callback"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://bazarr.dcunha.io"
+    - "https://bazarr.dcunha.io/"
+  name: bazarr
+  secret:
+    keys:
+      clientID: client-id
+      clientSecret: client-secret
+    name: bazarr-zitadel-oidc
