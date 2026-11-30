@@ -8,6 +8,7 @@ spec:
   instanceHost: sso.dcunha.io
   issuerURL: https://sso.dcunha.io
   organization: dcunha.io
+  organizationDomain: dcunha.io
   tokenSecretRef:
     name: zitadel-operator-pat
     key: pat
