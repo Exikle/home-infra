@@ -38,6 +38,29 @@ spec:
           - app_ops
     route:
       enabled: true
+      additionalRules:
+        - matches:
+            - headers:
+                - name: Cookie
+                  type: RegularExpression
+                  value: "(^|.*; )renovate_session=.*"
+              path:
+                type: Exact
+                value: /
+          backendRefs:
+            - name: renovate-operator
+              port: 8081
+        - matches:
+            - path:
+                type: Exact
+                value: /
+          filters:
+            - type: RequestRedirect
+              requestRedirect:
+                path:
+                  type: ReplaceFullPath
+                  replaceFullPath: /auth/login
+                statusCode: 302
       hostnames:
         - renovate.dcunha.io
       parentRefs:
