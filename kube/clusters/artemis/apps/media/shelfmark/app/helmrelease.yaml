@@ -61,8 +61,17 @@ spec:
               MAX_CONCURRENT_DOWNLOADS: "8"
               OIDC_ADMIN_GROUP: app_admin
               OIDC_AUTO_REDIRECT: "true"
-              OIDC_CLIENT_ID: shelfmark
-              OIDC_DISCOVERY_URL: "https://id.dcunha.io/.well-known/openid-configuration"
+              OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: shelfmark-zitadel-oidc
+                    key: client_id
+              OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: shelfmark-zitadel-oidc
+                    key: client_secret
+              OIDC_DISCOVERY_URL: "https://sso.dcunha.io/.well-known/openid-configuration"
               PGID: "1000"
               PROWLARR_COLLAPSE_DUPLICATES: "false"
               PROWLARR_URL: http://prowlarr.media.svc.cluster.local:80
@@ -139,7 +148,6 @@ spec:
           template:
             data:
               PROWLARR_API_KEY: "{{ .PROWLARR_API_KEY }}"
-              OIDC_CLIENT_SECRET: "{{ .SHELFMARK__OIDC__CLIENT_SECRET }}"
               BOOKLORE_PASSWORD: "{{ .ALCOVE_SHELFMARK_TOKEN }}"
               SHELFMARK_API_KEY: "{{ .SHELFMARK_API_KEY }}"
     persistence:

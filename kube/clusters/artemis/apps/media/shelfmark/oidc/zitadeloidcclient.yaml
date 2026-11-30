@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: shelfmark
+spec:
+  allowedUserGroups:
+    - name: app-admin
+    - name: app-users
+  callbackUrls:
+    - "https://booksearch.dcunha.io/api/auth/oidc/callback"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://booksearch.dcunha.io"
+    - "https://booksearch.dcunha.io/"
+  name: shelfmark
+  secret:
+    name: shelfmark-zitadel-oidc
