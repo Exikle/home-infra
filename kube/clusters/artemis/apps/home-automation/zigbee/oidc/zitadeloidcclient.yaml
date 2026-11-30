@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: zigbee
+spec:
+  allowedUserGroups:
+    - name: app-admin
+    - name: app-ops
+  callbackUrls:
+    - "https://zigbee.dcunha.io/oauth2/callback"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://zigbee.dcunha.io"
+    - "https://zigbee.dcunha.io/"
+  name: zigbee
+  secret:
+    keys:
+      clientID: client-id
+      clientSecret: client-secret
+    name: zigbee-zitadel-oidc
