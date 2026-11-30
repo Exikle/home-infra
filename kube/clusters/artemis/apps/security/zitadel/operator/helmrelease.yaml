@@ -20,4 +20,4 @@ spec:
       retries: 3
   values:
     image:
-      tag: v0.3.1@sha256:9f8f9cf2e1fe60600b260856236523c7b2dc439035d4f9c347a4ce5cb9478d0a
+      tag: v0.4.0@sha256:d4d9a9653c009a31011788eec71ba44cc0aef0a512c93c5d3547bea0752aee7b
