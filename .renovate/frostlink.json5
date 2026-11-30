@@ -29,9 +29,36 @@
       schedule: ["at any time"],
     },
     {
+      description: "Use dated upstream releases for the Frostlink Talos Factory pin",
+      matchFileNames: [
+        "kube/clusters/frostlink/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml",
+      ],
+      matchDatasources: ["custom.talos-factory"],
+      matchDepNames: ["siderolabs/talos"],
+      overrideDatasource: "github-releases",
+    },
+    {
+      description: "Use Sidero's published kubelet releases for the Frostlink tuppr pin",
+      matchFileNames: [
+        "kube/clusters/frostlink/apps/system-upgrade/tuppr/upgrades/kubernetesupgrade.yaml",
+      ],
+      matchDepNames: ["ghcr.io/siderolabs/kubelet"],
+      overrideDatasource: "github-releases",
+      overridePackageName: "siderolabs/kubelet",
+    },
+    {
+      description: "Use published Kubernetes releases for the Frostlink kube-proxy tag",
+      matchFileNames: ["kube/clusters/frostlink/talos/patches/controlplane.yaml"],
+      matchDepNames: ["registry.k8s.io/kube-proxy"],
+      overrideDatasource: "github-releases",
+      overridePackageName: "kubernetes/kubernetes",
+    },
+    {
       description: "Frostlink: hold Talos for 7 days before opening the PR",
       matchFileNames: ["kube/clusters/frostlink/**"],
       matchPackageNames: ["siderolabs/talos"],
+      groupName: "Frostlink Talos",
+      minimumReleaseAgeBehaviour: "timestamp-required",
       minimumReleaseAge: "7 days",
     },
     {
@@ -46,14 +73,17 @@
     {
       description: "Frostlink: hold the Kubernetes group for 7 days before opening the PR",
       matchFileNames: ["kube/clusters/frostlink/**"],
-      matchDatasources: ["docker"],
-      matchPackageNames: [
+      matchDepNames: [
         "/siderolabs\\/kubelet/",
         "/kube-apiserver/",
         "/kube-controller-manager/",
         "/kube-scheduler/",
         "/kube-proxy/",
       ],
+      groupName: "Frostlink Kubernetes",
+      minimumGroupSize: 2,
+      automerge: false,
+      minimumReleaseAgeBehaviour: "timestamp-required",
       minimumReleaseAge: "7 days",
     },
     {

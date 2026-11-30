@@ -61,6 +61,9 @@ jobs:
             *) both ;;
           esac
           printf 'changed:\n%s\n' "$files"
+          if ! grep -Eq '^kube/clusters/frostlink/(apps/system-upgrade/tuppr/upgrades/(talos|kubernetes)upgrade|talos/patches/controlplane)\.yaml$' <<<"$files"; then
+            echo 'check_pins=false' >> "$FORGEJO_OUTPUT"
+          fi
           list=()
           for c in artemis frostlink; do
             if grep -E "^kube/(base/|components/|clusters/${c}/(apps|components)/)" <<<"$files" >/dev/null; then list+=("\"$c\""); fi
@@ -69,6 +72,31 @@ jobs:
           # forever. "none" keeps one render job whose steps all skip.
           [ ${#list[@]} -gt 0 ] || list=('"none"')
           echo "clusters=[$(IFS=,; echo "${list[*]}")]" >> "$FORGEJO_OUTPUT"
+
+      - name: Verify Frostlink release artifacts
+        if: >-
+          forgejo.event_name == 'pull_request' &&
+          startsWith(forgejo.event.pull_request.head.ref, 'renovate-') &&
+          steps.diff.outputs.check_pins != 'false'
+        shell: bash
+        env:
+          API_URL: ${{ forgejo.server_url }}/api/v1/repos/${{ forgejo.repository }}
+          GIT_TOKEN: ${{ forgejo.token }}
+          REVISION: ${{ forgejo.event.pull_request.head.sha }}
+        run: |-
+          set -euo pipefail
+          read_pin() {
+            curl -fsS -H "Authorization: token ${GIT_TOKEN}" \
+              "${API_URL}/raw/kube/clusters/frostlink/$1?ref=${REVISION}" | yq -er "$2"
+          }
+          upgrades=apps/system-upgrade/tuppr/upgrades
+          talos=$(read_pin "$upgrades/talosupgrade.yaml" '.spec.talos.version')
+          kubelet=$(read_pin "$upgrades/kubernetesupgrade.yaml" '.spec.kubernetes.version')
+          proxy=$(read_pin talos/patches/controlplane.yaml 'select(.kind == "KubeProxyConfig").image')
+          curl -fsS https://factory.talos.dev/versions | jq -e --arg tag "$talos" 'index($tag) != null'
+          docker manifest inspect "ghcr.io/siderolabs/kubelet:${kubelet}" >/dev/null
+          [[ $proxy == "registry.k8s.io/kube-proxy:${kubelet}" ]]
+          docker manifest inspect "$proxy" >/dev/null
 
   render:
     name: Render ${{ matrix.cluster }}
