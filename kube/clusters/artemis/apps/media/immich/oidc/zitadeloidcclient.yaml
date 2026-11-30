@@ -16,6 +16,7 @@ spec:
     namespace: security
   logoutCallbackUrls:
     - "https://photos.dcunha.io"
+    - "https://photos.dcunha.io/auth/login?autoLaunch=0"
   name: immich
   secret:
     name: immich-zitadel-oidc

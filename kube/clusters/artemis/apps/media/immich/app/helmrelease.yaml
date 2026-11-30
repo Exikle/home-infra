@@ -30,7 +30,7 @@ spec:
             command:
               - /bin/sh
               - -c
-              - sed -e "s|__OAUTH_CLIENT_ID__|$(OAUTH_CLIENT_ID)|" -e "s|__OAUTH_CLIENT_SECRET__|$(OAUTH_CLIENT_SECRET)|" /config-template/immich.json > /config/immich.json
+              - sed -e "s|__OAUTH_CLIENT_ID__|$(OAUTH_CLIENT_ID)|g" -e "s|__OAUTH_CLIENT_SECRET__|$(OAUTH_CLIENT_SECRET)|" /config-template/immich.json > /config/immich.json
             env:
               OAUTH_CLIENT_ID:
                 valueFrom:
@@ -124,6 +124,7 @@ spec:
                     "issuerUrl": "https://sso.dcunha.io",
                     "clientId": "__OAUTH_CLIENT_ID__",
                     "clientSecret": "__OAUTH_CLIENT_SECRET__",
+                    "endSessionEndpoint": "https://sso.dcunha.io/oidc/v1/end_session?client_id=__OAUTH_CLIENT_ID__&post_logout_redirect_uri=https%3A%2F%2Fphotos.dcunha.io%2Fauth%2Flogin%3FautoLaunch%3D0",
                     "scope": "openid profile email",
                     "buttonText": "Sign in with SSO",
                     "autoRegister": false,
