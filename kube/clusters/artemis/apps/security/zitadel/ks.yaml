@@ -82,3 +82,23 @@ spec:
   dependsOn:
     - name: zitadel-instance
   wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: zitadel-external-clients
+spec:
+  targetNamespace: security
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: zitadel
+  path: ./kube/clusters/artemis/apps/security/zitadel/external-clients
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: zitadel
+  interval: 1h
+  dependsOn:
+    - name: zitadel-groups
+  wait: true

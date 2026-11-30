@@ -1,0 +1,35 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: forgejo
+spec:
+  allowedUserGroups:
+    - name: app-admin
+  callbackUrls:
+    - "https://git.dcunha.io/user/oauth2/SSO/callback"
+  instanceRef:
+    name: zitadel
+  logoutCallbackUrls:
+    - "https://git.dcunha.io/"
+  name: forgejo
+  secret:
+    name: forgejo-zitadel-oidc
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: continuwuity
+spec:
+  allowedUserGroups:
+    - name: app-admin
+    - name: app-users
+  callbackUrls:
+    - "https://matrix.frostlink.dev/_continuwuity/oidc/complete"
+  instanceRef:
+    name: zitadel
+  name: continuwuity
+  secret:
+    name: continuwuity-zitadel-oidc
