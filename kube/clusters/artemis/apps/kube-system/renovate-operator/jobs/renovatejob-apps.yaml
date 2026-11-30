@@ -5,19 +5,10 @@ kind: RenovateJob
 metadata:
   name: apps
 spec:
+  discoverTopics:
+    - renovate-app
   discoveryFilters:
-    - Exikle/alcove
-    - Exikle/armature
-    - Exikle/audire
-    - Exikle/dellctl
-    - Exikle/Dogear
-    - Exikle/g27-driver
-    - Exikle/home-assistant-mcp
-    - Exikle/keystone
-    - Exikle/KomfGo
-    - Exikle/seerr-mcp
-    - Exikle/Unframed
-    - Exikle/xBrowserSyncGo
+    - Exikle/*
   schedule: 15 4-10 * * 1
   templateRef:
     name: default

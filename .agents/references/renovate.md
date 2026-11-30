@@ -312,11 +312,11 @@ own pace gets its own job. The three jobs live in
 `kube/clusters/artemis/apps/kube-system/renovate-operator/jobs/`. They share the `default`
 RenovateJobTemplate, which holds the image, the provider, the secret and the webhook.
 
-| Job              | Repos                                                                   | Schedule (UTC)                      |
-| ---------------- | ----------------------------------------------------------------------- | ----------------------------------- |
-| `infrastructure` | home-infra, dotfiles                                                    | every hour, at minute 20            |
-| `containers`     | containers                                                              | every 6 hours, at minute 30         |
-| `apps`           | every other repo, except the ones that `renovatejob-apps.yaml` excludes | Mondays, hourly from 04:15 to 10:15 |
+| Job              | Repos                                                        | Schedule (UTC)                      |
+| ---------------- | ------------------------------------------------------------ | ----------------------------------- |
+| `infrastructure` | home-infra, dotfiles                                         | every hour, at minute 20            |
+| `containers`     | containers                                                   | every 6 hours, at minute 30         |
+| `apps`           | Forgejo repos under `Exikle/*` with the `renovate-app` topic | Mondays, hourly from 04:15 to 10:15 |
 
 The `apps` job runs only on Monday, because the `app` preset of `exikle/renovate-config` sets
 `schedule: ["before 6am on monday"]` (America/Toronto). Outside that window, Renovate does nothing
