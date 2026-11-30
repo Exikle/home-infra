@@ -42,17 +42,21 @@ spec:
               tag: 1.4.1@sha256:723e7e33a0a8876b9f88747b66220a4dce744473af252b6a5b604315300e34bc
             env:
               DOGEAR_ALCOVE_URL: http://alcove.media.svc.cluster.local:8080
-              DOGEAR_AUTH_CLIENTS_POCKETID_ID: dogear
-              DOGEAR_AUTH_CLIENTS_POCKETID_ISSUER: https://id.dcunha.io
-              DOGEAR_AUTH_CLIENTS_POCKETID_NAME: pocket-id
-              DOGEAR_AUTH_CLIENTS_POCKETID_REDIRECT: "{baseUrl}/login/oauth2/code/{registrationId}"
-              DOGEAR_AUTH_CLIENTS_POCKETID_SCOPE: openid,profile,email,groups
-              DOGEAR_AUTH_CLIENTS_POCKETID_SECRET:
+              DOGEAR_AUTH_CLIENTS_SSO_ID:
                 valueFrom:
                   secretKeyRef:
-                    name: dogear-oidc-credentials
+                    name: dogear-zitadel-oidc
+                    key: client_id
+              DOGEAR_AUTH_CLIENTS_SSO_ISSUER: https://sso.dcunha.io
+              DOGEAR_AUTH_CLIENTS_SSO_NAME: SSO
+              DOGEAR_AUTH_CLIENTS_SSO_REDIRECT: "{baseUrl}/login/oauth2/code/{registrationId}"
+              DOGEAR_AUTH_CLIENTS_SSO_SCOPE: openid,profile,email,groups
+              DOGEAR_AUTH_CLIENTS_SSO_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: dogear-zitadel-oidc
                     key: client_secret
-              DOGEAR_AUTH_CLIENTS_POCKETID_USERATTR: preferred_username
+              DOGEAR_AUTH_CLIENTS_SSO_USERATTR: preferred_username
               DOGEAR_AUTH_GROUPS_ADMIN: app_admin
               DOGEAR_METADATA_HARDCOVER_ENABLED: "true"
               DOGEAR_METADATA_HARDCOVER_ORDER: "200"
