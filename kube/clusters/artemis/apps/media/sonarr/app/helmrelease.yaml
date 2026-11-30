@@ -42,13 +42,17 @@ spec:
               SONARR__APP__INSTANCENAME: Sonarr
               SONARR__APP__THEME: dark
               SONARR__AUTH__METHOD: Oidc
-              SONARR__AUTH__OIDCAUTHORITY: https://id.dcunha.io
-              SONARR__AUTH__OIDCCLIENTID: sonarr
+              SONARR__AUTH__OIDCAUTHORITY: https://sso.dcunha.io
+              SONARR__AUTH__OIDCCLIENTID:
+                valueFrom:
+                  secretKeyRef:
+                    key: client_id
+                    name: sonarr-zitadel-oidc
               SONARR__AUTH__OIDCCLIENTSECRET:
                 valueFrom:
                   secretKeyRef:
                     key: client_secret
-                    name: sonarr-oidc-credentials
+                    name: sonarr-zitadel-oidc
               SONARR__AUTH__REQUIRED: Enabled
               SONARR__LOG__DBENABLED: "False"
               SONARR__LOG__LEVEL: info

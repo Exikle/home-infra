@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: sonarr
+spec:
+  allowedUserGroups:
+    - name: app-ops
+  callbackUrls:
+    - "https://sonarr.dcunha.io/signin-oidc"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://sonarr.dcunha.io/signout-callback-oidc"
+  name: sonarr
+  secret:
+    name: sonarr-zitadel-oidc

@@ -18,6 +18,7 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
+    - name: sonarr-oidc
   components:
     - ../../../../components/zeroscaler
     - ../../../../components/kopiur/statefulset
@@ -28,3 +29,24 @@ spec:
       CONTROLLER: StatefulSet
       KOPIUR_SNAPSHOTCLASS: miroir
   wait: false
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sonarr-oidc
+spec:
+  targetNamespace: media
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: sonarr
+  path: ./kube/clusters/artemis/apps/media/sonarr/oidc
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: sonarr
+  interval: 1h
+  dependsOn:
+    - name: zitadel-groups
+      namespace: security
+  wait: true
