@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: esphome
+spec:
+  allowedUserGroups:
+    - name: app-admin
+    - name: app-ops
+  callbackUrls:
+    - "https://esphome.dcunha.io/oauth2/callback"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://esphome.dcunha.io"
+    - "https://esphome.dcunha.io/"
+  name: esphome
+  secret:
+    keys:
+      clientID: client-id
+      clientSecret: client-secret
+    name: esphome-zitadel-oidc
