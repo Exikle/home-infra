@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: sparkyfitness
+spec:
+  allowedUserGroups:
+    - name: app-admin
+    - name: app-users
+  callbackUrls:
+    - "https://fitness.dcunha.io/api/auth/sso/callback/pocket-id"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://fitness.dcunha.io"
+    - "https://fitness.dcunha.io/"
+  name: sparkyfitness
+  secret:
+    name: sparkyfitness-zitadel-oidc

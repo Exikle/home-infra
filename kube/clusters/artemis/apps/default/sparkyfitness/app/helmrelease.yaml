@@ -128,15 +128,19 @@ spec:
               SPARKY_FITNESS_LOG_LEVEL: INFO
               SPARKY_FITNESS_OIDC_AUTH_ENABLED: "true"
               SPARKY_FITNESS_OIDC_AUTO_REGISTER: "true"
-              SPARKY_FITNESS_OIDC_CLIENT_ID: sparkyfitness
+              SPARKY_FITNESS_OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: sparkyfitness-zitadel-oidc
+                    key: client_id
               SPARKY_FITNESS_OIDC_CLIENT_SECRET:
                 valueFrom:
                   secretKeyRef:
-                    name: sparkyfitness-oidc-credentials
+                    name: sparkyfitness-zitadel-oidc
                     key: client_secret
               SPARKY_FITNESS_OIDC_DOMAIN: dcunha.io
-              SPARKY_FITNESS_OIDC_ISSUER_URL: "https://id.dcunha.io"
-              SPARKY_FITNESS_OIDC_PROVIDER_NAME: Pocket-ID
+              SPARKY_FITNESS_OIDC_ISSUER_URL: "https://sso.dcunha.io"
+              SPARKY_FITNESS_OIDC_PROVIDER_NAME: SSO
               SPARKY_FITNESS_OIDC_PROVIDER_SLUG: pocket-id
               SPARKY_FITNESS_SERVER_PORT: *serverPort
               SPARKY_FITNESS_TRUSTED_PROXY_HOPS: "2"
