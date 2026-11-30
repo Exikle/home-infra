@@ -76,6 +76,17 @@ spec:
               PAPERLESS_OCR_LANGUAGE: eng
               PAPERLESS_CONSUMER_POLLING_INTERVAL: "60"
               PAPERLESS_APPS: allauth.socialaccount.providers.openid_connect
+              OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: paperless-zitadel-oidc
+                    key: client_id
+              OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: paperless-zitadel-oidc
+                    key: client_secret
+              PAPERLESS_SOCIALACCOUNT_PROVIDERS: '{"openid_connect": {"EMAIL_AUTHENTICATION": true, "APPS": [{"provider_id": "sso", "name": "SSO", "client_id": "$(OIDC_CLIENT_ID)", "secret": "$(OIDC_CLIENT_SECRET)", "settings": {"server_url": "https://sso.dcunha.io", "oauth_pkce_enabled": true}}]}}'
               PAPERLESS_ACCOUNT_ALLOW_SIGNUPS: "false"
               PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS: "true"
               PAPERLESS_CONSUMER_RECURSIVE: "true"
@@ -146,10 +157,6 @@ spec:
             data:
               PAPERLESS_ADMIN_USER: "{{ .PAPERLESS_ADMIN_USER }}"
               PAPERLESS_ADMIN_PASSWORD: "{{ .PAPERLESS_ADMIN_PASSWORD }}"
-              PAPERLESS_SOCIALACCOUNT_PROVIDERS: "{\"openid_connect\": {\"EMAIL_AUTHENTICATION\"\
-                : true, \"APPS\": [{\"provider_id\": \"pocket-id\", \"name\": \"Pocket-ID\"\
-                , \"client_id\": \"paperless\", \"secret\": \"{{ .PAPERLESS_OIDC_CLIENT_SECRET
-                }}\", \"settings\": {\"server_url\": \"https://id.dcunha.io\", \"oauth_pkce_enabled\": true}}]}}\n"
       generated:
         dataFrom:
           - sourceRef:

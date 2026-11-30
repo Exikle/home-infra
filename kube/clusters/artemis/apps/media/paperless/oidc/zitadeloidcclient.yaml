@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: paperless
+spec:
+  allowedUserGroups:
+    - name: app-admin
+  callbackUrls:
+    - "https://paperless.dcunha.io/accounts/oidc/sso/login/callback/"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://paperless.dcunha.io"
+    - "https://paperless.dcunha.io/"
+  name: paperless
+  secret:
+    name: paperless-zitadel-oidc
