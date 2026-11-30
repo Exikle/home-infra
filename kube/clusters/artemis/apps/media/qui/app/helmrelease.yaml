@@ -37,15 +37,19 @@ spec:
               QUI__METRICS_ENABLED: true
               QUI__METRICS_HOST: 0.0.0.0
               QUI__METRICS_PORT: &metricsPort 8080
-              QUI__OIDC_CLIENT_ID: qui
+              QUI__OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: qui-zitadel-oidc
+                    key: client_id
               QUI__OIDC_CLIENT_SECRET:
                 valueFrom:
                   secretKeyRef:
-                    name: qui-oidc-credentials
+                    name: qui-zitadel-oidc
                     key: client_secret
               QUI__OIDC_DISABLE_BUILT_IN_LOGIN: true
               QUI__OIDC_ENABLED: true
-              QUI__OIDC_ISSUER: https://id.dcunha.io
+              QUI__OIDC_ISSUER: https://sso.dcunha.io
               QUI__OIDC_REDIRECT_URL: https://qui.dcunha.io/api/auth/oidc/callback
               QUI__PORT: &port 80
             envFrom:
