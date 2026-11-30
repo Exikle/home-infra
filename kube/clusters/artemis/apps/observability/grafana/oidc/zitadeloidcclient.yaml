@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.dcunha.io/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.dcunha.io/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: grafana
+spec:
+  allowedUserGroups:
+    - name: app-admin
+    - name: app-ops
+  callbackUrls:
+    - "https://grafana.dcunha.io/login/generic_oauth"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://grafana.dcunha.io/login"
+  name: grafana
+  secret:
+    name: grafana-zitadel-oidc
