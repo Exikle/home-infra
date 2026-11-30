@@ -215,4 +215,4 @@ To clear the dangling apoci rows, see the `apoci-federation` skill, § Dangling 
   `Push OCI Artifact` run on your commit to go green, then run
   `mise run //kube/clusters/artemis:sync-flux ocirepo flux-system`. Do not sync before the run is
   green. The source then still holds the old revision and applies it again
-  (`.agents/instructions/commit-style.md` § The sequence, step 5).
+  (`.agents/references/landing.md` § Step 5).

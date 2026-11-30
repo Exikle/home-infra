@@ -185,7 +185,7 @@ Then add a Kustomization document to the `ks.yaml` of the app that points at `./
 
 Suspend the root first (`AGENTS.md` rule 1). The recovery Kustomization exists only locally, so
 there is no target to suspend. Run `apply-ks` from the worktree, or it renders the tree of `main`
-(`.agents/instructions/commit-style.md` § The sequence, Step 2):
+(`.agents/references/landing.md` § Step 2):
 
 ```bash
 mise run //kube/clusters/artemis:suspend-ks flux-system flux-system

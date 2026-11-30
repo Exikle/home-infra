@@ -1,19 +1,15 @@
 # Session Notes — home-infra
 
-Journal format and the memini and Stop-hook rules are in `~/.agents/AGENTS.md` § Memory. Only
-what is specific to this repo lives here.
+The journal format and the memini rules are global (`~/.agents/AGENTS.md` § Memory). This file
+holds only what is specific to this repo.
 
-- (Claude Code) The journal hooks are global (`~/.claude/settings.json`), not in this repo. A
-  `PreCompact` hook trims the log to its newest 250 lines and keeps one `.bak`. Do not prune by
-  hand. After a compaction, a `SessionStart` `compact` hook re-injects only `## Current State`.
-  Keep that section current.
-- There is no staging cluster, so the reason for a live change matters more than usual. Record
-  what you applied live with `test-ks` or `apply-ks`, and on which cluster. Also record what the
-  user confirmed, and anything left suspended.
-- Frostlink is one node with no failover. A journal entry for a Talos or Kubernetes upgrade says
-  what the outage window was and whether the node came back clean. There is no second node to
-  compare against next time.
-- memini gets non-obvious operational discoveries: a quirk, a failure mode, or a workaround that
-  costs real time to work out again. `.agents/` gets conventions, architecture and policy. If a
-  future agent must read a fact _before_ it starts work, put the fact in a version-controlled
-  instruction, reference or skill file, not in semantic memory.
+- (Claude Code) The journal hooks are global (`~/.claude/settings.json`). A `PreCompact` hook
+  trims the log to its newest 250 lines and keeps one `.bak`, so do not prune it by hand.
+- Record what you applied live with `test-ks` or `apply-ks` and on which cluster, what the user
+  confirmed, and anything left suspended.
+- For a Frostlink Talos or Kubernetes upgrade, record the outage window and whether the node came
+  back clean. There is no second node to compare against next time.
+- memini gets operational discoveries that cost real time to work out again: a quirk, a failure
+  mode, a workaround. `.agents/` gets conventions, architecture and policy. If an agent must read
+  a fact before it starts work, put it in a version-controlled instruction, reference or skill
+  file, not in memory.
