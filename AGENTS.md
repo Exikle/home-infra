@@ -103,7 +103,7 @@ directory.
 - `app-structure.md`: the directory shape for a new app, or why one looks odd.
 - `bootstrap.md`: Artemis rebuild from nothing, or a `.j2` template.
 - `ci.md`: a Forgejo workflow, the runner, buildkit, or the `oci-push` Flux artifact.
-- `claude-code-remote.md`: the in-cluster Claude Code Remote Control pod.
+- `claude-code-remote.md`: historical setup for the retired Artemis Claude Code pod.
 - `claude-code-setup.md`: a hook, a guard, or a skill/subagent symlink.
 - `cliproxyapi.md`: kritika's Claude reviews fail, the Claude login expired, or an app needs
   Claude through cliproxyapi.
@@ -148,7 +148,7 @@ symlinks, the `@` imports and this index.
 ## Writing docs in this repo
 
 - Before you write or change markdown (`README.md` files, `AGENTS.md`, `.agents/`, and the
-  markdown that the Hermes and Claude Code pods mount), load the `simple-english` skill. Write the
+  markdown that the Hermes pod mounts), load the `simple-english` skill. Write the
   new text in its style. Do not rewrite parts of a file that you did not need to change. The skill
   never changes code, commands, identifiers, paths, quoted errors or facts.
 - A skill `description:` in frontmatter stays on one line. It can use an em-dash, because
