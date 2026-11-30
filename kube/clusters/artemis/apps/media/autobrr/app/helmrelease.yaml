@@ -53,10 +53,19 @@ spec:
               AUTOBRR__METRICS_ENABLED: true
               AUTOBRR__METRICS_HOST: 0.0.0.0
               AUTOBRR__METRICS_PORT: &metricsPort 9094
-              AUTOBRR__OIDC_CLIENT_ID: "autobrr"
+              AUTOBRR__OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: autobrr-zitadel-oidc
+                    key: client_id
+              AUTOBRR__OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: autobrr-zitadel-oidc
+                    key: client_secret
               AUTOBRR__OIDC_DISABLE_BUILT_IN_LOGIN: "true"
               AUTOBRR__OIDC_ENABLED: "true"
-              AUTOBRR__OIDC_ISSUER: "https://id.dcunha.io"
+              AUTOBRR__OIDC_ISSUER: "https://sso.dcunha.io"
               AUTOBRR__OIDC_REDIRECT_URL: "https://autobrr.dcunha.io/api/auth/oidc/callback"
               AUTOBRR__PORT: &port 80
             envFrom:
