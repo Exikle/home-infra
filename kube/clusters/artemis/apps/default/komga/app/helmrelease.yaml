@@ -42,10 +42,19 @@ spec:
               SERVER_PORT: &port 80
               KOMGA_CONFIGDIR: /config
               KOMGA_OAUTH2_ACCOUNT_CREATION: "true"
-              SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_POCKETID_CLIENT_ID: komga
-              SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_POCKETID_CLIENT_NAME: Pocket-ID
-              SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_POCKETID_SCOPE: openid,email,profile
-              SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_POCKETID_ISSUER_URI: "https://id.dcunha.io"
+              SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_SSO_ISSUER_URI: https://sso.dcunha.io
+              SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_SSO_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: komga-zitadel-oidc
+                    key: client_id
+              SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_SSO_CLIENT_NAME: SSO
+              SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_SSO_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: komga-zitadel-oidc
+                    key: client_secret
+              SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_SSO_SCOPE: openid,email,profile
             envFrom:
               - externalSecretRef:
                   identifier: env
@@ -92,9 +101,6 @@ spec:
           template:
             data:
               KOMGA_API_KEY: "{{ .KOMGA_API_KEY }}"
-              SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_POCKETID_CLIENT_SECRET:
-                "{{ .KOMGA_OIDC_CLIENT_SECRET
-                }}"
     persistence:
       media:
         type: nfs
