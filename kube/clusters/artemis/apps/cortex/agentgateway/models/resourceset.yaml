@@ -7,9 +7,6 @@ metadata:
 spec:
   wait: true
   inputs:
-    - model: glm-5.2
-      api: OpenAI
-      meminiDeny: true
     - model: kimi-k2.6
       api: OpenAI
       meminiDeny: true
@@ -19,15 +16,9 @@ spec:
     - model: mimo-v2.5
       api: OpenAI
       meminiDeny: true
-    - model: qwen3.7-max
-      api: Anthropic
-      meminiDeny: true
     - model: minimax-m3
       api: Anthropic
       meminiDeny: false
-    - model: qwen3.6-plus
-      api: Anthropic
-      meminiDeny: true
   resources:
     - apiVersion: agentgateway.dev/v1alpha1
       kind: AgentgatewayModel
@@ -61,3 +52,46 @@ spec:
           finalTransformations:
             - field: model
               expression: '"<< inputs.model >>"'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourceset_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: agentgateway-cliproxy
+spec:
+  inputs:
+    - api: Anthropic
+      model: claude-haiku-5-5
+    - api: Anthropic
+      model: claude-opus-5-5
+    - api: OpenAI
+      model: gpt-6.2-sol
+    - api: OpenAI
+      model: gpt-6.2-astra
+  resources:
+    - apiVersion: agentgateway.dev/v1alpha1
+      kind: AgentgatewayModel
+      metadata:
+        name: cliproxy-<< inputs.model | replace "." "-" >>
+        namespace: cortex
+      spec:
+        baseURL: http://cliproxyapi.cortex.svc.cluster.local:8317/v1
+        match:
+          model: cliproxy/<< inputs.model >>
+        parentRefs:
+          - kind: HTTPRoute
+            name: agentgateway-models
+        policies:
+          auth:
+            secretRef:
+              name: agentgateway-cliproxy
+          authorization:
+            action: Deny
+            policy:
+              matchExpressions:
+                - apiKey.user_id == "memini"
+          finalTransformations:
+            - expression: '"<< inputs.model >>"'
+              field: model
+        provider: << inputs.api >>
+  wait: true

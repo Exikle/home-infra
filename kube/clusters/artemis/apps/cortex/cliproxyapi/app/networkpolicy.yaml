@@ -12,16 +12,6 @@ spec:
               app.kubernetes.io/name: agentgateway
       ports:
         - port: 8317
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kritika
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/component: server
-              app.kubernetes.io/name: kritika
-      ports:
-        - port: 8317
   podSelector:
     matchLabels:
       app.kubernetes.io/controller: cliproxyapi

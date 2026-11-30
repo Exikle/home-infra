@@ -54,7 +54,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CASE_DIR = ROOT / ".agents/evals"
 BASE_URL = "https://ai.dcunha.io/v1"
-DEFAULT_MODEL = "opencode-go/qwen3.6-plus"
+DEFAULT_MODEL = "opencode-go/kimi-k2.7-code"
 
 # An assembled context smaller than this means the chain failed to resolve and every
 # constraint probe would pass or fail for the wrong reason. Refuse rather than report.

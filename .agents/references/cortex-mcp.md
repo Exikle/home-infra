@@ -5,7 +5,7 @@ under `kube/clusters/artemis/apps/cortex/` carry no prose (`yaml-conventions.md`
 § No Comments in Manifests). The reasons live here.
 
 agentgateway replaced LiteLLM on 2026-10-26. The gateway also serves model traffic. This file
-covers only the MCP half.
+covers the MCP routes. The [CLIProxyAPI reference](cliproxyapi.md) lists the subscription model routes.
 
 ## Layout
 

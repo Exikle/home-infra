@@ -1,66 +1,54 @@
-# cliproxyapi: a Claude subscription as an API
+# CLIProxyAPI subscription access
 
-`kube/clusters/artemis/apps/cortex/cliproxyapi` runs CLIProxyAPI (upstream:
-<https://github.com/router-for-me/CLIProxyAPI>). CLIProxyAPI is a proxy that logs in to a Claude
-account with OAuth and serves that account as an Anthropic-compatible API. Here it serves one
-Claude login to clients inside the cluster.
+`kube/clusters/artemis/apps/cortex/cliproxyapi` runs CLIProxyAPI. It serves Claude and Codex
+subscriptions through their model APIs. See the [upstream project](https://github.com/router-for-me/CLIProxyAPI).
 
 ## What uses it
 
-kritika is the only client. Its `claude` provider in
-`kube/clusters/artemis/apps/kritika/kritika/app/helmrelease.yaml` sends requests to
-`http://cliproxyapi.cortex.svc.cluster.local:8317`. kritika gets `CLIPROXYAPI_API_KEY` from the
-`cliproxyapi` 1Password item, the same item that cliproxyapi reads.
+Agentgateway is the only client of the CLIProxyAPI Service. Apps send model requests to
+agentgateway. Kritika's `claude` provider sends review and confidence requests to
+`cliproxy/claude-haiku-5-5`. It reads `KEY_PR_REVIEW` from the `agentgateway` 1Password item.
 
-The Service has no route. No gateway exposes it outside the cluster. The management API and the
-control panel are off (`management` in the config template).
+Agentgateway serves these subscription models through its `/v1` route.
+
+- `cliproxy/claude-haiku-5-5` uses the Anthropic API.
+- `cliproxy/claude-opus-5-5` uses the Anthropic API.
+- `cliproxy/gpt-6.2-sol` uses the OpenAI API and needs a Codex login.
+- `cliproxy/gpt-6.2-astra` uses the OpenAI API and needs a Codex login.
+
+The gateway denies memini access to these routes to save subscription quota for app requests.
 
 ## Configuration
 
-The ExternalSecret in `helmrelease.yaml` renders `config.yaml` from the `cliproxyapi` item. The
-only field it reads is `CLIPROXYAPI_API_KEY`. That key is the one API key that clients must send.
+The gateway and CLIProxyAPI ExternalSecrets read `CLIPROXYAPI_API_KEY` from the `cliproxyapi`
+1Password item. CLIProxyAPI accepts that key from agentgateway. Its management API and control
+panel are off. A NetworkPolicy allows ingress on TCP 8317 from agentgateway pods in `cortex`.
 
-The OAuth login is not in 1Password. It is a JSON auth file under `/data/.cli-proxy-api` on the
-`cliproxyapi` PVC. CLIProxyAPI refreshes the access token in that file by itself. The kopiur
-component backs up the PVC, so the auth file is in the kopiur repository too (`kopiur.md`).
+CLIProxyAPI saves the login as a JSON file under `/data/.cli-proxy-api` on its persistent volume.
+It refreshes the access token in that file. The kopiur component backs up the volume
+(`kopiur.md`).
 
-To see the running image tag, run
-`grep -A1 'eceasy/cli-proxy-api' kube/clusters/artemis/apps/cortex/cliproxyapi/app/helmrelease.yaml`.
+To see the configured image tag, run
+`rg 'eceasy/cli-proxy-api' -A1 kube/clusters/artemis/apps/cortex/cliproxyapi/app/helmrelease.yaml`.
 
-## NetworkPolicy
+## Add or renew a login
 
-`app/networkpolicy.yaml` controls ingress only. It allows TCP 8317 from two sources:
+If the subscription login expires, run the login again. To add or renew Codex access, use
+`--codex-login` in the same command.
 
-1. Pods labelled `app.kubernetes.io/name: agentgateway` in the `cortex` namespace.
-2. kritika server pods in the `kritika` namespace.
-
-Egress is open, because the pod must reach the Claude API. kritika has the matching egress rule in
-`networkPolicy.extraEgress` of its own HelmRelease. If you add a client in another namespace, add
-an ingress rule here and an egress rule on the client.
-
-No agentgateway model points at cliproxyapi today (`kubectl get agentgatewaymodels -n cortex`).
-The agentgateway rule allows traffic that nothing sends yet.
-
-## Log in again when the login expires
-
-The refresh token can expire or be revoked. Then kritika reviews that use the `claude` provider
-fail. The user runs this procedure, because it opens an interactive process in the pod.
-
-1. Start the login in the running pod:
+1. Start the login in the running Artemis pod.
 
     ```bash
-    kubectl exec -it -n cortex deploy/cliproxyapi -- /CLIProxyAPI/CLIProxyAPI --config /etc/cliproxyapi/config.yaml --no-browser --claude-login
+    kubectl exec --context artemis -it -n cortex statefulset/cliproxyapi -- /CLIProxyAPI/CLIProxyAPI --config /etc/cliproxyapi/config.yaml --no-browser --claude-login
     ```
 
-2. Open the URL that the command prints. Sign in with the Claude account.
-3. The browser goes to `http://localhost:54545/...` and shows an error. This is expected. Copy the
-   full URL from the address bar.
-4. When the command asks `Paste the Claude callback URL`, paste the URL and press Enter.
-5. Wait for the command to save the auth file and exit.
-6. Make sure that the server loaded the file:
-   `kubectl logs -n cortex deploy/cliproxyapi --tail=20`. Look for
-   `auth file changed (CREATE)` or `(WRITE)` with a `claude-…json` name.
+2. Open the URL that the command prints.
+3. Sign in with the account for that provider.
+4. If the browser shows an error on localhost, copy the full URL from the address bar.
+5. Paste the URL when the command asks for the callback URL.
+6. Wait for the command to save the auth file and exit.
+7. In `kubectl logs --context artemis -n cortex statefulset/cliproxyapi --tail=20`, look for
+   `auth file changed (CREATE)` or `(WRITE)` for the provider.
 
-You do not have to restart the pod. The server watches the auth directory and loads a new file
-by itself. If you log in with a different account, the old auth file stays in
-`/data/.cli-proxy-api`.
+The server watches the auth directory and loads new files as soon as they appear. If you log in
+with a different account, the previous auth file stays in `/data/.cli-proxy-api`.

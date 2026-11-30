@@ -6,5 +6,6 @@ resources:
   - ./agentgatewaymodel.yaml
   - ./agentgatewaypolicy.yaml
   - ./configmap.yaml
+  - ./externalsecret.yaml
   - ./httproute.yaml
   - ./resourceset.yaml

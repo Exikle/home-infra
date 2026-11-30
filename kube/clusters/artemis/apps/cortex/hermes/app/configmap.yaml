@@ -16,13 +16,7 @@ data:
             context_length: 131072
           opencode-go/minimax-m3:
             context_length: 1000000
-          opencode-go/glm-5.2:
-            context_length: 1048560
           opencode-go/mimo-v2.5:
-            context_length: 262144
-          opencode-go/qwen3.6-plus:
-            context_length: 262144
-          opencode-go/qwen3.7-max:
             context_length: 262144
           opencode-go/kimi-k2.6:
             context_length: 262128
@@ -46,17 +40,8 @@ data:
       dsv4f:
         model: opencode-go/deepseek-v4-flash
         provider: custom:agentgateway
-      qwen:
-        model: opencode-go/qwen3.6-plus
-        provider: custom:agentgateway
-      qwenmax:
-        model: opencode-go/qwen3.7-max
-        provider: custom:agentgateway
       minimax:
         model: opencode-go/minimax-m3
-        provider: custom:agentgateway
-      glm:
-        model: opencode-go/glm-5.2
         provider: custom:agentgateway
       mimo:
         model: opencode-go/mimo-v2.5

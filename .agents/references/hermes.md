@@ -271,11 +271,9 @@ grep -A25 'model_aliases:' kube/clusters/artemis/apps/cortex/hermes/app/configma
 - `auxiliary.session_search` does not exist. Upstream deleted that role (PR #27590), and it is not
   an LLM call. `web_extract` is also not an LLM call.
 - The automatic paths (default, fallbacks, `auxiliary`, `delegation`) stay on `minimax-m3` and
-  `mimo-v2.5` on purpose. The other models exist so that an interactive `@glm` or `@kimi` works.
-  Any gateway key can call any declared model. Only the `memini` key is limited (§ Per-key
-  limits).
-- `fallback_providers` is `mimo-v2.5` only. Do not add `glm-5.2`. It costs ten times as much as
-  minimax-m3, and a fallback starts exactly when the account is already under pressure.
+  `mimo-v2.5`. For an interactive model, use an alias such as `@kimicode`. The `memini` key has
+  its own model restrictions (§ Per-key limits).
+- `fallback_providers` lists `mimo-v2.5` as the sole fallback.
 - Do not add a `moa` block. MoA is a virtual provider. It runs only when `model.provider` is
   literally `moa`, and ours is `custom:agentgateway`. `moa.default_preset` names the preset that
   the picker uses. It does not turn on MoA.
@@ -290,10 +288,8 @@ remaining selection criteria are accuracy and latency.
 A bake-off on 2026-08-16 ran each model twice against the actual workload: emit the exact
 notification JSON, and make a tool call that must leave out an unused parameter. `minimax-m3`
 was correct in 129 completion tokens and 1.9s. `deepseek-v4-flash` was also correct, but it used
-7,934 tokens and 36s, so it is the least efficient model despite its name. `qwen3.7-max` and
-`kimi-k2.6` each got the JSON wrong once. `qwen3.7-max` miscounted, so it is not suitable for jobs
-whose whole output is counts. Before you change an assignment, run the bake-off again. Do not
-choose a model by its name.
+7,934 tokens and 36s. `kimi-k2.6` got the JSON wrong once. A retired model also got the JSON wrong
+once and miscounted. Before you change an assignment, run the same tests again.
 
 ### kimi-k2.7-code rejects `temperature`
 
@@ -422,10 +418,11 @@ Every key has a limit of 2,000,000 tokens per hour (local, per replica). The lim
 token sent, cached context included. One rule covers every key, so the limit cannot differ per
 key.
 
-For this reason kritika does not use agentgateway. One agentic review sends its context again on
-each step, and one review used 6,000,000 tokens in under three minutes. kritika does not use
-OpenCode Go either. Its reviews used up the weekly OpenCode Go limit that hermes and memini share
-(2026-11-20). kritika now uses only Claude through cliproxyapi (`cliproxyapi.md`).
+Kritika uses `cliproxy/claude-haiku-5-5` through agentgateway for reviews and confidence scores.
+The gateway sends those requests to CLIProxyAPI (`cliproxyapi.md`). The per-key limit applies to
+Kritika. Each review step sends its context again. One review used 6,000,000 tokens in under three
+minutes. On 2026-11-20, Kritika reviews used up the weekly OpenCode Go limit that Hermes and memini
+share.
 
 The old LiteLLM 30-day dollar budgets per key are gone. agentgateway cannot enforce dollar
 budgets in Kubernetes mode, only in standalone mode. The team accepted that loss. So a runaway is
