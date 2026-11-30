@@ -38,15 +38,19 @@ spec:
             env:
               Oidc__AdminGroup: app_admin
               Oidc__AutoRegister: "true"
-              Oidc__ButtonLabel: Sign in with Pocket ID
-              Oidc__ClientId: rensaio
+              Oidc__ButtonLabel: Sign in with SSO
+              Oidc__ClientId:
+                valueFrom:
+                  secretKeyRef:
+                    name: rensaio-zitadel-oidc
+                    key: client_id
               Oidc__ClientSecret:
                 valueFrom:
                   secretKeyRef:
-                    name: rensaio-oidc-credentials
+                    name: rensaio-zitadel-oidc
                     key: client_secret
               Oidc__Enabled: "true"
-              Oidc__Issuer: https://id.dcunha.io
+              Oidc__Issuer: https://sso.dcunha.io
               PGID: 100
               PUID: 99
               RENSAIO_DATADIR: /config
