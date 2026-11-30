@@ -6,6 +6,8 @@ metadata:
   name: dogear
 spec:
   allowedUserGroups:
+    - name: app-admin
+      namespace: security
     - name: app-users
       namespace: security
   callbackUrls:

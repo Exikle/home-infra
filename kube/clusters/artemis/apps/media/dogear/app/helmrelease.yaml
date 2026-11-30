@@ -53,7 +53,7 @@ spec:
                     name: dogear-oidc-credentials
                     key: client_secret
               DOGEAR_AUTH_CLIENTS_POCKETID_USERATTR: preferred_username
-              DOGEAR_AUTH_GROUPS_ADMIN: dogear_admin
+              DOGEAR_AUTH_GROUPS_ADMIN: app_admin
               DOGEAR_METADATA_HARDCOVER_ENABLED: "true"
               DOGEAR_METADATA_HARDCOVER_ORDER: "200"
               DOGEAR_METADATA_INVENTAIRE_CONFIG: en
