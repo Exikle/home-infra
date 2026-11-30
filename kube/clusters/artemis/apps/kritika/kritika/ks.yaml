@@ -36,4 +36,26 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
+    - name: kritika-oidc
   wait: false
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kritika-oidc
+spec:
+  targetNamespace: kritika
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: kritika
+  path: ./kube/clusters/artemis/apps/kritika/kritika/oidc
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: kritika
+  interval: 1h
+  dependsOn:
+    - name: zitadel-groups
+      namespace: security
+  wait: true

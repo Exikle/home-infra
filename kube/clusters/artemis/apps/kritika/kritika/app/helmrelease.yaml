@@ -16,11 +16,12 @@ spec:
           password:
             env: ADMIN_PASSWORD
         oidc:
-          clientId: kritika
+          clientId:
+            env: OIDC_CLIENT_ID
           clientSecret:
             env: OIDC_CLIENT_SECRET
-          issuer: https://id.dcunha.io
-          name: Pocket-ID
+          issuer: https://sso.dcunha.io
+          name: SSO
           roleMappingExpr: '"app_admin" in roles ? "admin" : ""'
           rolesClaim: groups
           scopes:
@@ -84,7 +85,7 @@ spec:
       - secretRef:
           name: kritika
       - secretRef:
-          name: kritika-oidc-credentials
+          name: kritika-zitadel-oidc
     httpRoute:
       enabled: true
       hostnames:
