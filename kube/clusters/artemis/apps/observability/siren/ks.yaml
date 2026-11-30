@@ -17,12 +17,31 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
+    - name: siren-oidc
   components:
-    - ../../../../components/envoy-oidc
-    - ../../../../components/envoy-oidc-groups
+    - ../../../../components/envoy-oidc-zitadel
   postBuild:
     substitute:
       APP: siren
-      OIDC_CLIENT_SECRET: siren
-      OIDC_ISSUER: auth.dcunha.io
+  wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: siren-oidc
+spec:
+  targetNamespace: observability
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: siren
+  path: ./kube/clusters/artemis/apps/observability/siren/oidc
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: siren
+  interval: 1h
+  dependsOn:
+    - name: zitadel-groups
+      namespace: security
   wait: true
