@@ -1,10 +1,11 @@
 ---
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.dcunha.io/zitadeloidcclient_v1alpha1.json
-apiVersion: zitadel.dcunha.io/v1alpha1
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
 kind: ZitadelOIDCClient
 metadata:
   name: autobrr
 spec:
+  adopt: true
   allowedUserGroups:
     - name: app-admin
   callbackUrls:
