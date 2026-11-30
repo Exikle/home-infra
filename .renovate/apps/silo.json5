@@ -1,0 +1,11 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "Merge Silo image updates manually while its pre-migration backup requires a newer PostgreSQL client",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/silo-server/silo-server"],
+      automerge: false,
+    },
+  ],
+}
