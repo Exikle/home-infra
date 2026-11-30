@@ -7,8 +7,8 @@ containers:
     name: main
     resources:
       limits:
-        cpu: "2"
-        memory: 2Gi
+        cpu: "3"
+        memory: 4Gi
       requests:
         cpu: 1500m
         memory: 1Gi

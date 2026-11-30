@@ -14,6 +14,9 @@ spec:
       runner:
         annotations:
           reloader.stakater.com/auto: "true"
+        rollingUpdate:
+          surge: 0
+          unavailable: 1
         strategy: RollingUpdate
         serviceAccount:
           identifier: runner
@@ -91,6 +94,14 @@ spec:
               uuid: "{{ .FORGEJO_RUNNER_UUID }}"
         forceRename: forgejo-runner-token
     persistence:
+      cache:
+        accessMode: ReadWriteOnce
+        size: 30Gi
+        storageClass: miroir
+        advancedMounts:
+          runner:
+            app:
+              - path: /data/cache
       config:
         type: configMap
         advancedMounts:
