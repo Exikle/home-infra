@@ -17,7 +17,7 @@ spec:
   organizationDomain: dcunha.io
   skipDomainVerification: true
   tokenSecretRef:
-    name: zitadel-operator-pat
+    name: zitadel-operator-token
     key: pat
   url: http://zitadel.security.svc:8080
   usernameOnlyLogin: true
