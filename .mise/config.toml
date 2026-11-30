@@ -160,26 +160,56 @@ for c in $clusters; do
     mise run //:log info "Artifact carries the commit" cluster "$c"
 done
 
+# Resume the tested Kustomizations.
+declare -A resumed=()
+resume_recovery() {
+    local code="$1" failed="${2:-}" cluster root target nsks
+    if [[ -n "$failed" ]]; then
+        printf 'The resume command failed for %s. Check whether it is still suspended before retrying.\n' "$failed"
+    fi
+    printf 'Run the pending resume commands in this order.\n'
+    printf 'Before resuming a target that uses an ExternalArtifact, wait until its artifact carries %s.\n' "$sha"
+    for cluster in $clusters; do
+        root="$cluster:flux-system/flux-system"
+        [[ "${resumed[$root]:-}" == yes ]] || printf '  mise run //kube/clusters/%s:resume-ks flux-system flux-system\n' "$cluster"
+    done
+    for target in "${targets[@]}"; do
+        nsks="${target#*:}"
+        [[ "$nsks" == flux-system/flux-system || "${resumed[$target]:-}" == yes ]] && continue
+        printf '  mise run //kube/clusters/%s:resume-ks %q %q\n' "${target%%:*}" "${nsks%/*}" "${nsks#*/}"
+    done
+    exit "$code"
+}
+
 for c in $clusters; do
-    mise run "//kube/clusters/$c:resume-ks" flux-system flux-system
+    mise run "//kube/clusters/$c:resume-ks" flux-system flux-system || resume_recovery 2 "$c:flux-system/flux-system" >&2
+    resumed["$c:flux-system/flux-system"]=yes
     for t in "${targets[@]}"; do
         [[ "${t%%:*}" == "$c" ]] || continue
         nsks="${t#*:}"
-        src="$(kc "$c" get kustomization -n "${nsks%/*}" "${nsks#*/}" -o jsonpath='{.spec.sourceRef.kind}/{.spec.sourceRef.namespace}/{.spec.sourceRef.name}' 2>/dev/null || true)"
+        if ! src="$(kc "$c" get kustomization -n "${nsks%/*}" "${nsks#*/}" --request-timeout=5s -o jsonpath='{.spec.sourceRef.kind}/{.spec.sourceRef.namespace}/{.spec.sourceRef.name}')" \
+            || [[ ! "$src" =~ ^[^/]+/[^/]*/[^/]+$ ]]; then
+            printf 'Could not read the source for %s. Left it suspended.\n' "$t" >&2
+            resume_recovery 2 >&2
+        fi
         if [[ "$src" == ExternalArtifact/* ]]; then
             ean="${src#ExternalArtifact/}"; ens="${ean%%/*}"; ean="${ean#*/}"; ens="${ens:-${nsks%/*}}"
-            for i in $(seq 0 35); do
-                rev="$(kc "$c" get externalartifact -n "$ens" "$ean" -o jsonpath='{.status.artifact.metadata.org\.opencontainers\.image\.revision}' 2>/dev/null || true)"
+            rev=""
+            deadline=$((SECONDS + 180))
+            for ((i = 0; i < 36 && SECONDS < deadline; i++)); do
+                rev="$(kc "$c" get externalartifact -n "$ens" "$ean" --request-timeout=5s -o jsonpath='{.status.artifact.metadata.org\.opencontainers\.image\.revision}' 2>/dev/null)" || rev=""
                 [[ "$rev" == *"$sha"* ]] && break
-                sleep 5
+                sleep 5 || resume_recovery 2 >&2
             done
-            if [[ "$rev" == *"$sha"* ]]; then
-                mise run //:log info "ExternalArtifact carries the commit" cluster "$c" artifact "$ens/$ean"
-            else
-                mise run //:log warn "ExternalArtifact does not carry the commit after 3 minutes, resuming anyway" cluster "$c" artifact "$ens/$ean" revision "$rev"
+            if [[ "$rev" != *"$sha"* ]]; then
+                printf 'Timed out waiting for ExternalArtifact %s to carry %s (last revision: %s). Left %s suspended.\n' \
+                    "$ens/$ean" "$sha" "${rev:-unknown}" "$t" >&2
+                resume_recovery 1 >&2
             fi
+            mise run //:log info "ExternalArtifact carries the commit" cluster "$c" artifact "$ens/$ean" || resume_recovery 2 >&2
         fi
-        mise run "//kube/clusters/$c:resume-ks" "${nsks%/*}" "${nsks#*/}"
+        mise run "//kube/clusters/$c:resume-ks" "${nsks%/*}" "${nsks#*/}" || resume_recovery 2 "$t" >&2
+        resumed["$t"]=yes
     done
 done
 

@@ -16,9 +16,11 @@ stop. It waits up to 15 minutes for the artifact of each cluster. If the OCIRepo
 suspended. Otherwise it resumes the root first and each target after it, then removes the
 worktree and the remote branch.
 
-Caution: `land` does not follow Step 5 exactly. If the app's `ExternalArtifact` does not carry
-the commit after about 3 minutes, `land` warns and resumes the target anyway. When you see that
-warning, check the live object before you trust the change.
+For each target that uses an `ExternalArtifact`, `land` waits for that artifact to carry the
+commit before it resumes the target. If the wait times out after about 3 minutes, `land` leaves
+the target suspended and exits with an error. If a step during resume fails, `land` prints the
+pending resume commands in order, with the roots first. The same artifact check applies before
+a manual resume.
 
 ## Step 0. Suspend the root and the target
 
