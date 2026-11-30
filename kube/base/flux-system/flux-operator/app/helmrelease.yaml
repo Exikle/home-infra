@@ -18,6 +18,11 @@ spec:
       optional: true
       targetPath: web.config.authentication.oauth2.clientSecret
       valuesKey: client-secret
+    - kind: Secret
+      name: flux-operator-zitadel-oidc
+      optional: true
+      targetPath: web.config.authentication.oauth2.clientSecret
+      valuesKey: client-secret
   values:
     serviceMonitor:
       create: true

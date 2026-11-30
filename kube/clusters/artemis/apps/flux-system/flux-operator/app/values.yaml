@@ -5,8 +5,8 @@ web:
       type: OAuth2
       oauth2:
         provider: OIDC
-        clientID: flux-operator
-        issuerURL: https://id.dcunha.io
+        clientID: "401930661113365689"
+        issuerURL: https://sso.dcunha.io
   httpRoute:
     enabled: true
     hostnames:

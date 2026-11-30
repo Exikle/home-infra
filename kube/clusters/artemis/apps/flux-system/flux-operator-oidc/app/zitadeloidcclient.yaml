@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: flux-operator
+spec:
+  allowedUserGroups:
+    - name: app-admin
+  callbackUrls:
+    - "https://flux.dcunha.io/oauth2/callback"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://flux.dcunha.io"
+    - "https://flux.dcunha.io/"
+  name: flux-operator
+  secret:
+    keys:
+      clientID: client-id
+      clientSecret: client-secret
+    name: flux-operator-zitadel-oidc

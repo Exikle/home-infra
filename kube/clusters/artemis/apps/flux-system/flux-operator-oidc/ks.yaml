@@ -18,4 +18,6 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
+    - name: zitadel-groups
+      namespace: security
   wait: true
