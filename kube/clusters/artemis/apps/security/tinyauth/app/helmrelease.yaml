@@ -30,11 +30,11 @@ spec:
               TINYAUTH_APPURL: https://auth.dcunha.io
               TINYAUTH_ANALYTICS_ENABLED: false
               TINYAUTH_LABELPROVIDER: none
-              TINYAUTH_OAUTH_PROVIDERS_POCKETID_NAME: Pocket-ID
-              TINYAUTH_OAUTH_PROVIDERS_POCKETID_AUTHURL: https://id.dcunha.io/authorize
-              TINYAUTH_OAUTH_PROVIDERS_POCKETID_TOKENURL: https://id.dcunha.io/api/oidc/token
-              TINYAUTH_OAUTH_PROVIDERS_POCKETID_USERINFOURL: https://id.dcunha.io/api/oidc/userinfo
-              TINYAUTH_OAUTH_PROVIDERS_POCKETID_SCOPES: openid email profile groups
+              TINYAUTH_OAUTH_PROVIDERS_SSO_NAME: SSO
+              TINYAUTH_OAUTH_PROVIDERS_SSO_AUTHURL: https://sso.dcunha.io/oauth/v2/authorize
+              TINYAUTH_OAUTH_PROVIDERS_SSO_TOKENURL: https://sso.dcunha.io/oauth/v2/token
+              TINYAUTH_OAUTH_PROVIDERS_SSO_USERINFOURL: https://sso.dcunha.io/oidc/v1/userinfo
+              TINYAUTH_OAUTH_PROVIDERS_SSO_SCOPES: openid email profile groups
               TINYAUTH_OAUTH_WHITELIST: "/.*/"
               TINYAUTH_AUTH_ACLS_POLICY: deny
               TINYAUTH_AUTH_SECURECOOKIE: true
@@ -87,7 +87,7 @@ spec:
               TINYAUTH_APPS_FRIGATE_USERS_ALLOW: "/.*/"
             envFrom:
               - secretRef:
-                  name: "{{ .Release.Name }}-oidc-credentials"
+                  name: tinyauth-zitadel-oidc
             probes:
               liveness: &probes
                 enabled: true
