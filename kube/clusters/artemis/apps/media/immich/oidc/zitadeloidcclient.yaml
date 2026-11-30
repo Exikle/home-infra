@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
+  name: immich
+spec:
+  allowedUserGroups:
+    - name: app-admin
+    - name: app-ops
+  callbackUrls:
+    - "https://photos.dcunha.io/auth/login"
+    - "https://photos.dcunha.io/api/oauth/mobile-redirect"
+  instanceRef:
+    name: zitadel
+    namespace: security
+  logoutCallbackUrls:
+    - "https://photos.dcunha.io"
+  name: immich
+  secret:
+    name: immich-zitadel-oidc

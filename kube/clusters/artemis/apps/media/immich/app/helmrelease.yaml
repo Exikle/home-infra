@@ -22,6 +22,32 @@ spec:
       server:
         annotations:
           reloader.stakater.com/auto: "true"
+        initContainers:
+          config:
+            image:
+              repository: ghcr.io/immich-app/immich-server
+              tag: v3.4.2@sha256:fc880c1bf665b4aab1e74c15e56ab871225989cd546536e6b77e771869af06bd
+            command:
+              - /bin/sh
+              - -c
+              - sed -e "s|__OAUTH_CLIENT_ID__|$(OAUTH_CLIENT_ID)|" -e "s|__OAUTH_CLIENT_SECRET__|$(OAUTH_CLIENT_SECRET)|" /config-template/immich.json > /config/immich.json
+            env:
+              OAUTH_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: immich-zitadel-oidc
+                    key: client_id
+              OAUTH_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: immich-zitadel-oidc
+                    key: client_secret
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              readOnlyRootFilesystem: true
         containers:
           app:
             image:
@@ -83,8 +109,6 @@ spec:
         dataFrom:
           - extract:
               key: immich
-          - extract:
-              key: tinyauth
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
@@ -93,14 +117,25 @@ spec:
             data:
               DB_PASSWORD: "{{ .DB_PASSWORD }}"
               POSTGRES_PASSWORD: "{{ .DB_PASSWORD }}"
-              immich.json: "{\n  \"oauth\": {\n    \"enabled\": true,\n    \"issuerUrl\"\
-                : \"https://auth.dcunha.io\",\n    \"clientId\": \"immich\",\n    \"clientSecret\"\
-                : \"{{ .IMMICH_CLIENT_SECRET }}\",\n    \"scope\": \"openid profile email\"\
-                ,\n    \"buttonText\": \"Login with Tinyauth\",\n    \"autoRegister\"\
-                : false,\n    \"autoLaunch\": true,\n    \"mobileOverrideEnabled\": true,\n\
-                \    \"mobileRedirectUri\": \"https://photos.dcunha.io/api/oauth/mobile-redirect\"\
-                \n  },\n  \"storageTemplate\": {\n    \"enabled\": true,\n    \"template\"\
-                : \"{{ `{{y}}/{{MM}}/{{y}}-{{MM}}-{{dd}}/{{filename}}` }}\"\n  }\n}\n"
+              immich.json: |
+                {
+                  "oauth": {
+                    "enabled": true,
+                    "issuerUrl": "https://sso.dcunha.io",
+                    "clientId": "__OAUTH_CLIENT_ID__",
+                    "clientSecret": "__OAUTH_CLIENT_SECRET__",
+                    "scope": "openid profile email",
+                    "buttonText": "Sign in with SSO",
+                    "autoRegister": false,
+                    "autoLaunch": true,
+                    "mobileOverrideEnabled": true,
+                    "mobileRedirectUri": "https://photos.dcunha.io/api/oauth/mobile-redirect"
+                  },
+                  "storageTemplate": {
+                    "enabled": true,
+                    "template": "{{ `{{y}}/{{MM}}/{{y}}-{{MM}}-{{dd}}/{{filename}}` }}"
+                  }
+                }
     persistence:
       library:
         type: nfs
@@ -111,12 +146,21 @@ spec:
             app:
               - path: /usr/src/app/upload
       config:
+        type: emptyDir
+        advancedMounts:
+          server:
+            app:
+              - path: /config
+                readOnly: true
+            config:
+              - path: /config
+      config-template:
         type: secret
         name: immich
         advancedMounts:
           server:
-            app:
-              - path: /config/immich.json
+            config:
+              - path: /config-template/immich.json
                 subPath: immich.json
                 readOnly: true
       tmp:
