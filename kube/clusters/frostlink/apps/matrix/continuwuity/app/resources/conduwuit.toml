@@ -21,7 +21,6 @@ allow_registration = false
 new_user_displayname_suffix = ""
 suspend_on_register = false
 
-allow_legacy_media = true
 allow_public_room_directory_over_federation = false
 lockdown_public_room_directory = true
 require_auth_for_profile_requests = true
@@ -33,9 +32,10 @@ emergency_password = "{{ .emergency_password }}"
 compatibility_mode = "exclusive"
 
 [global.oauth.oidc]
-discovery_url = "https://id.dcunha.io"
-client_id = "{{ .oidc_client_id }}"
-client_secret = "{{ .oidc_client_secret }}"
+discovery_url = "https://sso.dcunha.io"
+client_id = "{{ .zitadel_client_id }}"
+client_secret = "{{ .zitadel_client_secret }}"
+additional_trusted_audiences = ["project-900216cd-960f-4330-b106-952655d04356"]
 
 [global.well_known]
 client = "https://matrix.frostlink.dev"
