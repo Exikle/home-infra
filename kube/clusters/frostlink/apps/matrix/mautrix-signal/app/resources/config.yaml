@@ -88,6 +88,8 @@ backfill:
 
 double_puppet:
   allow_discovery: false
+  secrets:
+    frostlink.dev: "as_token:{{ .DOUBLEPUPPET_AS_TOKEN }}"
 
 encryption:
   allow: true

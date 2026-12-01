@@ -77,6 +77,8 @@ spec:
         dataFrom:
           - extract:
               key: mautrix-signal
+          - extract:
+              key: mautrix-doublepuppet
         forceRename: mautrix-signal
         refreshInterval: 1m
         secretStoreRef:

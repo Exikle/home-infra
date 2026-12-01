@@ -77,6 +77,8 @@ spec:
         dataFrom:
           - extract:
               key: mautrix-whatsapp
+          - extract:
+              key: mautrix-doublepuppet
         forceRename: mautrix-whatsapp
         refreshInterval: 1m
         secretStoreRef:
