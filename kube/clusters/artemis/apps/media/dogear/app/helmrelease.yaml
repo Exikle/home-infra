@@ -39,7 +39,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/exikle/dogear
-              tag: 1.4.1@sha256:cda2e485f247ad0f830b15aad2c98fcc78ca2e72a06666bc7d7b77f0bedccecf
+              tag: 1.4.1@sha256:ab9e5e172c3a3fc8651176297479f31d4172c403953a2009904b50389423d68e
             env:
               DOGEAR_ALCOVE_URL: http://alcove.media.svc.cluster.local:8080
               DOGEAR_AUTH_CLIENTS_SSO_ID:
