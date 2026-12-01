@@ -23,7 +23,7 @@ concurrency:
 jobs:
   changes:
     name: Which clusters changed
-    runs-on: ubuntu-latest
+    runs-on: cluster-release
     container: git.dcunha.io/exikle/ci-toolbox:0.2.0
     timeout-minutes: 5
     outputs:
@@ -61,8 +61,9 @@ jobs:
     name: Artemis
     needs: changes
     if: needs.changes.outputs.artemis == 'true'
-    uses: Exikle/forgejo-workflows/.forgejo/workflows/oci-push.yaml@6072c5f9e84c98caad3881ad655bc5da26418d06
+    uses: Exikle/forgejo-workflows/.forgejo/workflows/oci-push.yaml@a9251db931fc737b57ff391660525b4d3cd1c6b6
     with:
+      runner-label: cluster-release
       path: .
       ignore-paths: "/*,!/kube/,/kube/*,!/kube/base/,!/kube/components/,!/kube/clusters/,/kube/clusters/*,!/kube/clusters/artemis/,/kube/clusters/artemis/talos/,/kube/clusters/artemis/bootstrap/,/kube/clusters/artemis/mise.toml,/kube/clusters/artemis/kubeconfig,/kube/clusters/artemis/talosconfig"
       registry-host: registry.dcunha.io
@@ -74,8 +75,9 @@ jobs:
     name: Frostlink
     needs: changes
     if: needs.changes.outputs.frostlink == 'true'
-    uses: Exikle/forgejo-workflows/.forgejo/workflows/oci-push.yaml@6072c5f9e84c98caad3881ad655bc5da26418d06
+    uses: Exikle/forgejo-workflows/.forgejo/workflows/oci-push.yaml@a9251db931fc737b57ff391660525b4d3cd1c6b6
     with:
+      runner-label: cluster-release
       path: .
       ignore-paths: "/*,!/kube/,/kube/*,!/kube/base/,!/kube/components/,!/kube/clusters/,/kube/clusters/*,!/kube/clusters/frostlink/,/kube/clusters/frostlink/talos/,/kube/clusters/frostlink/bootstrap/,/kube/clusters/frostlink/mise.toml,/kube/clusters/frostlink/kubeconfig,/kube/clusters/frostlink/talosconfig"
       registry-host: registry.frostlink.dev

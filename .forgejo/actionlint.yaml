@@ -2,6 +2,7 @@
 # yaml-language-server: $schema=https://json.schemastore.org/actionlint.json
 self-hosted-runner:
   labels:
+    - cluster-release
     - docker
     - buildkit
     - docker-arm64

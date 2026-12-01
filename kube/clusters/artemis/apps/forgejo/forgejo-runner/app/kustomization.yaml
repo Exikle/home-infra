@@ -6,6 +6,10 @@ resources:
   - ./helmrelease.yaml
   - ./ocirepository.yaml
 configMapGenerator:
+  - name: forgejo-cluster-runner-configmap
+    files:
+      - podspec-release.yaml=./resources/podspec-release.yaml
+      - runner.yaml=./resources/cluster-runner.yaml
   - name: forgejo-runner-configmap
     files:
       - podspec-buildkit.yaml=./resources/podspec-buildkit.yaml
