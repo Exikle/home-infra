@@ -88,7 +88,7 @@ spec:
           app:
             image:
               repository: ghcr.io/codewithcj/sparkyfitness-server
-              tag: v1.13.0@sha256:7b413244b5d13a23300f2419376e2eb604a6e5552e97c98817ced5b44438f851
+              tag: v1.13.2@sha256:4fb4dbf6b10683c838141574bfe01cd64e0793a321a1c0b3c8f2d9c60e2c043c
             env:
               NODE_ENV: production
               NODE_EXTRA_CA_CERTS: /var/run/secrets/postgres-server-ca/ca.crt
