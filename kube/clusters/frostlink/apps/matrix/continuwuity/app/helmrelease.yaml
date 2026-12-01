@@ -94,6 +94,17 @@ spec:
           - backendRefs:
               - identifier: app
                 port: 8080
+          - filters:
+              - requestRedirect:
+                  path:
+                    replaceFullPath: /
+                    type: ReplaceFullPath
+                  statusCode: 302
+                type: RequestRedirect
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: /_continuwuity/metrics
       wellknown:
         hostnames:
           - frostlink.dev
@@ -118,3 +129,9 @@ spec:
         ports:
           http:
             port: 8080
+    serviceMonitor:
+      app:
+        endpoints:
+          - interval: 1m
+            path: /_continuwuity/metrics
+            port: http
