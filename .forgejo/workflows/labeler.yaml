@@ -17,5 +17,5 @@ concurrency:
 
 jobs:
   labeler:
-    uses: Exikle/forgejo-workflows/.forgejo/workflows/labeler.yaml@a9251db931fc737b57ff391660525b4d3cd1c6b6
+    uses: Exikle/forgejo-workflows/.forgejo/workflows/labeler.yaml@385ae7b60028c2ca2f3d5cead05e634949465fd6
     secrets: inherit # zizmor: ignore[secrets-inherit]
