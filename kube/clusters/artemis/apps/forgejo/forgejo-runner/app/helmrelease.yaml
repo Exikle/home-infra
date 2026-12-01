@@ -96,7 +96,7 @@ spec:
     persistence:
       cache:
         accessMode: ReadWriteOnce
-        size: 30Gi
+        size: 64Gi
         storageClass: miroir
         advancedMounts:
           runner:
