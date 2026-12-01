@@ -129,13 +129,20 @@ if [[ "$base" != "$(git_main rev-parse origin/main)" ]]; then
 fi
 
 git_main pull --ff-only
+before="$(git_main rev-parse HEAD)"
 git_main merge --ff-only "$usage_branch"
 git_main push origin main
 sha="$(git_main rev-parse HEAD)"
 mise run //:log info "Pushed" sha "$sha"
 
 resume_hint() { for c in $clusters; do echo "  mise run //kube/clusters/$c:resume-ks flux-system flux-system, then each target"; done; }
+declare -A unchanged=()
 for c in $clusters; do
+    if [[ -z "$(git_main diff --no-renames --name-only "$before" "$sha" -- kube/base/ kube/components/ "kube/clusters/$c/"{apps,components}/)" ]]; then
+        unchanged["$c"]=yes
+        mise run //:log info "Commit changes nothing in the artifact, skipping the wait" cluster "$c"
+        continue
+    fi
     mise run //:log info "Waiting for the artifact" cluster "$c" sha "$sha"
     for i in $(seq 0 59); do
         rev="$(kc "$c" get ocirepository -n flux-system flux-system -o jsonpath='{.status.artifact.metadata.org\.opencontainers\.image\.revision}' 2>/dev/null || true)"
@@ -192,7 +199,7 @@ for c in $clusters; do
             printf 'Could not read the source for %s. Left it suspended.\n' "$t" >&2
             resume_recovery 2 >&2
         fi
-        if [[ "$src" == ExternalArtifact/* ]]; then
+        if [[ "$src" == ExternalArtifact/* && "${unchanged[$c]:-}" != yes ]]; then
             ean="${src#ExternalArtifact/}"; ens="${ean%%/*}"; ean="${ean#*/}"; ens="${ens:-${nsks%/*}}"
             rev=""
             deadline=$((SECONDS + 180))
