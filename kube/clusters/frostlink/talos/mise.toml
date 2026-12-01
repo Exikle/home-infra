@@ -9,6 +9,7 @@ mise run //:log warn "Upgrading the only node" node "$endpoint" version "$usage_
 talosctl --context "$KUBE_CONTEXT" -n "$endpoint" upgrade \
     --image "factory.talos.dev/installer/$schematic:$usage_version" \
     --reboot-mode powercycle \
+    --drain=false \
     --timeout 10m
 '''
 
