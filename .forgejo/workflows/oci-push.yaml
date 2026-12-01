@@ -49,13 +49,17 @@ jobs:
           fi
           git init -q src && cd src
           git -c "http.extraHeader=Authorization: token ${GIT_TOKEN}" \
-            fetch -q --depth 1 "$CLONE_URL" "$SHA" "$BEFORE"
-          files=$(git diff --name-only "$BEFORE" "$SHA")
-          printf 'changed:\n%s\n' "$files"
-          if grep -E '^kube/(base/|components/|clusters/artemis/(apps|components)/)' <<<"$files" >/dev/null; then a=true; else a=false; fi
-          if grep -E '^kube/(base/|components/|clusters/frostlink/(apps|components)/)' <<<"$files" >/dev/null; then f=true; else f=false; fi
-          echo "artemis=$a" >> "$FORGEJO_OUTPUT"
-          echo "frostlink=$f" >> "$FORGEJO_OUTPUT"
+            fetch -q --depth 1 --filter=blob:none "$CLONE_URL" "$SHA" "$BEFORE"
+          # Treat moves as a deletion and an addition so each affected cluster publishes.
+          cluster_changed() {
+            local cluster="$1" files
+            files=$(git diff --no-renames --name-only "$BEFORE" "$SHA" -- \
+              kube/base/ kube/components/ "kube/clusters/$cluster/"{apps,components}/) || return
+            if [[ -n "$files" ]]; then echo true; else echo false; fi
+          }
+          artemis=$(cluster_changed artemis)
+          frostlink=$(cluster_changed frostlink)
+          printf 'artemis=%s\nfrostlink=%s\n' "$artemis" "$frostlink" >> "$FORGEJO_OUTPUT"
 
   artemis:
     name: Artemis
