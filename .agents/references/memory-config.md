@@ -21,9 +21,10 @@ tier, edit every row:
 The server names are `ai-ops` and `ai-general` in every file. Claude Code shows their tools as
 `mcp__ai-<tier>__<target>_<tool>`.
 
-The tier argument is required. `~/.claude/scripts/ai-headers.mjs` (dotfiles) requires `ops` or
-`general` as argv. It reads `op://artemis/agentgateway/KEY_<TIER>` and returns
-`{"x-api-key": …}`. There is no fallback key. If you omit the tier, the script fails. It does not
+The tier argument is required. `~/.local/bin/ai-mcp-headers` (dotfiles) requires `ops` or
+`general` as argv. It reads `~/.config/ai-mcp/<tier>.key` and returns `{"x-api-key": …}`. It
+never calls 1Password. If a key rotates, run `ai-mcp-keys` to write the key files again. There
+is no fallback key. If you omit the tier, the script fails. It does not
 authenticate as something broader. When you add a registration, pass the tier.
 
 opencode reads its keys from the gitignored `.env` file. To make it again, run
@@ -50,7 +51,7 @@ the servers from Claude Code plugins.
         "ai-general": {
             "type": "http",
             "url": "https://ai.dcunha.io/general/mcp",
-            "headersHelper": "node /home/exikle/.claude/scripts/ai-headers.mjs general"
+            "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
         },
         "ai-ops": { "...": "same shape, /ops/mcp, helper arg `ops`" }
     }

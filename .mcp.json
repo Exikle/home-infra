@@ -3,12 +3,12 @@
     "ai-general": {
       "type": "http",
       "url": "https://ai.dcunha.io/general/mcp",
-      "headersHelper": "node /home/exikle/.claude/scripts/ai-headers.mjs general"
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
     },
     "ai-ops": {
       "type": "http",
       "url": "https://ai.dcunha.io/ops/mcp",
-      "headersHelper": "node /home/exikle/.claude/scripts/ai-headers.mjs ops"
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers ops"
     }
   }
 }
