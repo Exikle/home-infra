@@ -10,7 +10,7 @@ max_request_size = 20971520
 # DNS Optimisation
 dns_timeout = 15
 query_over_tcp_only = true
-ip_lookup_strategy = 3
+ip_lookup_strategy = 1
 
 cache_capacity_modifier = 1.5
 
@@ -20,6 +20,7 @@ allow_prometheus_metrics = true
 allow_encryption = true
 allow_federation = true
 allow_registration = false
+forget_forced_upon_leave = true
 new_user_displayname_suffix = ""
 suspend_on_register = false
 
