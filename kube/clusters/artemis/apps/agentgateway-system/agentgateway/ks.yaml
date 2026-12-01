@@ -7,10 +7,13 @@ metadata:
 spec:
   targetNamespace: agentgateway-system
   commonMetadata:
+    annotations:
+      helm.sh/resource-policy: keep
+      kustomize.toolkit.fluxcd.io/prune: disabled
     labels:
       app.kubernetes.io/name: *app
   path: ./kube/clusters/artemis/apps/agentgateway-system/agentgateway/crds
-  prune: false
+  prune: true
   sourceRef:
     kind: ExternalArtifact
     name: agentgateway
@@ -33,4 +36,6 @@ spec:
     kind: ExternalArtifact
     name: agentgateway
   interval: 1h
+  dependsOn:
+    - name: agentgateway-crds
   wait: true

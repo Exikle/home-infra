@@ -1,0 +1,16 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: [
+        "kube/clusters/artemis/apps/agentgateway-system/agentgateway/crds/kustomization.yaml",
+      ],
+      matchStrings: [
+        "raw\\.githubusercontent\\.com/agentgateway/agentgateway/(?<currentValue>v[0-9.]+)/controller/",
+      ],
+      datasourceTemplate: "docker",
+      depNameTemplate: "ghcr.io/agentgateway/charts/agentgateway-crds",
+    },
+  ],
+}

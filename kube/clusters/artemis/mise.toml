@@ -408,6 +408,12 @@ if [[ "$usage_ns/$usage_ks" == "flux-system/base" ]]; then
         --kustomization-file "$MISE_CONFIG_ROOT/apps/flux-system/base/ks.yaml" --dry-run
     exit 0
 fi
+if [[ "$usage_ns/$usage_ks" == "agentgateway-system/agentgateway-crds" ]]; then
+    app="$MISE_CONFIG_ROOT/apps/agentgateway-system/agentgateway"
+    flux build kustomization "$usage_ks" -n "$usage_ns" --path "$app/crds" \
+        --kustomization-file "$app/ks.yaml" --dry-run
+    exit 0
+fi
 FLATE_ALLOW_MISSING_KINDS=Secret flate build ks --no-progress --path "$MISE_CONFIG_ROOT" \
     --namespace "$usage_ns" --output yaml "$usage_ks"
 '''
