@@ -29,7 +29,6 @@ lockdown_public_room_directory = true
 require_auth_for_profile_requests = true
 
 registration_token = "{{ .registration_token }}"
-emergency_password = "{{ .emergency_password }}"
 
 [global.oauth]
 compatibility_mode = "exclusive"
