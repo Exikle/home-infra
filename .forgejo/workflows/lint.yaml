@@ -24,55 +24,73 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Select PR files before checkout or tool setup. Node is already in the runner image.
+      - name: Pick the changed workflow files
+        id: files
+        if: forgejo.event_name == 'pull_request'
+        env:
+          API_URL: ${{ forgejo.server_url }}/api/v1/repos/${{ forgejo.repository }}
+          GIT_TOKEN: ${{ forgejo.token }}
+          PR_NUMBER: ${{ forgejo.event.pull_request.number }}
+        run: |-
+          node <<'JS'
+          const { spawnSync } = require("node:child_process");
+          const { appendFileSync } = require("node:fs");
+          const { API_URL, GIT_TOKEN, PR_NUMBER, FORGEJO_OUTPUT } = process.env;
+          const workflows = [];
+          const actions = [];
+          for (let page = 1; ; page++) {
+            const response = spawnSync("curl", [
+              "-fsS", "-H", `Authorization: token ${GIT_TOKEN}`,
+              `${API_URL}/pulls/${PR_NUMBER}/files?limit=50&page=${page}`,
+            ], { encoding: "utf8" });
+            if (response.status !== 0) {
+              console.error(`Could not read PR file page ${page} (curl status ${response.status ?? "unavailable"})`);
+              process.exit(1);
+            }
+            const files = JSON.parse(response.stdout) ?? [];
+            if (files.length === 0) break;
+            for (const { filename, status } of files) {
+              if (status === "deleted") continue;
+              if (/^\.forgejo\/workflows\/[^/]+\.ya?ml$/.test(filename)) workflows.push(filename);
+              if (/^\.forgejo\/actions\/.+\/action\.ya?ml$/.test(filename)) actions.push(filename);
+            }
+          }
+          const all = [...workflows, ...actions];
+          appendFileSync(FORGEJO_OUTPUT, `workflows=${JSON.stringify(workflows)}\nall=${JSON.stringify(all)}\n`);
+          JS
+
       - name: Checkout
+        if: forgejo.event_name == 'workflow_dispatch' || steps.files.outputs.all != '[]'
         uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       # Same pins as the local hk hooks. shellcheck lets actionlint check run: scripts.
       - name: Install Tools
+        if: forgejo.event_name == 'workflow_dispatch' || steps.files.outputs.all != '[]'
         uses: https://github.com/jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          install_args: actionlint zizmor shellcheck jq
+          install_args: actionlint zizmor shellcheck
           cache: true
-
-      # The PR's own file list, as in render.yaml: pull_request.base.sha is main when the PR
-      # opened, not the merge base. A manual run lints every workflow.
-      - name: Pick the changed workflow files
-        id: files
-        shell: bash
-        env:
-          API_URL: ${{ forgejo.server_url }}/api/v1/repos/${{ forgejo.repository }}
-          GIT_TOKEN: ${{ forgejo.token }}
-          EVENT: ${{ forgejo.event_name }}
-          PR_NUMBER: ${{ forgejo.event.pull_request.number }}
-        run: |-
-          set -euo pipefail
-          if [ "$EVENT" = pull_request ]; then
-            files=""; page=1
-            while :; do
-              batch=$(curl -sf -H "Authorization: token ${GIT_TOKEN}" "${API_URL}/pulls/${PR_NUMBER}/files?limit=50&page=${page}" | jq -r '(. // [])[] | select(.status != "removed") | .filename')
-              [ -n "$batch" ] || break
-              files+="${batch}"$'\n'; page=$((page + 1))
-            done
-          else
-            files=$(ls .forgejo/workflows/*.yaml)
-          fi
-          workflows=$(grep -E '^\.forgejo/workflows/[^/]+\.ya?ml$' <<<"$files" | tr '\n' ' ' || true)
-          actions=$(grep -E '^\.forgejo/actions/.+/action\.ya?ml$' <<<"$files" | tr '\n' ' ' || true)
-          printf 'workflows: %s\nactions: %s\n' "$workflows" "$actions"
-          echo "workflows=${workflows}" >> "$FORGEJO_OUTPUT"
-          echo "all=${workflows}${actions}" >> "$FORGEJO_OUTPUT"
 
       # actionlint only knows GitHub Actions, so Forgejo's full-URL `uses:` and its `forgejo.*`
       # context are ignored; everything else is still checked. Same flags as the containers repo.
       - name: actionlint
-        if: steps.files.outputs.workflows != ''
+        if: forgejo.event_name == 'workflow_dispatch' || steps.files.outputs.workflows != '[]'
         shell: bash
         env:
           FILES: ${{ steps.files.outputs.workflows }}
         run: |-
-          read -r -a files <<<"$FILES"
+          if [ -n "$FILES" ]; then
+            paths=$(mktemp)
+            trap 'rm -f "$paths"' EXIT
+            node -e 'for (const file of JSON.parse(process.env.FILES)) process.stdout.write(file + "\0")' > "$paths" || exit 1
+            mapfile -d '' -t files < "$paths"
+            [ "${#files[@]}" -gt 0 ] || exit 1
+          else
+            files=(.forgejo/workflows/*.yaml)
+          fi
           actionlint -config-file .forgejo/actionlint.yaml \
             -ignore 'specifying action ".+" in invalid format' \
             -ignore 'undefined variable "forgejo"' \
@@ -81,10 +99,18 @@ jobs:
       # Same flags as the zizmor step in hk.pkl. --offline: the online audits resolve `uses:`
       # against github.com, and Forgejo's full-URL form parses as the bare host.
       - name: zizmor
-        if: steps.files.outputs.all != ''
+        if: forgejo.event_name == 'workflow_dispatch' || steps.files.outputs.all != '[]'
         shell: bash
         env:
           FILES: ${{ steps.files.outputs.all }}
         run: |-
-          read -r -a files <<<"$FILES"
+          if [ -n "$FILES" ]; then
+            paths=$(mktemp)
+            trap 'rm -f "$paths"' EXIT
+            node -e 'for (const file of JSON.parse(process.env.FILES)) process.stdout.write(file + "\0")' > "$paths" || exit 1
+            mapfile -d '' -t files < "$paths"
+            [ "${#files[@]}" -gt 0 ] || exit 1
+          else
+            files=(.forgejo/workflows/*.yaml)
+          fi
           zizmor --offline --no-progress --min-severity=high --config zizmor.yml "${files[@]}"
