@@ -1,0 +1,11 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "mautrix-signal: only the v0.YYMM.P tag scheme. The old vYY.MM.P tags sort above it and show up as a downgrade",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["dock.mau.dev/mautrix/signal"],
+      allowedVersions: "/^v0\\.\\d{4}\\.\\d+$/",
+    },
+  ],
+}

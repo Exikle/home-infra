@@ -211,6 +211,19 @@ The rule is `.renovate/apps/gotenberg.json5`, with `allowedVersions: "<9"`. When
 release supports Gotenberg 9, delete that file and its line in the `extends` of
 `.renovaterc.json5`.
 
+### mautrix-signal — only the v0.YYMM.P tags
+
+The Signal bridge on Frostlink changed its tag scheme in 2026. The old tags look like `v26.02.2`.
+The new tags look like `v0.2611.0`, and the release name is `v26.11`. Renovate sorts `v26.02.2`
+above `v0.2611.0`. So with no rule, Renovate offers the old tag as a major update. That happened
+in #3636, which was closed. That downgrade breaks the bridge, because each release upgrades the
+schema of the bridge database, and an older release cannot read it.
+
+The rule is `.renovate/apps/mautrix-signal.json5`. It sets
+`allowedVersions: "/^v0\\.\\d{4}\\.\\d+$/"`, so Renovate offers only tags in the new scheme. Inside
+that scheme, Renovate sorts the tags correctly, and it never offers a tag below the current pin.
+mautrix-whatsapp publishes only the new scheme, so it has no rule.
+
 ### The zer0ver guard
 
 The zer0ver policy (preset 5.0.0+) reclassifies 0.x minors as breaking. They get a
