@@ -5,7 +5,6 @@ kind: Kustomization
 resources:
   - ./envoyextensionpolicy.yaml
   - ./helmrelease.yaml
-  - ./ocirepository.yaml
   - ./oidcclient.yaml
   - ./resourceclaimtemplate.yaml
   - ./trafficpolicy.yaml

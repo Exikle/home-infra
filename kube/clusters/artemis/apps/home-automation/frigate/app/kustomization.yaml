@@ -5,5 +5,4 @@ kind: Kustomization
 resources:
   - ./config.yaml
   - ./helmrelease.yaml
-  - ./ocirepository.yaml
   - ./resourceclaimtemplate.yaml
