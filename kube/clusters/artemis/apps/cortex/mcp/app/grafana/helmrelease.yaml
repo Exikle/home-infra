@@ -1,5 +1,5 @@
 ---
-# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -10,101 +10,74 @@ spec:
     name: mcp-grafana
   interval: 1h
   values:
-    defaultPodOptions:
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 1000
-        runAsGroup: 1000
-    controllers:
-      mcp-grafana:
-        annotations:
-          reloader.stakater.com/auto: "true"
-        containers:
-          app:
-            image:
-              repository: docker.io/grafana/mcp-grafana
-              tag: 2.4.0@sha256:63d4501d3166c2b9242d8a2b5b7df8892c59c6c477be3a2a61bcf8a252671f31
-            args:
-              - -t
-              - streamable-http
-              - -address
-              - 0.0.0.0:8000
-              - -allowed-hosts
-              - mcp-grafana:8000,mcp-grafana.cortex:8000,mcp-grafana.cortex.svc:8000,mcp-grafana.cortex.svc.cluster.local:8000,mcp-grafana.cortex.svc.cluster.local
-              - -disable-write
-              - -disable-asserts
-              - -disable-incident
-              - -disable-oncall
-              - -disable-pyroscope
-              - -usage-stats
-              - disabled
-            env:
-              GRAFANA_URL: http://grafana-service.observability.svc.cluster.local:3000
-              GRAFANA_SERVICE_ACCOUNT_TOKEN:
-                valueFrom:
-                  secretKeyRef:
-                    name: grafana-mcp
-                    key: GRAFANA_SERVICE_ACCOUNT_TOKEN
-            probes:
-              liveness: &probes
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    httpHeaders:
-                      - name: Host
-                        value: mcp-grafana:8000
-                    path: /healthz
-                    port: &port 8000
-                  failureThreshold: 3
-                  periodSeconds: 10
-                  timeoutSeconds: 2
-              readiness: *probes
-              startup:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    httpHeaders:
-                      - name: Host
-                        value: mcp-grafana:8000
-                    path: /healthz
-                    port: *port
-                  failureThreshold: 30
-                  periodSeconds: 5
-                  timeoutSeconds: 2
-            resources:
-              requests:
-                cpu: 50m
-                memory: 128Mi
-              limits:
-                memory: 256Mi
-            securityContext:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
-              readOnlyRootFilesystem: true
-    externalSecrets:
-      app:
-        forceRename: grafana-mcp
-        dataFrom:
-          - extract:
-              key: grafana
-        secretStoreRef:
-          kind: ClusterSecretStore
-          name: onepassword-connect
-        target:
-          template:
-            data:
-              GRAFANA_SERVICE_ACCOUNT_TOKEN: "{{ .GRAFANA_SERVICE_ACCOUNT_TOKEN }}"
-    persistence:
-      tmp:
-        type: emptyDir
-        globalMounts:
-          - path: /tmp
-    service:
-      app:
-        ports:
-          http:
-            port: *port
+    allowedHosts:
+      extra:
+        - mcp-grafana.cortex.svc.cluster.local
+    annotations:
+      reloader.stakater.com/auto: "true"
+    disableWrite: true
+    disabledCategories:
+      - asserts
+      - incident
+      - oncall
+      - pyroscope
+    extraArgs:
+      - -t
+      - streamable-http
+      - -usage-stats
+      - disabled
+    fullnameOverride: mcp-grafana
+    grafana:
+      apiKeySecret:
+        name: mcp-grafana-secret
+        key: GRAFANA_SERVICE_ACCOUNT_TOKEN
+      url: http://grafana-service.observability.svc.cluster.local:3000
+    image:
+      registry: docker.io
+      repository: grafana/mcp-grafana
+      tag: 2.4.0@sha256:63d4501d3166c2b9242d8a2b5b7df8892c59c6c477be3a2a61bcf8a252671f31
+    livenessProbe:
+      httpGet:
+        httpHeaders:
+          - name: Host
+            value: mcp-grafana:8000
+        path: /healthz
+        port: mcp-http
+      failureThreshold: 3
+      periodSeconds: 10
+      timeoutSeconds: 2
+    readinessProbe:
+      httpGet:
+        httpHeaders:
+          - name: Host
+            value: mcp-grafana:8000
+        path: /healthz
+        port: mcp-http
+      failureThreshold: 3
+      periodSeconds: 10
+      tcpSocket: null
+      timeoutSeconds: 2
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 256Mi
+    serverAuth:
+      token: null
+    startupProbe:
+      httpGet:
+        httpHeaders:
+          - name: Host
+            value: mcp-grafana:8000
+        path: /healthz
+        port: mcp-http
+      failureThreshold: 30
+      periodSeconds: 5
+      timeoutSeconds: 2
+    volumeMounts:
+      - name: tmp
+        mountPath: /tmp
+    volumes:
+      - name: tmp
+        emptyDir: {}
