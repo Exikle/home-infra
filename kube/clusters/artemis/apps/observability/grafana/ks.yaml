@@ -15,6 +15,14 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
+  components:
+    - ../../../../components/oidc/app
+  postBuild:
+    substitute:
+      APP: grafana
+      OIDC_CALLBACKS: /login/generic_oauth
+      OIDC_GROUPS: app-admin;app-ops
+      OIDC_LOGOUTS: /login
   wait: true
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
@@ -32,28 +40,9 @@ spec:
   interval: 1h
   dependsOn:
     - name: grafana
-    - name: grafana-oidc
   components:
     - ../../../../components/postgres/app
   postBuild:
     substitute:
       APP: grafana
   wait: false
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: grafana-oidc
-spec:
-  targetNamespace: observability
-  path: ./kube/clusters/artemis/apps/observability/grafana/oidc
-  prune: true
-  sourceRef:
-    kind: ExternalArtifact
-    name: grafana
-  interval: 1h
-  dependsOn:
-    - name: zitadel-groups
-      namespace: security
-  wait: true
