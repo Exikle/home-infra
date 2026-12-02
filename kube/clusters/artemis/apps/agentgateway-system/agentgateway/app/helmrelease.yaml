@@ -5,9 +5,15 @@ kind: HelmRelease
 metadata:
   name: agentgateway
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: agentgateway
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: v1.8.1
+      url: oci://ghcr.io/agentgateway/charts/agentgateway
   interval: 1h
   values:
     istio:
