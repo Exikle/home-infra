@@ -20,4 +20,12 @@ spec:
       namespace: security
     - name: zitadel-groups
       namespace: security
+  components:
+    - ../../../../components/oidc/app
+  postBuild:
+    substitute:
+      APP: flux-operator
+      OIDC_HOST: flux.dcunha.io
+      OIDC_ID_KEY: client-id
+      OIDC_SECRET_KEY: client-secret
   wait: true
