@@ -85,50 +85,6 @@ def _load_yaml_file(path: Path) -> dict[str, Any]:
     return data
 
 
-def _load_sidecar_ocirepos(
-    dir_path: Path, cache: dict[Path, dict[str, str]]
-) -> dict[str, str]:
-    """Return `{metadata.name: spec.url}` for OCIRepository docs alongside the HelmRelease."""
-    if dir_path in cache:
-        return cache[dir_path]
-
-    result: dict[str, str] = {}
-    yaml = YAML(typ="safe")
-    for fname in ("ocirepository.yaml", "ocirepository.yml"):
-        candidate = dir_path / fname
-        if not candidate.exists():
-            continue
-        try:
-            with candidate.open("r", encoding="utf-8") as f:
-                docs = list(yaml.load_all(f))
-        except Exception:
-            continue
-        for doc in docs:
-            if not isinstance(doc, dict) or doc.get("kind") != "OCIRepository":
-                continue
-            name = str((doc.get("metadata") or {}).get("name") or "")
-            url = str((doc.get("spec") or {}).get("url") or "")
-            if name and url:
-                result[name] = url
-
-    cache[dir_path] = result
-    return result
-
-
-def _chart_ref_oci_url(
-    obj: dict[str, Any],
-    file_posix: str,
-    cache: dict[Path, dict[str, str]],
-) -> str | None:
-    chart_ref = (obj.get("spec") or {}).get("chartRef") or {}
-    if not isinstance(chart_ref, dict) or chart_ref.get("kind") != "OCIRepository":
-        return None
-    name = str(chart_ref.get("name") or "")
-    if not name:
-        return None
-    return _load_sidecar_ocirepos(Path(file_posix).parent, cache).get(name)
-
-
 def _match_value(val: Any, cond: Any) -> bool:
     """Match `val` against `cond`.
 
@@ -160,7 +116,6 @@ def _match_rule(
     api_group: str,
     api_version: str,
     api_version_full: str,
-    sidecar_cache: dict[Path, dict[str, str]],
 ) -> bool:
     if "file_regex" in match and re.search(str(match["file_regex"]), file_posix) is None:
         return False
@@ -173,11 +128,6 @@ def _match_rule(
         return False
     if not _match_value(api_version_full, match.get("apiVersionFull")):
         return False
-
-    if "chartRefOciUrl" in match:
-        url = _chart_ref_oci_url(obj, file_posix, sidecar_cache)
-        if not _match_value(url, match["chartRefOciUrl"]):
-            return False
 
     if "jmespath" in match:
         val = jmespath.search(str(match["jmespath"]), obj)
@@ -195,7 +145,6 @@ def _schema_for_resource(
     core_group: str,
     schema_template: str,
     overrides: list[dict[str, Any]],
-    sidecar_cache: dict[Path, dict[str, str]],
 ) -> str:
     api_version_full = str(obj.get("apiVersion", ""))
     kind = str(obj.get("kind", ""))
@@ -216,9 +165,7 @@ def _schema_for_resource(
         match = rule.get("match") or rule.get("when") or {}
         if not isinstance(match, dict):
             continue
-        if not _match_rule(
-            match, obj, file_posix, api_group, api_version, api_version_full, sidecar_cache
-        ):
+        if not _match_rule(match, obj, file_posix, api_group, api_version, api_version_full):
             continue
         schema = str(rule.get("schema", "")).strip()
         if not schema:
@@ -309,7 +256,6 @@ def _process_file(
     schema_template: str,
     overrides: list[dict[str, Any]],
     include_core: bool,
-    sidecar_cache: dict[Path, dict[str, str]],
 ) -> tuple[bool, bool]:
     """Update `path` in place. Returns (changed, had_error)."""
     try:
@@ -353,7 +299,6 @@ def _process_file(
             core_group=core_group,
             schema_template=schema_template,
             overrides=overrides,
-            sidecar_cache=sidecar_cache,
         )
         new_doc_text, doc_changed = _ensure_directive(doc_text, expected)
         changed = changed or doc_changed
@@ -402,7 +347,6 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     exclude = [str(x) for x in exclude]
 
-    sidecar_cache: dict[Path, dict[str, str]] = {}
     any_changed = False
     had_error = False
 
@@ -419,7 +363,6 @@ def main(argv: list[str] | None = None) -> int:
             schema_template=schema_template,
             overrides=overrides,
             include_core=include_core,
-            sidecar_cache=sidecar_cache,
         )
         any_changed = any_changed or changed
         had_error = had_error or file_error

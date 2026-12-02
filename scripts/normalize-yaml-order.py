@@ -55,7 +55,7 @@ KS_SPEC_ORDER = [
     "healthChecks",
 ]
 
-HR_SPEC_HEAD = ["chart", "chartRef", "interval", "dependsOn", "install", "upgrade"]
+HR_SPEC_HEAD = ["chart", "interval", "dependsOn", "install", "upgrade"]
 HR_SPEC_TAIL = ["values", "postRenderers"]
 
 CONTROLLER_HEAD = ["enabled", "type", "annotations", "labels"]
