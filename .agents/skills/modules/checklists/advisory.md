@@ -40,10 +40,10 @@ Frostlink differences:
 
 ## Security & Exposure
 
-| #   | Check                                                                                                                                                                                                         |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A10 | The app is on `edge-gateway` (public), but it has no SecurityPolicy OIDC or equal auth. Make sure that this is intentional, or recommend a gate: `components/tinyauth` (standard) or `components/envoy-oidc`. |
-| A11 | Secrets go in as environment variables, but the app supports secrets mounted as files. `kubectl describe pod` shows env vars. If the app supports it, recommend secretMount.                                  |
+| #   | Check                                                                                                                                                                                               |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A10 | The app is on `edge-gateway` (public), but it has no SecurityPolicy OIDC or equal auth. Make sure that this is intentional, or recommend a gate: `components/oidc/app` with `OIDC_GATEWAY: "true"`. |
+| A11 | Secrets go in as environment variables, but the app supports secrets mounted as files. `kubectl describe pod` shows env vars. If the app supports it, recommend secretMount.                        |
 
 ---
 

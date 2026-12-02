@@ -58,12 +58,12 @@ RollingUpdate deadlocks on Multi-Attach. For the same reason the volume has a ba
 
 There are two routes. Both are on `edge-gateway`, which is public through towonel:
 
-| Hostname               | Backend port | What                  | Auth                                           |
-| ---------------------- | ------------ | --------------------- | ---------------------------------------------- |
-| `hermes.dcunha.io`     | `9119`       | dashboard             | pocket-id OIDC, `allowedUserGroups: app-admin` |
-| `hermes-app.dcunha.io` | `9120`       | Webapp (from v0.23.0) | the same pocket-id OIDC client                 |
+| Hostname               | Backend port | What                  | Auth                                      |
+| ---------------------- | ------------ | --------------------- | ----------------------------------------- |
+| `hermes.dcunha.io`     | `9119`       | dashboard             | Zitadel OIDC (`oidc-clients` ResourceSet) |
+| `hermes-app.dcunha.io` | `9120`       | Webapp (from v0.23.0) | the same Zitadel OIDC client              |
 
-Authorization is in `oidcclient.yaml`.
+The client comes from `components/oidc/app` in `ks.yaml` (`identity-stack.md`).
 
 The Webapp is the Desktop workspace in a browser tab. The `webapp:` block in `config.yaml` turns
 it on. It needs `host: 0.0.0.0`, because the default `127.0.0.1` cannot receive traffic from
@@ -92,8 +92,7 @@ spoof `X-Forwarded-*`.
 | chaski       | `chaski.observability.svc.cluster.local`        | Pushover notifications from skills    |
 | Forgejo      | `git.dcunha.io` as dusk-bot                     | PRs and commits                       |
 
-`ks.yaml` has one `dependsOn`, on `security/pocket-id-operator`, because hermes creates a CR of
-that operator. Hermes also calls `agentgateway-mcp`, `agentgateway-models` and `memini`, but it
+`ks.yaml` has no `dependsOn`. Hermes calls `agentgateway-mcp`, `agentgateway-models` and `memini`, but it
 does not wait for them in Flux. It retries until they answer (`flux-patterns.md` § Key Rules).
 
 The memini plugin is the `memini-hermes` memory plugin. It reads `MEMINI_BASE_URL`, not
@@ -585,7 +584,7 @@ slot is at most 30 minutes away. The scheduler logs the skip and re-anchors to t
 `jobs.json` is runtime state on the PVC (`/opt/data/cron/jobs.json`). It is an object,
 `{"jobs": [...], "updated_at": ...}`, owned by uid 10000. Do not edit it by hand. Use
 `hermes cron create|edit|pause|resume|remove`, which writes it with the correct owner.
-`kubectl exec` also enters the container as uid 10000. The dashboard API is behind pocket-id SSO
+`kubectl exec` also enters the container as uid 10000. The dashboard API is behind Zitadel SSO
 (`no_cookie`), so you cannot script it with `API_SERVER_KEY` alone.
 
 To list the jobs:

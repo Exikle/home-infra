@@ -160,30 +160,6 @@ group rule, and the later rule wins. So the `groupName: "talos"` of this rule st
 pin in the Talos PR, beside the installer image. Do not move the `mise tools` rule below the Talos
 rule.
 
-### pocket-id — the operator halts on an unsupported version
-
-pocket-id-operator reconciles pocket-id. The operator refuses to manage a pocket-id that is newer
-than the release it was built against. `reconcileVersion` calls `haltIfUnsupportedVersion`. That
-function logs _"Pocket-id version is unsupported by this operator; halting"_ and stops the
-manager. The container then stays in CrashLoopBackOff forever.
-
-pocket-id itself continues to serve, because nothing changes the Deployment. The only symptom is
-that every `PocketIDOIDCClient`, `PocketIDUser` and `PocketIDUserGroup` silently stops
-reconciling.
-
-That happened once. A pocket-id minor automerged on the day of its release, on the "Auto-merge all
-minor updates" rule. The newest operator release named that version as its
-`firstUnsupportedVersion`.
-
-The bump is one-way. Pinning back does NOT undo it. pocket-id runs its schema migrations on the
-first start. An older binary refuses to start against a newer schema (_"downgrades are not
-allowed"_). The team tried to pin back, and the IdP went down until the team restored the bump. To
-recover from a bad bump, you need a database restore, not a redeploy. That is the whole reason
-these bumps must not automerge.
-
-The operator lags pocket-id by days to weeks on every minor, so this will happen again. Bump only
-after an operator release lists the target version as tested.
-
 ### Python — hold below 3.15
 
 The mise `python` pin is the interpreter that the `pypi:ansible-core` and `pipx:ansible-lint`

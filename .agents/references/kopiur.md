@@ -169,9 +169,6 @@ A restore mover sometimes hangs right after the log line "loaded work spec". Del
 Job, not the `Restore`. The populator then starts a fresh one. Flux prunes the old `<app>` PVC when
 the change lands.
 
-pocket-id does not use kopiur. It runs with `fileBackend: database`, so its files are in Postgres
-and it has no PVC.
-
 ### The kopia web UI is deliberately removed (2026-08-09)
 
 `ClusterRepository/atlas` no longer sets `spec.server`. The standalone `httproute.yaml` for

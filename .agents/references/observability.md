@@ -10,7 +10,7 @@
 - Grafana is stateless. Its database is the shared Postgres (`grafana` on `postgres-19-rw`,
   `sslmode=verify-full`), and `/var/lib/grafana` is an `emptyDir`. There is no PVC. Everything that
   Grafana serves comes from CRDs. The admin password comes from an ExternalSecret, and users come
-  from Pocket-ID OIDC. A wiped pod loses nothing. Plugins download again on start.
+  from Zitadel OIDC. A wiped pod loses nothing. Plugins download again on start.
 - One thing is not in Git: the `grafana-mcp` service account and its token. The token value is in
   1Password, but the account itself is in the Postgres database. If anyone rebuilds that database,
   recreate the service account in the UI and update `GRAFANA_SERVICE_ACCOUNT_TOKEN`. If you do not,
@@ -309,52 +309,19 @@ alert in a namespace, find out whether anything scrapes the namespace at all:
 kubectl get vmservicescrape,vmpodscrape -n <namespace> --context artemis
 ```
 
-### The `security` hole — a chart that ships rules and scrapes behind separate flags
+### A chart that ships rules and scraping behind separate flags
 
 Some charts turn on their alert rules and their scraping with separate flags. The rules then
-render and never fire. `security/pocket-id/operator` is the example in this cluster. Its chart
-defaults are:
-
-| Value                            | Default | Effect                                                              |
-| -------------------------------- | ------- | ------------------------------------------------------------------- |
-| `metrics.prometheusRule.enabled` | `true`  | rules render whenever the `monitoring.coreos.com/v1` CRD exists     |
-| `metrics.enabled`                | `false` | operator starts with `--metrics-bind-address=0`. No metrics Service |
-| `metrics.serviceMonitor.enabled` | `false` | no ServiceMonitor                                                   |
-
-With no change, every expression in the PrometheusRule queries a metrics server that the same
+render and never fire. A typical chart renders its PrometheusRule whenever the
+`monitoring.coreos.com/v1` CRD exists, but it keeps `metrics.enabled` and
+`metrics.serviceMonitor.enabled` off. Every expression then queries a metrics server that the same
 chart turned off. `kubectl get vmrule` looks healthy, but the rules do nothing. Before you trust an
 alert that a chart ships, look at both flags.
 
-`security/pocket-id/operator/helmrelease.yaml` sets `metrics.enabled: true` and
-`metrics.serviceMonitor.enabled: true`. That renders Service `pocket-id-operator-metrics-service`
-on `:8080`, and a ServiceMonitor that the VM operator copies to a VMServiceScrape. So the
-rotation alerts (`PocketIDOIDCClientRotationFailing`, `PocketIDOIDCClientRotationOverdue`) fire.
-
-The job label is the Service name. vmagent names service-scrape jobs after the Service, so the job
-is `pocket-id-operator-metrics-service`. Because of this name, the two rules written as
-`job=~".*pocket-id-operator.*"` match (`PocketIDReconcileErrors` and `PocketIDWorkQueueBackup`,
-both on controller-runtime builtins). If a `jobLabel:` names a label that the Service does not
-carry, vmagent ignores it with no warning, and the job falls back to the Service name. For that
-reason, `grafana` in this cluster is job `grafana-service`.
-
-### What actually exports metrics in `security`
-
-| Workload             | Endpoint                               | Scrape                                            |
-| -------------------- | -------------------------------------- | ------------------------------------------------- |
-| `pocket-id-operator` | `:8080/metrics` once `metrics.enabled` | chart ServiceMonitor via `metrics.serviceMonitor` |
-| `pocket-id`          | Service port `metrics` `:9464`         | `pocket-id/instance/servicemonitor.yaml` (ours)   |
-| `lldap`              | none                                   | —                                                 |
-| `tinyauth`           | none                                   | —                                                 |
-
-lldap and tinyauth serve their SPA at `/metrics`. `wget -qO- :17170/metrics` returns
-`<!doctype html>`, not metrics. There is nothing to scrape. Do not add monitors for them.
-
-The pocket-id instance ServiceMonitor is hand-written. The chart template
-`templates/instance/instance-servicemonitor.yaml` renders only when the chart owns the instance
-(`instance.enabled`). This cluster deploys the `PocketIDInstance` itself from `pocket-id/instance/`,
-so that template never renders. Its selector also does not match. It matches
-`app.kubernetes.io/name` + `app.kubernetes.io/instance`, and the Service that the operator creates
-carries only `managed-by: pocket-id-operator`. Our ServiceMonitor selects on that label.
+The job label is the Service name. vmagent names service-scrape jobs after the Service. If a
+`jobLabel:` names a label that the Service does not carry, vmagent ignores it with no warning, and
+the job falls back to the Service name. For that reason, `grafana` in this cluster is job
+`grafana-service`.
 
 ### Finding the next dead alert
 
@@ -374,7 +341,7 @@ comm -23 \
 holds more than metric names. Label names (`pool_name`, `code_verb`), label values (`min_spacing`,
 `window_missed`) and PromQL keywords with more than one word (`clamp_max`, `group_left`) all have
 the same shape. Read the output as a list of candidates, not a verdict. A block of names from one
-`<subsystem>_*` family is the real signal. The `pocketid_operator_*` names once formed such a
+`<subsystem>_*` family is the real signal. The names of a removed operator once formed such a
 block. Single names usually belong to families that do not exist on this cluster, and their rules
 come from vendored rule sets.
 

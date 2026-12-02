@@ -176,4 +176,4 @@ login. Read it before you wire sonarr or radarr.
 - Grafana user conflict: if the existing user has `isExternal=false`, OAuth does not link it. Delete
   the user through the Grafana API, and let OAuth create it again.
 - Home Assistant: HA core does not support an external OIDC auth provider.
-- Pocket-ID, tinyauth and lldap are being removed. Do not use them to add SSO to a new app.
+- Pocket-ID, tinyauth and lldap were removed on 2026-12-02. See `identity-stack.md` § History.

@@ -1,6 +1,6 @@
 ---
 name: artemis-cluster-ops
-description: "Rules for any question or change request about the Artemis homelab cluster (Talos + Flux, repo exikle/home-infra). Use for 'why is X not working', cluster status, 'review this deployment', 'change X', Flux, Kopiur, tinyauth, MCP or Hermes questions. Says where facts live, which tools to use, what you must not do."
+description: "Rules for any question or change request about the Artemis homelab cluster (Talos + Flux, repo exikle/home-infra). Use for 'why is X not working', cluster status, 'review this deployment', 'change X', Flux, Kopiur, Zitadel SSO, MCP or Hermes questions. Says where facts live, which tools to use, what you must not do."
 ---
 
 # Artemis cluster ops
@@ -17,15 +17,14 @@ The facts are in the repo. This skill holds only rules and pointers.
 
 ## Symptom to doc
 
-| Symptom                                             | Read                                                                                                         |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| SecurityPolicy `Accepted=False` / `RefNotPermitted` | `identity-stack.md` § Cross-namespace grants (add the namespace to `security/tinyauth/app/resourceset.yaml`) |
-| Kopiur / atlas `IndexBlobHealth`, backup failing    | `kopiur.md`                                                                                                  |
-| MCP tool missing, 403, unreachable                  | `cortex-mcp.md`                                                                                              |
-| Hermes model, skills, cron, memory                  | `hermes.md`                                                                                                  |
-| Flux reconcile stuck, `dependsOn`                   | `flux-patterns.md`                                                                                           |
-| Storage class, PVC                                  | `storage.md`                                                                                                 |
-| CI / OCI artifact not built                         | `ci.md`                                                                                                      |
+| Symptom                                          | Read               |
+| ------------------------------------------------ | ------------------ |
+| Kopiur / atlas `IndexBlobHealth`, backup failing | `kopiur.md`        |
+| MCP tool missing, 403, unreachable               | `cortex-mcp.md`    |
+| Hermes model, skills, cron, memory               | `hermes.md`        |
+| Flux reconcile stuck, `dependsOn`                | `flux-patterns.md` |
+| Storage class, PVC                               | `storage.md`       |
+| CI / OCI artifact not built                      | `ci.md`            |
 
 ## Live state
 
@@ -54,7 +53,7 @@ The facts are in the repo. This skill holds only rules and pointers.
 ## Do not "fix" these
 
 - `hermes.dcunha.io` redirects to `/auth/login?provider=self-hosted`. This is correct. It is the
-  Pocket-ID login.
+  Zitadel login.
 - These were removed on purpose: Rook-Ceph, SOPS, VolSync, per-app Postgres. The storage classes
   are `miroir` and `miroir-local` only. Never suggest the removed ones.
 - Secrets are 1Password ExternalSecrets (`ClusterSecretStore: onepassword-connect`).

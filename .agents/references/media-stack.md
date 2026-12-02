@@ -19,7 +19,7 @@ These apps live in `kube/clusters/artemis/apps/media/`.
 | `qbittorrent` | Torrents. Single container, no VPN sidecar                                                      |
 | `qui`         | qBittorrent web UI + cross-seed automation. Upstream autobrr, not a fork                        |
 | `autobrr`     | IRC announcers for private trackers (`id.dcunha.io` OIDC)                                       |
-| `bazarr`      | Subtitles (behind the `envoy-oidc` component, own auth off, see `identity-stack.md`)            |
+| `bazarr`      | Subtitles (behind the gateway OIDC policy, own auth off, see `identity-stack.md`)               |
 | `recyclarr`   | Quality profile sync (CronJob, so no Service and no route)                                      |
 | `trawl`       | Camoufox/Firefox-based challenge solver, `:8191`. Dragonfly index 5 cache                       |
 

@@ -41,16 +41,11 @@ spec:
 one `ks.yaml` uses the same name. `.agents/references/app-structure.md` § Per-app artifacts has
 the reason, and it wins.
 
-## With an OIDC client (add to dependsOn)
+## With an OIDC client (add the component)
 
-Add a `dependsOn` only for a CRD that another Kustomization installs (`flux-patterns.md`
-§ Key Rules, which wins). An ExternalSecret needs none.
-
-```yaml
-dependsOn:
-    - name: pocket-id-operator
-      namespace: security
-```
+An OIDC client needs no `dependsOn`. Add `components/oidc/app` and the `OIDC_*` values in
+`postBuild.substitute` (see `add-oidc-app`). Add a `dependsOn` only for a CRD that another
+Kustomization installs (`flux-patterns.md` § Key Rules, which wins).
 
 ## With kopiur backup (add components + postBuild)
 
@@ -124,8 +119,7 @@ spec:
 (`grep -rho '\${[A-Z_]*' kube/clusters/<cluster>/components/<name>`).
 `grep -rln 'components/<name>' kube/clusters/<cluster>/apps/` shows which apps use it, with a
 working example. `kopiur/statefulset` renders a `Restore`, a `SnapshotPolicy` and a
-`SnapshotSchedule`. `envoy-oidc` needs `pocket-id-operator` in `dependsOn` and an
-`oidcclient.yaml` (see `add-oidc-app`).
+`SnapshotSchedule`.
 
 Two Artemis components also need a component in the namespace `kustomization.yaml`:
 

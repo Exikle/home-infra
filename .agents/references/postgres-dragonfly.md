@@ -217,7 +217,7 @@ Secret, its own input provider and the Secret in the namespace of the app. These
 resources, not patches. The app does not get the ksgate scheduling gates or the server-CA volume
 mount.
 
-So a CR app declares its own mount. `security/pocket-id` (a `PocketIDInstance`) does. If an app
+So a CR app declares its own mount. `observability/grafana` (a `Grafana` CR) does. If an app
 does not have the mount, nothing tells you: `verify-full` has no CA to check against.
 
 A HelmRelease can also opt out of the gates and the mount. The patch skips any HelmRelease that

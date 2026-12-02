@@ -15,8 +15,8 @@ this correct".
 > (`.agents/agents/audit-app.md`).
 >
 > This skill reports PASS on an app whose kopiur mover uid matches the manifest but not the owner
-> of the files on disk, whose memory limit is twenty times its working set, and whose tinyauth gate
-> has no ACL keys in the tinyauth HelmRelease. Those faults belong to `audit-app` by design. Do not
+> of the files on disk, whose memory limit is twenty times its working set, and whose OIDC gate
+> blocks a machine caller. Those faults belong to `audit-app` by design. Do not
 > try to cover them here.
 
 `<cluster>` in every path and task below is `artemis` or `frostlink`. For a Frostlink app, do
@@ -180,7 +180,7 @@ This was a file-only lint. It did **not** check:
   namespace
 - whether the app's database driver can actually authenticate against `postgres-19-rw`
 - resource requests and limits against observed usage
-- what a tinyauth or OIDC gate would break among machine-to-machine callers
+- what an OIDC gate would break among machine-to-machine callers
 - live Service ports, HTTPRoute parents, HPA targets, or backup freshness
 - whether the repo's own docs still describe this app correctly
 

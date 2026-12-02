@@ -1,6 +1,6 @@
 ---
 name: modify-app
-description: Change an app that is already deployed — bump or repin an image, edit HelmRelease values, resize or move storage, add or remove a component, change a route, rewire a secret, adjust resources or probes. Then diff it against the live cluster and test-apply before committing. Use for "change X", "update X's config", "bump X", "add persistence to X", "move X behind tinyauth", "give X more memory", "add a backup to X", "edit X's HelmRelease", or "X needs a different port". For a brand-new app use `deploy-app`. For a pure convention lint use `review-app`. Covers Artemis and Frostlink.
+description: Change an app that is already deployed — bump or repin an image, edit HelmRelease values, resize or move storage, add or remove a component, change a route, rewire a secret, adjust resources or probes. Then diff it against the live cluster and test-apply before committing. Use for "change X", "update X's config", "bump X", "add persistence to X", "move X behind Zitadel SSO", "give X more memory", "add a backup to X", "edit X's HelmRelease", or "X needs a different port". For a brand-new app use `deploy-app`. For a pure convention lint use `review-app`. Covers Artemis and Frostlink.
 ---
 
 # Skill: Modify App

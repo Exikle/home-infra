@@ -46,8 +46,7 @@ Our rules fall into three kinds. Each kind exists because its clients cannot sol
 - Any host: requests that carry a machine marker. These are ActivityPub content types, signed
   requests and the `Gatus/` user agent. Federation and the status checks send them.
 - Whole hosts: hosts whose clients are all machines, such as the towonel hub, Matrix and the
-  Jellyfin-compatible API of silo. `id.dcunha.io` is also exempt as a whole host, because apps
-  call the OIDC endpoints of Pocket-ID directly.
+  Jellyfin-compatible API of silo.
 - Machine paths on browser hosts: the protocol paths of a site that a person also opens in a
   browser. Examples are the registry and Git paths, e-reader sync on books, the API of the
   phone-app services, the status API and `/.well-known/` on both apex domains.

@@ -55,7 +55,7 @@ LAN name `edge.dcunha.io`) both reach it. Never point the backhaul at `internal-
 The `sectionName: https` trap works like this. On `internal-gateway` and `external-gateway`,
 `https` is the `dcunha.io` listener. On `edge-gateway`, `https` is the `frostlink.dev` listener. So
 a `*.dcunha.io` route that pins `sectionName: https` never attaches. Use `https-dcunha`. Auth
-SecurityPolicies (tinyauth, envoy-oidc) target the HTTPRoute, so they follow the route.
+SecurityPolicies (the OIDC gateway policy) target the HTTPRoute, so they follow the route.
 
 ## Certificates
 
