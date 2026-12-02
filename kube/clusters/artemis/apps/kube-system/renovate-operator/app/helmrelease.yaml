@@ -5,9 +5,15 @@ kind: HelmRelease
 metadata:
   name: renovate-operator
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: renovate-operator
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 7.0.0
+      url: oci://ghcr.io/mogenius/helm-charts/renovate-operator
   interval: 1h
   install:
     remediation:
