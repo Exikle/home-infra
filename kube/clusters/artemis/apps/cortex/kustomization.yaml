@@ -18,4 +18,5 @@ resources:
   - ./llmkube/ks.yaml
   - ./mcp/ks.yaml
   - ./memini/ks.yaml
+  - ./paseo/ks.yaml
   - ./searxng/ks.yaml

@@ -1,0 +1,34 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.config.k8s.io/kustomization_v1beta1.json
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./helmrelease.yaml
+  - ./networkpolicy.yaml
+  - ./restore.yaml
+configMapGenerator:
+  - name: paseo-config
+    files:
+      - config.json=./resources/paseo.json
+      - opencode.jsonc=./resources/opencode.jsonc
+generatorOptions:
+  disableNameSuffixHash: true
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+patches:
+  - target:
+      kind: SnapshotPolicy
+    patch: |-
+      - op: add
+        path: /spec/sources/-
+        value:
+          pvc:
+            name: workspace-paseo-0
+          sourcePathOverride: /pvc/paseo-workspace
+  - target:
+      kind: Restore
+      name: "[$][{]APP[}]"
+    patch: |-
+      - op: add
+        path: /spec/source/fromPolicy/sourcePath
+        value: /pvc/paseo

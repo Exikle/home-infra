@@ -1,0 +1,31 @@
+{
+  "$schema": "https://paseo.sh/schemas/paseo.config.v1.json",
+  "version": 1,
+  "daemon": {
+    "relay": {
+      "enabled": false
+    },
+    "agentProfiles": [
+      {
+        "id": "lead",
+        "name": "OpenCode: lead",
+        "provider": "opencode",
+        "model": "artemis/cliproxy/gpt-6.2-sol",
+        "modeId": "lead",
+        "thinkingOptionId": "high"
+      }
+    ]
+  },
+  "agents": {
+    "providers": {
+      "antigravity": { "enabled": false },
+      "claude": { "enabled": false },
+      "codex": { "enabled": false },
+      "copilot": { "enabled": false },
+      "muse": { "enabled": false },
+      "omp": { "enabled": false },
+      "opencode": { "enabled": true },
+      "pi": { "enabled": false }
+    }
+  }
+}
