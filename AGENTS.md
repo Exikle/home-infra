@@ -103,7 +103,6 @@ directory.
 - `app-structure.md`: the directory shape for a new app, or why one looks odd.
 - `bootstrap.md`: Artemis rebuild from nothing, or a `.j2` template.
 - `ci.md`: a Forgejo workflow, the runner, buildkit, or the `oci-push` Flux artifact.
-- `claude-code-remote.md`: historical setup for the retired Artemis Claude Code pod.
 - `claude-code-setup.md`: a hook, a guard, or a skill/subagent symlink.
 - `cliproxyapi.md`: kritika's Claude reviews fail, the Claude login expired, or an app needs
   Claude through cliproxyapi.
