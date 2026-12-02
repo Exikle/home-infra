@@ -5,9 +5,12 @@ kind: HelmRelease
 metadata:
   name: vmsingle
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: vmsingle
+    spec:
+      ref:
+        tag: 0.52.0
+      url: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-single
   interval: 1h
   install:
     remediation:

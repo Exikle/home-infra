@@ -5,9 +5,15 @@ kind: HelmRelease
 metadata:
   name: crowdsec
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: crowdsec
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 0.24.3
+      url: oci://ghcr.io/crowdsecurity/helm-charts/crowdsec
   interval: 1h
   values:
     container_runtime: containerd

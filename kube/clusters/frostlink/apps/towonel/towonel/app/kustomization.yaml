@@ -7,7 +7,6 @@ components:
 resources:
   - ./dnsendpoint.yaml
   - ./helmrelease.yaml
-  - ./ocirepository.yaml
   - ./prometheusrule-edge.yaml
 patches:
   - target:

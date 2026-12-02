@@ -5,9 +5,15 @@ kind: HelmRelease
 metadata:
   name: &app towonel
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: *app
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 1.16.0
+      url: oci://git.ow-ops.eu/towonel/charts/towonel-node
   interval: 1h
   values:
     global:

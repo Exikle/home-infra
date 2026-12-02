@@ -8,7 +8,6 @@ components:
 resources:
   - ./dnsendpoint.yaml
   - ./helmrelease.yaml
-  - ./ocirepository.yaml
 configMapGenerator:
   - name: headscale-configmap
     files:
