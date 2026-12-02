@@ -20,11 +20,6 @@ spec:
       name: flux-operator-values
       optional: true
     - kind: Secret
-      name: flux-operator-oidc-credentials
-      optional: true
-      targetPath: web.config.authentication.oauth2.clientSecret
-      valuesKey: client-secret
-    - kind: Secret
       name: flux-operator-zitadel-oidc
       optional: true
       targetPath: web.config.authentication.oauth2.clientSecret
