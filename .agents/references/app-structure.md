@@ -51,9 +51,10 @@ If the operand of the operator lives in the same namespace, the operator is a su
 the app directory of the operand. It is never a sibling top-level app directory.
 
 ```text
-kube/clusters/artemis/apps/security/pocket-id/
-├── ks.yaml                  # pocket-id-operator, pocket-id, pocket-id-groups,
-│                            # pocket-id-extclients
+kube/clusters/artemis/apps/security/zitadel/
+├── ks.yaml                  # zitadel, zitadel-operator, zitadel-instance,
+│                            # zitadel-groups, zitadel-external-clients
+├── app/
 ├── operator/
 ├── instance/
 ├── groups/
@@ -68,7 +69,7 @@ Same shape:
 
 A directory of many CRs of the same kind, reconciled by one Kustomization, is a sub-directory of
 the app that owns the controller: `tuppr/upgrades/`, `silence-operator/silences/`,
-`multus/networks/`, `renovate-operator/jobs/`, `pocket-id/groups/`, `llmkube/models/`.
+`multus/networks/`, `renovate-operator/jobs/`, `zitadel/groups/`, `llmkube/models/`.
 
 ### Fleets
 
@@ -303,7 +304,7 @@ layout supersedes #3459 (flatten `extras/`).
 The rule (one resource per file, the filename is the lowercased kind, flat in the leaf directory)
 is in `cluster-conventions.md` § App Directory Structure, which wins. Examples:
 `grafanadashboard.yaml`, `servicemonitor.yaml`, `networkpolicy.yaml`, `securitypolicy.yaml`,
-`oidcclient.yaml`, `resourceset.yaml`. A ClusterRole, its Binding and its ServiceAccount go
+`resourceset.yaml`. A ClusterRole, its Binding and its ServiceAccount go
 together in a single `rbac.yaml`.
 
 A deployment that is not app-template has no `values.route` to write into. It gets a standalone

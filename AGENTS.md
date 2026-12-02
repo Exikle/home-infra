@@ -114,7 +114,7 @@ directory.
 - `gpu.md`: Artemis, anything on the Arc A380 or ymir's iGPU.
 - `hardware.md`: Artemis, workload sizing, node pinning, parts, or an unexplained stall.
 - `hermes.md`: hermes-agent's model, skills, or chaski wiring.
-- `identity-stack.md`: SSO with lldap, Pocket-ID, tinyauth.
+- `identity-stack.md`: adding SSO with Zitadel, and the old lldap, Pocket-ID, tinyauth chain.
 - `issue-tracking.md`: filing the Forgejo issue that parked work becomes.
 - `kopiur.md`: backups and restores.
 - `landing.md`: `test-ks` or `land` failed, or `land` stopped halfway (the manual steps).

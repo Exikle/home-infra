@@ -10,6 +10,37 @@ within a week. Read the tags off the manifests:
 grep -E 'tag:|image:' kube/clusters/artemis/apps/security/{tinyauth,lldap}/app/helmrelease.yaml kube/clusters/artemis/apps/security/pocket-id/instance/pocketidinstance.yaml kube/clusters/artemis/apps/security/pocket-id/operator/ocirepository.yaml
 ```
 
+## Adding SSO to an app
+
+New apps sign in through Zitadel at `https://sso.dcunha.io`. The `.agents/skills/add-oidc-app/SKILL.md`
+skill has the steps. These rules hold:
+
+- Add `kube/clusters/artemis/components/oidc/app` to the Flux Kustomization of the app. Set the
+  `OIDC_*` values in `postBuild.substitute`. `components/oidc/app/inputprovider.yaml` lists each
+  variable and its default.
+- A per-namespace `ResourceSet` named `oidc-clients` renders the `ZitadelOIDCClient`. For a gateway
+  app (`OIDC_GATEWAY: "true"`) it also renders the Envoy `SecurityPolicy`. Do not write either by
+  hand.
+- Separate the items of `OIDC_CALLBACKS`, `OIDC_LOGOUTS` and `OIDC_GROUPS` with semicolons. An item
+  that starts with `https://` is used as it is. Any other item is a path on `https://OIDC_HOST`. An
+  empty item means `https://OIDC_HOST` itself.
+- Groups are defined in git in `apps/security/zitadel/groups/`: `app-admin`, `app-ops` and
+  `app-users`. The role names in the token are `app_admin`, `app_ops` and `app_users`. The
+  membership is not in git. Set it in Zitadel.
+- The operator writes the credentials to the Secret `OIDC_SECRET` names (default
+  `<APP>-zitadel-oidc`), with the keys `client_id` and `client_secret`. Zitadel client IDs are
+  numeric. Pass them to the app with `secretKeyRef` env. Never pass them through Flux `postBuild`
+  substitution or HelmRelease `valuesFrom` with `targetPath`, because both turn them into numbers.
+- The client needs no `dependsOn`, because pods wait for the Secret. Use `dependsOn` only for CRDs.
+- The generated objects carry `kustomize.toolkit.fluxcd.io/prune: disabled`. This is temporary, and
+  the cleanup removes it.
+- To move a Flux-managed object to a new owner without deleting it, suspend the old owner first, or
+  make sure that the object carries `kustomize.toolkit.fluxcd.io/prune: disabled`. If the client is
+  deleted, Zitadel deletes the app, and the next client gets new credentials.
+
+Pocket-ID, tinyauth and lldap are being removed. The sections below describe them until the cleanup
+removes them. Do not use them to add SSO to a new app.
+
 ## The chain
 
 ```
@@ -38,7 +69,7 @@ second row, run this command and keep only the rows whose `HTTP` column is `tiny
 kubectl get securitypolicy -A --context artemis -o 'custom-columns=NS:.metadata.namespace,NAME:.metadata.name,HTTP:.spec.extAuth.http.backendRefs[0].name'
 ```
 
-`cortex/agentgateway` is a CORS policy. The `*-oidc` policies come from `components/envoy-oidc`.
+`cortex/agentgateway` is a CORS policy. The `*-oidc` policies come from the `oidc-clients` ResourceSet (§ Adding SSO to an app).
 
 No password ever reaches Pocket-ID. lldap has real password login. Its own web UI at
 `ldap.dcunha.io` uses it for self-service profile management. Pocket-ID also uses a service-account
@@ -144,7 +175,9 @@ it with no warning. If that happens, set its stale `ldap_id` to `NULL` and enabl
 
 Two edge gates exist. Both are Envoy Gateway `SecurityPolicy` components that you add to an app.
 
-`components/envoy-oidc` is the common one. It uses `SecurityPolicy.oidc`: Envoy does the OAuth flow
+`components/envoy-oidc` no longer exists. The `oidc-clients` ResourceSet renders the policy now (§ Adding SSO to an app). The description below is the old Pocket-ID layout.
+
+`components/envoy-oidc` was the common one. It uses `SecurityPolicy.oidc`: Envoy does the OAuth flow
 itself against Pocket-ID, with a session for each app. To see which apps use it, run
 `grep -rln 'components/envoy-oidc' kube/clusters/artemis/apps`. It has no shared session and no ACL
 environment variables. The `allowedUserGroups` of the `PocketIDOIDCClient` of the app controls

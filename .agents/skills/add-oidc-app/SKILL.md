@@ -1,227 +1,179 @@
 ---
 name: add-oidc-app
-description: Wire an app into Pocket-ID for single sign-on — create the PocketIDOIDCClient (the operator writes the client Secret), and configure the app's OIDC settings and redirect URIs. Use for "add SSO to X", "wire X into Pocket-ID", "set up OIDC for X", or "single sign-on for X". Scoped to the Artemis cluster.
-compatibility: Requires Pocket-ID reachable at `https://id.dcunha.io` with `pocket-id-operator` running. The operator creates the client and its Secret.
+description: Add single sign-on to an app on Artemis through Zitadel and the oidc-clients ResourceSet. Use for "add SSO to X", "wire X into Zitadel", "set up OIDC for X", or "single sign-on for X". Scoped to the Artemis cluster.
+compatibility: Requires Zitadel at `https://sso.dcunha.io` with the zitadel-operator running. The operator creates the client and its Secret.
 ---
 
-# Skill: Add OIDC App (Pocket-ID)
+# Skill: Add OIDC App (Zitadel)
 
-This skill wires a new app into Pocket-ID for single sign-on. Pocket-ID is at
-`https://id.dcunha.io`, in the `security` namespace. An operator (`pocket-id-operator`) manages it.
-You declare clients as `PocketIDOIDCClient` CRs. Never create a client by hand in the web UI.
+This skill adds single sign-on to an app. Zitadel runs at `https://sso.dcunha.io`. The
+zitadel-operator (API `zitadel.internal/v1alpha1`) manages it. You never create a client by hand in
+the Zitadel console. You also never write a `ZitadelOIDCClient` in the manifests of an app.
 
-> Read `.agents/references/networking.md` for gateway names and route syntax before you add any
-> HTTPRoute. Edit in a worktree. Run `mise run //:wt:new feat/<slug>` first (`AGENTS.md` rule 7).
-> If an app cannot do OIDC itself, use `components/envoy-oidc` (Step 2, last section). The
-> tinyauth gate is a different mechanism: `.agents/skills/add-tinyauth-app/SKILL.md`.
+Edit in a worktree. Run `mise run //:wt:new feat/<slug>` first (`AGENTS.md` rule 7). Read
+`.agents/references/networking.md` before you add an HTTPRoute.
 
-## Group Structure
+## How it works
 
-| Group       | Access Level                   |
-| ----------- | ------------------------------ |
-| `app-admin` | Full access to admin-tier apps |
-| `app-ops`   | Operational/infra apps         |
-| `app-users` | General apps                   |
+1. The app adds the component `kube/clusters/artemis/components/oidc/app` to its Flux Kustomization.
+   The component renders one `ResourceSetInputProvider` from the `OIDC_*` values of the Kustomization.
+2. The namespace lists the component `components/oidc/clients` in its `kustomization.yaml`. It makes
+   a `ResourceSet` named `oidc-clients`. The `ResourceSet` reads every input provider in the
+   namespace.
+3. For each input, the `ResourceSet` renders a `ZitadelOIDCClient`. For an app that is protected at
+   the gateway, it also renders an Envoy `SecurityPolicy`.
+4. The operator writes the client credentials to a Secret in the namespace of the app.
 
-The table shows the `PocketIDUserGroup` CR names. Pocket-ID syncs the groups from lldap. In lldap
-they are `ID-Admin`, `ID-Ops` and `ID-Users`. The Pocket-ID group `name` is `app_admin`, `app_ops`
-and `app_users`. That name uses underscores, not the hyphens of the CR name. An app that reads the
-`groups` claim sees the underscored name. See `.agents/references/identity-stack.md` for the full
-chain from lldap to Pocket-ID.
+Read `kube/clusters/artemis/components/oidc/app/inputprovider.yaml` for every variable and its
+default. Read `kube/clusters/artemis/components/oidc/clients/resourceset.yaml` for what it renders.
+The namespace must list `components/oidc/clients` already. To see which namespaces do, run
+`grep -rn 'components/oidc/clients' kube/clusters/artemis/apps --include=kustomization.yaml`. If your
+namespace is missing, add `- ../../components/oidc/clients` to its `kustomization.yaml`.
 
-## Step 1: Create the `PocketIDOIDCClient` CR
+## Groups
 
-Put the CR with the app's own manifests (for example `<app>/app/oidcclient.yaml`), not in a
-central folder. Every existing app does this.
+Three groups exist. They are defined in git in `kube/clusters/artemis/apps/security/zitadel/groups/`.
 
-Always set `spec.clientID` explicitly. If you leave it to name-fallback matching, the operator can
-mint a random UUID client ID on a later reconcile. This caused a real incident. It silently broke
-live SSO, and the CR status showed no error.
+| Group name in `OIDC_GROUPS` | Role name in the token | Access level                   |
+| --------------------------- | ---------------------- | ------------------------------ |
+| `app-admin`                 | `app_admin`            | Full access to admin-tier apps |
+| `app-ops`                   | `app_ops`              | Operational and infra apps     |
+| `app-users`                 | `app_users`            | General apps                   |
 
-```yaml
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/pocketid.internal/pocketidoidcclient_v1alpha1.json
-apiVersion: pocketid.internal/v1alpha1
-kind: PocketIDOIDCClient
-metadata:
-    name: <app>
-spec:
-    allowedUserGroups:
-        - name: app-admin
-          namespace: security
-    callbackUrls:
-        - "https://<app-hostname>/<oidc-callback-path>"
-    clientID: <app>
-    launchUrl: "https://<app-hostname>/"
-    logo:
-        autoGenerate: false
-    pkceEnabled: true
-    secret:
-        storeClientSecret: true
-```
+`OIDC_GROUPS` takes the hyphenated name. An app that reads roles from the token sees the underscored
+name. The membership of the groups is not in git. Set it in Zitadel with the API or the console.
 
-Fill in the CR with these values. Do not copy comments into the manifest
-(`yaml-conventions.md` § No Comments in Manifests):
+## Step 1: Set the values in the ks.yaml of the app
 
-- `allowedUserGroups[].name` is the hyphenated CR name: `app-admin`, `app-ops` or `app-users`.
-- The callback path differs per app. Read the docs of the app for the exact path.
-- Set `pkceEnabled: false` only if the app cannot send a `code_challenge` (see Gotchas).
-
-The operator creates a Secret for you. You do not copy anything into 1Password by hand. The app
-must use the key names of the operator, or you change the key names to match what the app expects:
+Add the component and the `OIDC_*` values to the Flux Kustomization of the app. Keep only the values
+that differ from the defaults. `APP` is required.
 
 ```yaml
-secret:
-    keys:
-        clientID: <ENV_VAR_NAME_FOR_CLIENT_ID>
-        clientSecret: <ENV_VAR_NAME_FOR_CLIENT_SECRET>
-```
-
-Then reference the Secret from the container of the app with
-`envFrom: [{ secretRef: { name: <app>-oidc-credentials } }]`. The Secret name defaults to
-`<client-name>-oidc-credentials`.
-
-> All YAML that this skill writes or changes must follow the field ordering rules in
-> `.agents/instructions/yaml-conventions.md`.
-
-## Step 2: Configure the App
-
-### Native OIDC (env vars): qui pattern
-
-The app reads the issuer, the client ID and the client secret from env vars. It reads the secret
-from key `client_secret` of the `<app>-oidc-credentials` Secret that the operator creates:
-
-```yaml
-env:
-    QUI__OIDC_CLIENT_ID: qui
-    QUI__OIDC_CLIENT_SECRET:
-        valueFrom:
-            secretKeyRef:
-                key: client_secret
-                name: qui-oidc-credentials
-    QUI__OIDC_ENABLED: true
-    QUI__OIDC_ISSUER: https://id.dcunha.io
-```
-
-Copy `kube/clusters/artemis/apps/media/qui/app/helmrelease.yaml` and its `oidcclient.yaml`.
-
-### Servarr native OIDC: sonarr / radarr pattern
-
-This pattern supports one user.
-
-1. Set `SONARR__AUTH__METHOD: Oidc` and the `SONARR__AUTH__OIDC*` env vars. The callback is
-   `/signin-oidc`.
-2. Set `SONARR__AUTH__REQUIRED` to `Enabled`.
-3. Put the pod CIDR in `SONARR__SERVER__TRUSTEDNETWORKS`. If you do not, the redirect URI comes out
-   as `http://`.
-
-Copy `kube/clusters/artemis/apps/media/sonarr/` or `radarr/`. The traps are in
-`identity-stack.md` § Sonarr v5 and Radarr v7: native OIDC, one user.
-
-### Generic OAuth: Grafana pattern
-
-```yaml
-env:
-    GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
-    GF_AUTH_GENERIC_OAUTH_NAME: "Pocket-ID"
-    GF_AUTH_GENERIC_OAUTH_CLIENT_ID: "grafana"
-    GF_AUTH_GENERIC_OAUTH_AUTH_URL: "https://id.dcunha.io/authorize"
-    GF_AUTH_GENERIC_OAUTH_TOKEN_URL: "https://id.dcunha.io/api/oidc/token"
-    GF_AUTH_GENERIC_OAUTH_API_URL: "https://id.dcunha.io/api/oidc/userinfo"
-    GF_AUTH_GENERIC_OAUTH_SCOPES: "openid email profile groups"
-    GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(groups[*], 'app_admin') && 'Admin' || contains(groups[*], 'app_ops') && 'Editor' || 'Viewer'"
-```
-
-`ROLE_ATTRIBUTE_PATH` is a JMESPath expression over the `groups` claim. The role mapping uses the
-Pocket-ID group names (`app_admin`, `app_ops`). If a name does not
-match, every user gets `Viewer`. This cluster's own Grafana does not use env vars. It sets the same
-keys in the `config:` block of its `Grafana` CR:
-`kube/clusters/artemis/apps/observability/grafana/instance/grafana.yaml`.
-
-### Shelfmark-style native OIDC (`AUTH_METHOD=oidc`)
-
-Some apps expose OIDC through env vars with `AUTH_METHOD=oidc`:
-
-```yaml
-env:
-    AUTH_METHOD: oidc
-    OIDC_DISCOVERY_URL: "https://id.dcunha.io/.well-known/openid-configuration"
-    OIDC_CLIENT_ID: <app>
-    OIDC_ADMIN_GROUP: app_admin
-    OIDC_AUTO_REDIRECT: "true"
-```
-
-Inject `OIDC_CLIENT_SECRET` from the Secret through `envFrom`. The callback URL is
-`https://<hostname>/api/auth/oidc/callback`.
-
-### Envoy Gateway OIDC via `components/envoy-oidc` (apps without native OIDC support)
-
-Envoy handles the whole OIDC flow, so the app needs no sidecar. Do not use oauth2-proxy with Envoy
-ExtAuth. Envoy does not forward `Set-Cookie` from the 302 of the auth service, so every callback
-fails with "CSRF cookie not found".
-
-Add the component to the app's `ks.yaml`. It renders a `SecurityPolicy` named `<app>-oidc` against
-the HTTPRoute of the app. Copy the shape from `kube/clusters/artemis/apps/media/bazarr/ks.yaml`.
-`grep -rln 'components/envoy-oidc' kube/clusters/artemis/apps` lists every consumer.
-
-```yaml
-dependsOn:
-    - name: pocket-id-operator
-      namespace: security
 components:
-    - ../../../../components/envoy-oidc
+    - ../../../../components/oidc/app
 postBuild:
     substitute:
         APP: *app
+        OIDC_CALLBACKS: /login/oauth2/code/sso
+        OIDC_GROUPS: app-users
 ```
 
-There are two optional substitutions. `OIDC_HOST` defaults to `<app>.dcunha.io`.
-`HTTP_ROUTE_TARGET` defaults to `<app>`, the HTTPRoute name.
+| Variable            | Default              | Meaning                                     |
+| ------------------- | -------------------- | ------------------------------------------- |
+| `OIDC_CALLBACKS`    | `/oauth2/callback`   | Redirect URIs, separated by `;`             |
+| `OIDC_LOGOUTS`      | `;/`                 | Post-logout URIs, separated by `;`          |
+| `OIDC_GROUPS`       | `app-admin`          | Groups that can sign in, separated by `;`   |
+| `OIDC_HOST`         | `<APP>.dcunha.io`    | Host that relative callback paths belong to |
+| `OIDC_CLIENT`       | `<APP>`              | Name of the client resource                 |
+| `OIDC_NAME`         | `<APP>`              | Display name in Zitadel                     |
+| `OIDC_SECRET`       | `<APP>-zitadel-oidc` | Name of the Secret that the operator writes |
+| `OIDC_ID_KEY`       | `client_id`          | Key of the client ID in the Secret          |
+| `OIDC_SECRET_KEY`   | `client_secret`      | Key of the client secret in the Secret      |
+| `OIDC_GATEWAY`      | `false`              | `"true"` renders the Envoy `SecurityPolicy` |
+| `HTTP_ROUTE_TARGET` | `<APP>`              | HTTPRoute that the `SecurityPolicy` targets |
 
-Also write `app/oidcclient.yaml` as in Step 1, and add it to `app/kustomization.yaml`. Set
-`callbackUrls: https://<host>/oauth2/callback`, `pkceEnabled: true` and
-`secret.keys.clientSecret: client-secret`. The component reads the `<app>-oidc-credentials` Secret
-of the operator, and Envoy needs the key to be exactly `client-secret`.
-`kube/clusters/artemis/apps/media/bazarr/app/oidcclient.yaml` is the reference.
+Rules for the list values:
+
+- Separate the items with a semicolon.
+- An item that starts with `https://` is used as it is.
+- Any other item is a path on `https://OIDC_HOST`.
+- An empty item means `https://OIDC_HOST` itself. So `;/` is the host root and the path `/`.
+- Never put a comma in a Flux `${VAR:=default}` default.
+
+Examples to copy:
+
+- Native OIDC: `kube/clusters/artemis/apps/default/komga/ks.yaml`.
+- Gateway: `kube/clusters/artemis/apps/media/bazarr/ks.yaml`.
+- Two callbacks and a custom logout: `kube/clusters/artemis/apps/media/immich/ks.yaml`.
+- Custom host and name: `kube/clusters/artemis/apps/kube-system/renovate-operator/ks.yaml`.
+
+You do not need `dependsOn` for the client. The pods wait for the Secret on their own. Use
+`dependsOn` only for CRDs.
+
+## Step 2: Give the app its credentials
+
+The operator writes the client ID and secret to the Secret that `OIDC_SECRET` names. The keys are
+`client_id` and `client_secret`, unless `OIDC_ID_KEY` or `OIDC_SECRET_KEY` say otherwise.
+
+Zitadel client IDs are numeric. Pass them to the app with `secretKeyRef` env, or use the Secret keys
+directly. Never pass them through Flux `postBuild` substitution or through HelmRelease `valuesFrom`
+with `targetPath`. Both turn the ID into a number and break it.
+
+### Native OIDC (the app has its own OIDC login)
+
+Set the issuer to `https://sso.dcunha.io`. Read the client ID and secret from the Secret:
+
+```yaml
+env:
+    SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_SSO_CLIENT_ID:
+        valueFrom:
+            secretKeyRef:
+                name: komga-zitadel-oidc
+                key: client_id
+```
+
+`kube/clusters/artemis/apps/default/komga/app/helmrelease.yaml` is the reference. For an app with
+`envFrom`, a `secretRef` to the Secret works when the app accepts the key names as they are.
+
+The Zitadel issuer, the discovery URL and the token endpoints come from
+`https://sso.dcunha.io/.well-known/openid-configuration`. Read the docs of the app for the callback
+path, and put that path in `OIDC_CALLBACKS`.
+
+### Gateway (the app has no OIDC support)
+
+Envoy Gateway runs the whole OIDC flow, so the app needs no sidecar. Do not use oauth2-proxy with
+Envoy ExtAuth. Envoy does not forward `Set-Cookie` from the 302 of the auth service, and every
+callback then fails with "CSRF cookie not found".
+
+Set these values:
+
+```yaml
+OIDC_GATEWAY: "true"
+OIDC_ID_KEY: client-id
+OIDC_SECRET_KEY: client-secret
+```
+
+The `SecurityPolicy` is named `<client>-oidc`. It targets the HTTPRoute `HTTP_ROUTE_TARGET`. Its
+redirect URL is `https://<host>/oauth2/callback` and its logout path is `/logout`. Envoy needs the
+keys `client-id` and `client-secret` exactly, so the two key values above are required.
+
+### Native apps that need more
+
+`.agents/references/identity-stack.md` § Sonarr v5 and Radarr v7 has the traps of the Servarr native
+login. Read it before you wire sonarr or radarr.
 
 ## Step 3: Test
 
-1. Apply the change as `.agents/skills/modules/test-and-commit.md` describes, up to the user's
-   confirmation. Reloader restarts the pod when the Secret lands.
-2. Read the logs of the app:
+1. Apply the change as `.agents/skills/modules/test-and-commit.md` describes, up to the
+   confirmation of the user.
+2. Make sure that the client exists and the Secret exists:
 
     ```bash
-    kubectl logs -n <namespace> deployment/<app> --tail=30
+    kubectl get zitadeloidcclient -n <namespace> --context artemis
     ```
 
-3. Go to `https://<app-hostname>`. It must redirect to the Pocket-ID login.
+3. Go to `https://<app-hostname>`. It must redirect to the Zitadel login.
 4. Commit only after the user confirms that the login works.
 
 ## Gotchas
 
-- PKCE: default to `pkceEnabled: true`. If Pocket-ID returns `{"error":"Invalid code verifier"}`,
-  the client promised PKCE and the app sent no `code_challenge`. Make the app send one. Do not
-  assume that it cannot. There are two known cases. Both were checked against upstream source on
-  2026-09-20:
-    - django-allauth (Paperless-NGX) supports PKCE, but it is opt-in and off by default
-      (`OAuth2Provider.pkce_enabled_default = False`). Add `"oauth_pkce_enabled": true` to the
-      `settings` block of the app in `PAPERLESS_SOCIALACCOUNT_PROVIDERS`. Keep the client secret.
-      A confidential client with PKCE is fine. An earlier version of this file said that allauth
-      "loses the `code_verifier` between redirect and callback". That was wrong. allauth stores
-      the verifier in session state and reads it back.
-    - Spring Security (Komga) 6.5.x only sends a `code_challenge` for PUBLIC clients.
-      `ClientSettings.requireProofKey` defaults to `false`, and Spring Boot has no client-side
-      property to change it. A confidential client cannot do PKCE at all. Leave
-      `pkceEnabled: false`, unless you also drop the secret and set
-      `client-authentication-method: none` on both sides. Spring Security 7.x changes this
-      default, so do not trust its main-branch docs for a 6.5 app.
-- Existing account linking (django-allauth): if a local account with the same email already
-  exists, allauth does not link it on the first OIDC login. To link by email, add
-  `"EMAIL_AUTHENTICATION": true` to the `openid_connect` block in
-  `PAPERLESS_SOCIALACCOUNT_PROVIDERS`.
-- Grafana user conflict: if the existing user has `isExternal=false`, OAuth does not link it.
-  Delete the user through the Grafana API, and let OAuth create it again.
-- Home Assistant: HA core does not support an external OIDC auth provider, so `type: oidc` does
-  not exist.
-- `passThroughAuthHeader` requires JWT validation settings (a `jwt` block). Leave it out unless you
-  also configure JWKS.
+- The generated objects carry the annotation `kustomize.toolkit.fluxcd.io/prune: disabled`. It is
+  temporary. It was added so that moving clients from app Kustomizations to the `ResourceSet` could
+  not delete them. The cleanup removes it.
+- To move a Flux-managed object from one owner to another without deleting it, do one of two things
+  before the old owner drops it. Suspend the old owner, or put `kustomize.toolkit.fluxcd.io/prune:
+  disabled` on the object. Kustomize-controller deletes only the inventory objects whose owner labels
+  match it, and it deletes nothing while it is suspended. If the `ZitadelOIDCClient` is deleted,
+  Zitadel deletes the app, and the next client gets new credentials.
+- PKCE: if the login fails with an invalid code verifier error, the client promised PKCE and the app
+  sent no `code_challenge`. Make the app send one.
+    - django-allauth (Paperless-NGX) supports PKCE, but it is off by default. Add
+      `"oauth_pkce_enabled": true` to the `settings` block of the app in
+      `PAPERLESS_SOCIALACCOUNT_PROVIDERS`.
+    - Spring Security (Komga) 6.5.x sends a `code_challenge` only for public clients.
+- Existing account linking (django-allauth): to link a local account by email, add
+  `"EMAIL_AUTHENTICATION": true` to the `openid_connect` block in `PAPERLESS_SOCIALACCOUNT_PROVIDERS`.
+- Grafana user conflict: if the existing user has `isExternal=false`, OAuth does not link it. Delete
+  the user through the Grafana API, and let OAuth create it again.
+- Home Assistant: HA core does not support an external OIDC auth provider.
+- Pocket-ID, tinyauth and lldap are being removed. Do not use them to add SSO to a new app.
