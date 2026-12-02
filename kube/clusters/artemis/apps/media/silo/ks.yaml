@@ -20,7 +20,11 @@ spec:
       namespace: security
   components:
     - ../../../../components/postgres/app
+    - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: *app
+      OIDC_CALLBACKS: /api/v2/auth/oauth/5/callback;/api/v2/auth/oauth/callback
+      OIDC_GROUPS: app-admin;app-ops;app-users
+      OIDC_LOGOUTS: /login
   wait: false
