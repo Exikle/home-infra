@@ -19,32 +19,13 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
-    - name: dogear-oidc
   components:
     - ../../../../components/kopiur/statefulset
+    - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: *app
       KOPIUR_SNAPSHOTCLASS: miroir
+      OIDC_CALLBACKS: /login/oauth2/code/sso
+      OIDC_GROUPS: app-admin;app-users
   wait: false
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: dogear-oidc
-spec:
-  targetNamespace: media
-  commonMetadata:
-    labels:
-      app.kubernetes.io/name: dogear
-  path: ./kube/clusters/artemis/apps/media/dogear/oidc
-  prune: true
-  sourceRef:
-    kind: ExternalArtifact
-    name: dogear
-  interval: 1h
-  dependsOn:
-    - name: zitadel-groups
-      namespace: security
-  wait: true
