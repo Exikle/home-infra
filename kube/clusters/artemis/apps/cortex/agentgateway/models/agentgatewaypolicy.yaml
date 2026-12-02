@@ -17,7 +17,7 @@ spec:
     rateLimit:
       local:
         - key: apiKey.user_id
-          tokens: 20000000
+          tokens: 100000000
           unit: Hours
     timeouts:
       request: 30m
