@@ -5,9 +5,15 @@ kind: HelmRelease
 metadata:
   name: smartctl-exporter
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: smartctl-exporter
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 0.19.3
+      url: oci://ghcr.io/prometheus-community/charts/prometheus-smartctl-exporter
   interval: 1h
   values:
     fullnameOverride: smartctl-exporter
