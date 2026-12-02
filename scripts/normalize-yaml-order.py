@@ -4,7 +4,7 @@
 Covers every level the conventions file defines an order for:
   - document top level, and `metadata`
   - ks.yaml (Flux Kustomization) `spec`
-  - HelmRelease `spec`, and app-template `spec.values`
+  - HelmRelease `spec`, inline OCIRepository chart spec, and app-template `spec.values`
   - app-template `controllers.*`, `containers.*`, `initContainers.*`,
     `persistence.*`, `service.*`, `route.*`
   - OCIRepository / ExternalSecret / GitRepository / HelmRepository `spec`
@@ -55,7 +55,7 @@ KS_SPEC_ORDER = [
     "healthChecks",
 ]
 
-HR_SPEC_HEAD = ["chartRef", "chart", "interval", "dependsOn", "install", "upgrade"]
+HR_SPEC_HEAD = ["chart", "chartRef", "interval", "dependsOn", "install", "upgrade"]
 HR_SPEC_TAIL = ["values", "postRenderers"]
 
 CONTROLLER_HEAD = ["enabled", "type", "annotations", "labels"]
@@ -195,6 +195,9 @@ def _process_docs(path: Path, docs) -> bool:
             touched |= _reorder_map(spec, _ks_spec_target(list(spec.keys())))
         elif kind == "HelmRelease":
             touched |= _order(spec, HR_SPEC_HEAD, HR_SPEC_TAIL)
+            chart = spec.get("chart")
+            if _is_map(chart) and chart.get("kind") == "OCIRepository":
+                touched |= _order_alpha(chart.get("spec"))
             values = spec.get("values")
             if _is_map(values) and "defaultPodOptions" in values:
                 touched |= _process_values(values)

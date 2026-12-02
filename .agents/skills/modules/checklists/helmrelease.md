@@ -19,7 +19,7 @@ no app-template HelmRelease uses a standalone `httproute.yaml`. This applies to 
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | H1  | Schema comment present: the bjw-s `helmrelease-helm-v2.schema.json` URL for app-template, or `https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json` for other charts. Either passes |        |
 | H2  | `apiVersion: helm.toolkit.fluxcd.io/v2`                                                                                                                                                                           |        |
-| H3  | `chartRef.kind: OCIRepository`, `chartRef.name: <app>` (references its own OCIRepository)                                                                                                                         |        |
+| H3  | `chart.kind: OCIRepository` with `chart.spec.url`, `chart.spec.ref.tag` and `chart.spec.layerSelector`. A not-yet-migrated app with `chartRef` to its own OCIRepository also passes                               |        |
 | H4  | `interval: 1h`                                                                                                                                                                                                    |        |
 
 ## defaultPodOptions

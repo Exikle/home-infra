@@ -8,9 +8,8 @@
 # Installing CRDs out-of-band means Flux can apply any manifest that references them
 # without a dependsOn chain on whichever Kustomization happens to ship the CRD.
 #
-# chart and version are read from each app's own ocirepository.yaml, so there is one
-# place to bump and Renovate keeps it current. Set them inline only for a release that
-# has no corresponding app.
+# Each app sets its chart and version in ocirepository.yaml or in its HelmRelease.
+# Set them here only for a release with no corresponding app.
 
 helmDefaults:
   args:

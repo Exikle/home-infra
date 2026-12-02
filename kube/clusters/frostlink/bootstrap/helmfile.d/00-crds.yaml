@@ -8,9 +8,8 @@
 # Installing CRDs out-of-band means Flux can apply any manifest that references them
 # without a dependsOn chain on whichever Kustomization happens to ship the CRD.
 #
-# chart and version are read from each app's own ocirepository.yaml, so there is one
-# place to bump and Renovate keeps it current. Override `chart` on a release only when
-# bootstrap has to pull from a different registry than the live app does.
+# Each app sets its chart and version in ocirepository.yaml or in its HelmRelease.
+# Override `chart` only when bootstrap uses a different registry from the live app.
 
 helmDefaults:
   args:
@@ -33,7 +32,7 @@ releases:
     # Pulled via mirror.gcr.io rather than the docker.io URL the live app's
     # OCIRepository uses, to avoid Docker Hub anonymous pull-rate-limits during
     # bootstrap, before any registry mirror/cache exists on the cluster. The
-    # version still tracks the app's ocirepository.yaml.
+    # version still tracks the app's chart source.
     chart: oci://mirror.gcr.io/envoyproxy/gateway-helm
 
   - name: kopiur
