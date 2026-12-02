@@ -10,6 +10,4 @@ components:
   - ../../components/postgres/tenants
 
 resources:
-  - ./lldap/ks.yaml
-  - ./pocket-id/ks.yaml
   - ./zitadel/ks.yaml
