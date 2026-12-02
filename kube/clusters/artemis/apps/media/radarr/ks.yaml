@@ -18,35 +18,17 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
-    - name: radarr-oidc
   components:
     - ../../../../components/zeroscaler
     - ../../../../components/kopiur/statefulset
     - ../../../../components/postgres/app
+    - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: *app
       CONTROLLER: StatefulSet
       KOPIUR_SNAPSHOTCLASS: miroir
+      OIDC_CALLBACKS: /signin-oidc
+      OIDC_GROUPS: app-ops
+      OIDC_LOGOUTS: /signout-callback-oidc
   wait: false
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: radarr-oidc
-spec:
-  targetNamespace: media
-  commonMetadata:
-    labels:
-      app.kubernetes.io/name: radarr
-  path: ./kube/clusters/artemis/apps/media/radarr/oidc
-  prune: true
-  sourceRef:
-    kind: ExternalArtifact
-    name: radarr
-  interval: 1h
-  dependsOn:
-    - name: zitadel-groups
-      namespace: security
-  wait: true
