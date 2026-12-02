@@ -17,11 +17,14 @@ spec:
   interval: 1h
   components:
     - ../../../../components/kopiur/statefulset
-    - ../../../../components/tinyauth
+    - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: *app
       KOPIUR_PGID: "0"
       KOPIUR_PUID: "0"
       KOPIUR_SNAPSHOTCLASS: miroir
+      OIDC_GATEWAY: "true"
+      OIDC_ID_KEY: client-id
+      OIDC_SECRET_KEY: client-secret
   wait: false
