@@ -15,13 +15,16 @@ spec:
     kind: ExternalArtifact
     name: immich
   interval: 1h
-  dependsOn:
-    - name: immich-oidc
   components:
     - ../../../../components/postgres/app
+    - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: immich
+      OIDC_CALLBACKS: /auth/login;/api/oauth/mobile-redirect
+      OIDC_GROUPS: app-admin;app-ops
+      OIDC_HOST: photos.dcunha.io
+      OIDC_LOGOUTS: ;/auth/login?autoLaunch=0
   wait: false
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
@@ -60,24 +63,3 @@ spec:
   interval: 1h
   timeout: 10m
   wait: false
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: immich-oidc
-spec:
-  targetNamespace: media
-  commonMetadata:
-    labels:
-      app.kubernetes.io/name: immich
-  path: ./kube/clusters/artemis/apps/media/immich/oidc
-  prune: true
-  sourceRef:
-    kind: ExternalArtifact
-    name: immich
-  interval: 1h
-  dependsOn:
-    - name: zitadel-groups
-      namespace: security
-  wait: true
