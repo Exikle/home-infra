@@ -17,9 +17,6 @@ spec:
   interval: 30m
   retryInterval: 1m
   timeout: 5m
-  dependsOn:
-    - name: pocket-id-operator
-      namespace: security
   components:
     - ../../../../components/oidc/app
   postBuild:

@@ -16,8 +16,6 @@ spec:
     name: flux-operator-oidc
   interval: 1h
   dependsOn:
-    - name: pocket-id-operator
-      namespace: security
     - name: zitadel-groups
       namespace: security
   components:

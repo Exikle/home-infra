@@ -33,9 +33,6 @@ spec:
     kind: ExternalArtifact
     name: kritika
   interval: 1h
-  dependsOn:
-    - name: pocket-id-operator
-      namespace: security
   components:
     - ../../../../components/oidc/app
   postBuild:

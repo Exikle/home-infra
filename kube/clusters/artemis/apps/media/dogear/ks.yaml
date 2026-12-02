@@ -16,9 +16,6 @@ spec:
     name: dogear
   interval: 1h
   retryInterval: 1m
-  dependsOn:
-    - name: pocket-id-operator
-      namespace: security
   components:
     - ../../../../components/kopiur/statefulset
     - ../../../../components/oidc/app

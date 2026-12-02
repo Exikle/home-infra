@@ -51,9 +51,6 @@ spec:
     kind: ExternalArtifact
     name: paperless
   interval: 1h
-  dependsOn:
-    - name: pocket-id-operator
-      namespace: security
   components:
     - ../../../../components/kopiur/statefulset
     - ../../../../components/postgres/app

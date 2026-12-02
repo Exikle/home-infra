@@ -6,7 +6,6 @@ resources:
   - ./configmap.yaml
   - ./helmrelease.yaml
   - ./networkpolicy.yaml
-  - ./oidcclient.yaml
 configMapGenerator:
   - name: hermes-cluster-health-seed
     files:

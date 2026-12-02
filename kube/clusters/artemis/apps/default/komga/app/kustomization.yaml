@@ -6,6 +6,5 @@ resources:
   - ./exporter
   - ./grafanadashboard.yaml
   - ./helmrelease.yaml
-  - ./oidcclient.yaml
   - ./prometheusrule.yaml
   - ./resources/manga-watcher.yaml

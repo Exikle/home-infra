@@ -12,9 +12,6 @@ spec:
     kind: ExternalArtifact
     name: grafana
   interval: 1h
-  dependsOn:
-    - name: pocket-id-operator
-      namespace: security
   components:
     - ../../../../components/oidc/app
   postBuild:
