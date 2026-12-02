@@ -100,6 +100,7 @@ spec:
                   port: 8317
                   discovery:
                     enabled: false
+                  shutdown-timeout: 25
                 management:
                   allow-remote: false
                   secret-key: ""
@@ -109,9 +110,19 @@ spec:
                     - "{{ .CLIPROXYAPI_API_KEY }}"
                 oauth:
                   auth-dir: /data/.cli-proxy-api
+                requests:
+                  streaming:
+                    bootstrap-retries: 1
+                    keepalive-seconds: 15
+                  tls-handshake-timeout-seconds: 15
                 routing:
                   retry:
                     request-retry: 2
+                upstream:
+                  claude:
+                    model-level-cooling: true
+                  codex:
+                    model-level-cooling: true
                 models:
                   catalog: ""
                   codex-catalog: ""

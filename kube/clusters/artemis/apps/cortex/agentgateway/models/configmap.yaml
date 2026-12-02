@@ -22,6 +22,7 @@ data:
           "models": {
             "claude-haiku-5-5": { "rates": { "input": "0", "output": "0", "cacheRead": "0", "cacheWrite": "0" } },
             "claude-opus-5-5": { "rates": { "input": "0", "output": "0", "cacheRead": "0", "cacheWrite": "0" } },
+            "claude-sonnet-5-5": { "rates": { "input": "0", "output": "0", "cacheRead": "0", "cacheWrite": "0" } },
             "minimax-m3": { "rates": { "input": "0.3", "output": "1.2", "cacheRead": "0.06" } }
           }
         }

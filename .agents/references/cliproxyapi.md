@@ -13,16 +13,29 @@ Agentgateway serves these subscription models through its `/v1` route.
 
 - `cliproxy/claude-haiku-5-5` uses the Anthropic API.
 - `cliproxy/claude-opus-5-5` uses the Anthropic API.
+- `cliproxy/claude-sonnet-5-5` uses the Anthropic API.
 - `cliproxy/gpt-6.2-sol` uses the OpenAI API and needs a Codex login.
 - `cliproxy/gpt-6.2-astra` uses the OpenAI API and needs a Codex login.
 
 The gateway denies memini access to these routes to save subscription quota for app requests.
+
+The gateway allows 20 million input and output tokens per user per hour across `/v1`.
+It allows 30 minutes for response headers and 10 minutes between frames in the response body.
+
+For Opus, send `"reasoning_effort": "high"` in an OpenAI Chat Completions request to
+`cliproxy/claude-opus-5-5`. The gateway translates the effort for the Anthropic API.
+A live streaming request returned a signed thinking event on this model ID.
 
 ## Configuration
 
 The gateway and CLIProxyAPI ExternalSecrets read `CLIPROXYAPI_API_KEY` from the `cliproxyapi`
 1Password item. CLIProxyAPI accepts that key from agentgateway. Its management API and control
 panel are off. A NetworkPolicy allows ingress on TCP 8317 from agentgateway pods in `cortex`.
+
+CLIProxyAPI pauses Claude and Codex requests by model after a rate limit. Other models can
+still serve requests. It sends a stream keepalive every 15 seconds and retries once before
+the first byte. It allows 15 seconds for an upstream TLS handshake and 25 seconds for
+active requests to finish during shutdown.
 
 CLIProxyAPI saves the login as a JSON file under `/data/.cli-proxy-api` on its persistent volume.
 It refreshes the access token in that file. The kopiur component backs up the volume
