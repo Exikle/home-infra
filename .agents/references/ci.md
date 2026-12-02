@@ -226,14 +226,24 @@ over mTLS with `docker buildx --driver remote`. No dockerd takes part.
   It reads a comma-joined list as one tag that is not valid. The HCL declares an empty
   `docker-metadata-action` target for `image` to inherit.
 - Bake `image-all`, never `image`. `image-all` carries the platform list. `image` alone builds only
-  the native platform of the builder. One bake run pushes a single index to both registries. So
-  both registries get the same digest, and there is nothing to merge.
+  the native platform of the builder. One bake run pushes a single index to each registry that
+  gets the build. So those registries get the same digest, and there is nothing to merge.
+- Forgejo gets every release build. apoci (`registry.dcunha.io`) gets a build only when its
+  version tag is not on apoci yet. apoci federates every push to its peers, so a rebuild of a
+  version stays on Forgejo. Before the bake, the job runs
+  `docker buildx imagetools inspect registry.dcunha.io/exikle/<app>:<version>`. If the lookup
+  fails for any reason, the job treats the version as new and pushes to apoci. A `:sandbox` build
+  goes to Forgejo only.
 - A pull request publishes nothing (`output=type=cacheonly`, `cache-to=type=inline`). It cannot
   write to either registry. It cannot poison the cache that the release path reads back.
-- The weekly rebuild runs `--no-cache --pull`. Base images sit on tags that change, and a cached
-  build replays old `apk add` layers. The rebuild still exports the registry cache.
-- Signing covers only the index digest, on both registries. Nothing verifies per-platform digests.
-  So `--recursive` adds signatures that nobody reads.
+- No scheduled rebuild runs. `containers` removed its weekly rebuild in `85cf294`, because
+  Renovate now tracks the digests of the upstream base images. The shared workflow still has a
+  `schedule` branch that rebuilds every app with `--no-cache --pull`, but nothing reaches it.
+  Forgejo reports a cron run as `push`, so the check for `schedule` never matches.
+- To rebuild one app without the cache, run a `workflow_dispatch` with `no-cache`. A cached build
+  replays old `apk add` layers, because base images sit on tags that change.
+- Signing covers only the index digest, on each registry that got the push. Nothing verifies
+  per-platform digests. So `--recursive` adds signatures that nobody reads.
 - Lint runs on the default image, not on `ci-toolbox`, because zizmor has no musl build. Tools come
   from `.mise/config.toml` through `mise-action` with its cache. These are the same pins as
   `mise run lint`.
