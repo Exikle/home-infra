@@ -1,129 +1,183 @@
 ---
-# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: seerr
+  annotations:
+    postgres.dcunha.io/skip-patch: "true"
 spec:
   chartRef:
     kind: OCIRepository
     name: seerr
   interval: 1h
   values:
-    defaultPodOptions:
-      securityContext:
-        fsGroup: 1000
-        fsGroupChangePolicy: OnRootMismatch
-        runAsGroup: 1000
-        runAsNonRoot: true
-        runAsUser: 1000
-    controllers:
-      app:
-        type: statefulset
-        annotations:
-          reloader.stakater.com/auto: "true"
-        statefulset:
-          podManagementPolicy: Parallel
-          volumeClaimTemplates:
-            - name: config
-              accessMode: ReadWriteOnce
-              dataSourceRef:
-                apiGroup: kopiur.home-operations.com
-                kind: Restore
-                name: "{{ .Release.Name }}"
-              size: 2Gi
-              storageClass: miroir
-              globalMounts:
-                - path: /app/config
-        containers:
-          app:
-            image:
-              repository: ghcr.io/seerr-team/seerr
-              tag: v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
-            env:
-              DB_HOST: postgres-19-rw.database.svc
-              DB_NAME: seerr
-              DB_PORT: "5432"
-              DB_SSL_CA_FILE: /var/run/secrets/postgres-server-ca/ca.crt
-              DB_TYPE: postgres
-              DB_USER: seerr
-              DB_PASS:
-                valueFrom:
-                  secretKeyRef:
-                    key: POSTGRES_PASSWORD
-                    name: seerr-postgres
-              DB_USE_SSL: "true"
-              LOG_LEVEL: "info"
-              PORT: &port 80
-            envFrom:
-              - externalSecretRef:
-                  identifier: env
-            probes:
-              liveness:
-                enabled: true
-                spec:
-                  failureThreshold: 5
-                  periodSeconds: 30
-                  timeoutSeconds: 5
-              readiness:
-                enabled: true
-                custom: true
-                spec:
-                  failureThreshold: 5
-                  httpGet:
-                    path: /api/v1/status
-                    port: *port
-                  periodSeconds: 10
-                  timeoutSeconds: 5
-              startup:
-                enabled: true
-                spec:
-                  failureThreshold: 30
-            resources:
-              requests:
-                cpu: 50m
-                memory: 512Mi
-              limits:
-                memory: 1536Mi
-            securityContext:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - "ALL"
-              readOnlyRootFilesystem: true
-    externalSecrets:
-      env:
-        dataFrom:
-          - extract:
-              key: seerr
-        secretStoreRef:
-          kind: ClusterSecretStore
-          name: onepassword-connect
-        target:
-          template:
-            data:
-              APIKEY: "{{ .SEERR_API_KEY }}"
-    persistence:
-      tmp:
-        type: emptyDir
-        advancedMounts:
-          app:
-            app:
-              - path: /tmp
-                subPath: tmp
+    config:
+      persistence:
+        existingClaim: config-seerr-0
+    extraEnv:
+      - name: DB_HOST
+        value: postgres-19-rw.database.svc
+      - name: DB_NAME
+        value: seerr
+      - name: DB_PASS
+        valueFrom:
+          secretKeyRef:
+            key: POSTGRES_PASSWORD
+            name: seerr-postgres
+      - name: DB_PORT
+        value: "5432"
+      - name: DB_SSL_CA_FILE
+        value: /var/run/secrets/postgres-server-ca/ca.crt
+      - name: DB_TYPE
+        value: postgres
+      - name: DB_USE_SSL
+        value: "true"
+      - name: DB_USER
+        value: seerr
+      - name: LOG_LEVEL
+        value: info
+    extraEnvFrom:
+      - secretRef:
+          name: seerr-secret
+    fullnameOverride: seerr
+    image:
+      registry: ghcr.io
+      repository: seerr-team/seerr
+      tag: v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
+    nameOverride: seerr
+    podSecurityContext:
+      fsGroup: 1000
+      fsGroupChangePolicy: OnRootMismatch
+      runAsGroup: 1000
+      runAsNonRoot: true
+      runAsUser: 1000
+    probes:
+      livenessProbe:
+        failureThreshold: 5
+        initialDelaySeconds: 0
+        periodSeconds: 30
+        timeoutSeconds: 5
+      readinessProbe:
+        failureThreshold: 5
+        initialDelaySeconds: 0
+        periodSeconds: 10
+        timeoutSeconds: 5
+      startupProbe:
+        failureThreshold: 30
+        periodSeconds: 10
+        tcpSocket:
+          port: http
+        timeoutSeconds: 1
+    resources:
+      requests:
+        cpu: 50m
+        memory: 512Mi
+      limits:
+        memory: 1536Mi
     route:
-      app:
+      main:
+        enabled: true
         annotations:
           gatus.home-operations.com/endpoint: |-
             conditions: ["[STATUS] == 200"]
         hostnames:
           - "{{ .Release.Name }}.dcunha.io"
-          - "requests.dcunha.io"
+          - requests.dcunha.io
         parentRefs:
           - name: edge-gateway
             namespace: network
-    service:
-      app:
-        ports:
-          http:
-            port: *port
+    securityContext:
+      readOnlyRootFilesystem: true
+    serviceAccount:
+      automount: false
+    volumeMounts:
+      - name: postgres-server-ca
+        mountPath: /var/run/secrets/postgres-server-ca
+        readOnly: true
+      - name: tmp
+        mountPath: /tmp
+        subPath: tmp
+    volumes:
+      - name: postgres-server-ca
+        secret:
+          defaultMode: 0440
+          secretName: postgres-server-ca
+      - name: tmp
+        emptyDir: {}
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Service
+              name: seerr
+            patch: |-
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: seerr
+              spec:
+                ipFamilyPolicy: SingleStack
+          - target:
+              kind: StatefulSet
+              name: seerr
+            patch: |-
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: seerr
+                annotations:
+                  reloader.stakater.com/auto: "true"
+              spec:
+                podManagementPolicy: Parallel
+                template:
+                  metadata:
+                    annotations:
+                      k8s.ksgate.org/database-applied: |
+                        {
+                          "apiVersion": "postgresql.cnpg.io/v1",
+                          "kind": "Database",
+                          "name": "seerr-19",
+                          "namespace": "database",
+                          "expression": "resource.status.applied"
+                        }
+                      k8s.ksgate.org/postgres-ready: |
+                        {
+                          "apiVersion": "postgresql.cnpg.io/v1",
+                          "kind": "Cluster",
+                          "name": "postgres-19",
+                          "namespace": "database",
+                          "expression": "resource.status.readyInstances >= 1"
+                        }
+                      k8s.ksgate.org/postgres-service: |
+                        {
+                          "apiVersion": "v1",
+                          "kind": "Service",
+                          "name": "postgres-19-rw",
+                          "namespace": "database"
+                        }
+                  spec:
+                    enableServiceLinks: false
+                    schedulingGates:
+                      - name: k8s.ksgate.org/postgres-ready
+                      - name: k8s.ksgate.org/postgres-service
+                      - name: k8s.ksgate.org/database-applied
+                    volumes:
+                      - name: config
+                        $patch: delete
+                volumeClaimTemplates:
+                  - apiVersion: v1
+                    kind: PersistentVolumeClaim
+                    metadata:
+                      name: config
+                    spec:
+                      accessModes:
+                        - ReadWriteOnce
+                      dataSourceRef:
+                        apiGroup: kopiur.home-operations.com
+                        kind: Restore
+                        name: seerr
+                      resources:
+                        requests:
+                          storage: 2Gi
+                      storageClassName: miroir
