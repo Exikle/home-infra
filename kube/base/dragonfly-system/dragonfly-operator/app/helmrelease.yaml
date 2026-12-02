@@ -5,7 +5,13 @@ kind: HelmRelease
 metadata:
   name: dragonfly-operator
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: dragonfly-operator
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: v1.8.0
+      url: oci://ghcr.io/dragonflydb/dragonfly-operator/helm/dragonfly-operator
   interval: 1h
