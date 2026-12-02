@@ -495,6 +495,12 @@ commit. If you do, follow these rules:
   cluster.spec.monitoring.enablePodMonitor` says "Deprecated: This feature will be removed in an
   upcoming release. If you need this functionality, you can create a PodMonitor manually." The
   operator and the `cloudnative-pg` chart have separate versions. Do not mix them up.
+- `Cluster.spec.imageName` has no `@sha256` digest on both clusters, on purpose. It is the one
+  exception to the digest rule in `cluster-conventions.md`. CloudNativePG rebuilds each Postgres
+  tag every week. With a digest, each rebuild was a Renovate PR that restarted every database. A
+  cluster now keeps the build that it pulled until Renovate bumps the minor version. Do not add
+  the digest back. The `pg-client` init container of silo keeps its digest, because its restart
+  touches only silo.
 - The ScheduledBackup cron runs in the local timezone of the pod (k8tz), not UTC. To test, start
   an on-demand `Backup` CR. Do not assume that a schedule is overdue.
 
