@@ -1,10 +1,9 @@
-route:
-  app:
-    annotations:
-      gatus.home-operations.com/endpoint: |-
-        conditions: ["[STATUS] == 200"]
-    hostnames:
-      - "{{ .Release.Name }}.dcunha.io"
-    parentRefs:
-      - name: edge-gateway
-        namespace: network
+httpRoute:
+  annotations:
+    gatus.home-operations.com/endpoint: |-
+      conditions: ["[STATUS] == 200"]
+  hostnames:
+    - "{{ .Release.Name }}.dcunha.io"
+  parentRefs:
+    - name: edge-gateway
+      namespace: network
