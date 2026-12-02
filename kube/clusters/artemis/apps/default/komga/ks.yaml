@@ -18,14 +18,15 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
-    - name: zitadel-operator
-      namespace: security
   components:
     - ../../../../components/zeroscaler
     - ../../../../components/kopiur/statefulset
+    - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: *app
       CONTROLLER: StatefulSet
       KOPIUR_SNAPSHOTCLASS: miroir
+      OIDC_CALLBACKS: /login/oauth2/code/sso
+      OIDC_GROUPS: app-users
   wait: false

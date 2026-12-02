@@ -10,4 +10,3 @@ resources:
   - ./oidcclient.yaml
   - ./prometheusrule.yaml
   - ./resources/manga-watcher.yaml
-  - ./zitadeloidcclient.yaml

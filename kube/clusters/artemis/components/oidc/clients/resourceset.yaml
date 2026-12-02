@@ -1,0 +1,86 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourceset_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: oidc-clients
+spec:
+  wait: true
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      selector:
+        matchLabels:
+          oidc.dcunha.io/client: "true"
+  resourcesTemplate: |
+    ---
+    apiVersion: zitadel.internal/v1alpha1
+    kind: ZitadelOIDCClient
+    metadata:
+      name: << inputs.client >>
+      namespace: << inputs.provider.namespace >>
+      annotations:
+        kustomize.toolkit.fluxcd.io/prune: disabled
+    spec:
+      allowedUserGroups:
+      <<- range $g := splitList ";" inputs.groups >>
+        - name: << $g >>
+      <<- end >>
+      callbackUrls:
+      <<- range $u := splitList ";" inputs.callbacks >>
+        - "<< if hasPrefix "https://" $u >><< $u >><< else >>https://<< inputs.host >><< $u >><< end >>"
+      <<- end >>
+      instanceRef:
+        name: zitadel
+        namespace: security
+      logoutCallbackUrls:
+      <<- range $u := splitList ";" inputs.logouts >>
+        - "<< if hasPrefix "https://" $u >><< $u >><< else >>https://<< inputs.host >><< $u >><< end >>"
+      <<- end >>
+      name: << inputs.name >>
+      secret:
+        <<- if or (ne inputs.idKey "client_id") (ne inputs.secretKey "client_secret") >>
+        keys:
+          clientID: << inputs.idKey >>
+          clientSecret: << inputs.secretKey >>
+        <<- end >>
+        name: << inputs.secret >>
+    <<- if eq (toString inputs.gateway) "true" >>
+    ---
+    apiVersion: gateway.envoyproxy.io/v1alpha1
+    kind: SecurityPolicy
+    metadata:
+      name: << inputs.client >>-oidc
+      namespace: << inputs.provider.namespace >>
+      annotations:
+        kustomize.toolkit.fluxcd.io/prune: disabled
+    spec:
+      oidc:
+        clientIDRef:
+          name: << inputs.secret >>
+        clientSecret:
+          name: << inputs.secret >>
+        cookieConfig:
+          sameSite: Lax
+        csrfTokenTTL: 290s
+        denyRedirect:
+          headers:
+            - name: Sec-Fetch-Mode
+              type: Exact
+              value: cors
+        logoutPath: /logout
+        provider:
+          issuer: https://sso.dcunha.io
+        redirectURL: https://<< inputs.host >>/oauth2/callback
+        refreshToken: true
+        scopes:
+          - openid
+          - profile
+          - email
+          - groups
+          - offline_access
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: << inputs.route >>
+    <<- end >>
