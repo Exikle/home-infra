@@ -5,37 +5,30 @@ MCP layout or the memory system changes.
 
 ---
 
-## Five registration files — keep them in sync
+## Registration files
 
-There are five registration files. Only two of them are in this repo. When you add or retire a
-tier, edit every row:
+Dotfiles renders the user registrations in `~/.claude.json` and `~/.codex/config.toml`
+from `~/dotfiles/home/agents/mcp/servers.json`. Edit that source to change either client.
+The shared OpenCode plugin has its own configuration in
+`~/dotfiles/home/config/opencode/plugins/mcp.js`.
 
-| File                                                 | Client                           | Auth mechanism                                                                                                  | In this repo?                                     |
-| ---------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `.mcp.json`                                          | Claude Code, this repo           | `headersHelper … <tier>` returns `{"x-api-key": …}` at call time                                                | yes                                               |
-| `opencode.json`                                      | opencode, this repo              | MCP tiers: `x-api-key: {env:MCP_<TIER>_KEY}`. memini: `Authorization: Bearer {env:MEMINI_API_KEY}`. From `.env` | yes                                               |
-| `~/.claude/local-marketplace/dcunha-tools/.mcp.json` | Claude Code, every other project | same helper, same per-tier argv                                                                                 | no, not dotfiles-managed either                   |
-| User scope in `~/.claude.json`                       | Claude Code, any directory       | same helper. Added with `claude mcp add-json -s user …`                                                         | no, machine-local state, no automation reaches it |
-| Windows Zed `%APPDATA%/Zed/settings.json`            | Zed                              | keys inlined in plaintext                                                                                       | no, Windows filesystem, no automation reaches it  |
+- `.mcp.json` gives Claude Code the six registrations for this repo.
+- `opencode.json` gives OpenCode the six registrations and the memini registration for this repo.
+- `~/.claude/local-marketplace/dcunha-tools/.mcp.json` is the local Claude Code marketplace
+  registration. Update it on the machine where it exists.
+- Windows Zed keeps its registrations and keys in `%APPDATA%/Zed/settings.json`.
 
-The server names are `ai-ops` and `ai-general` in every file. Claude Code shows their tools as
-`mcp__ai-<tier>__<target>_<tool>`.
+Claude Code and Codex run `ai-mcp-headers` with `ops` or `general`. The helper reads
+`~/.config/ai-mcp/<tier>.key` and returns an `x-api-key` header. If a key rotates, run
+`ai-mcp-keys` to refresh the key files.
 
-The tier argument is required. `~/.local/bin/ai-mcp-headers` (dotfiles) requires `ops` or
-`general` as argv. It reads `~/.config/ai-mcp/<tier>.key` and returns `{"x-api-key": …}`. It
-never calls 1Password. If a key rotates, run `ai-mcp-keys` to write the key files again. There
-is no fallback key. If you omit the tier, the script fails. It does not
-authenticate as something broader. When you add a registration, pass the tier.
+OpenCode reads `MCP_OPS_KEY` and `MCP_GENERAL_KEY` from this repo's gitignored `.env` file.
+Run `mise run //ai:env` to refresh the file from 1Password. The task in `ai/mise.toml`
+lists the keys it writes. `AGENTGATEWAY_API_KEY` is the model key that
+`scripts/eval-instructions.py` uses at `https://ai.dcunha.io/v1`.
 
-opencode reads its keys from the gitignored `.env` file. To make it again, run
-`mise run //ai:env`. The task pulls the keys from 1Password. `ai/mise.toml` lists the keys that
-it writes. `AGENTGATEWAY_API_KEY` is the model key.
-`scripts/eval-instructions.py` uses it against `https://ai.dcunha.io/v1`. Claude Code never reads
-`.env`. Its helper script gets the key itself. If a tier works in one client and returns 401 in
-the other, `.env` is almost always out of date.
-
-`memini` is registered directly in `opencode.json`. Claude Code gets it from the memini plugin
-instead, so it is not in `.mcp.json`. This difference is intentional.
+Claude Code gets memini from its plugin. OpenCode gets memini from `opencode.json` and uses
+`MEMINI_API_KEY` for the `Authorization` header.
 
 ---
 
@@ -48,45 +41,22 @@ the servers from Claude Code plugins.
 ```json
 {
     "mcpServers": {
-        "ai-general": {
+        "observe": {
             "type": "http",
-            "url": "https://ai.dcunha.io/general/mcp",
+            "url": "https://ai.dcunha.io/observe/mcp",
             "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
-        },
-        "ai-ops": { "...": "same shape, /ops/mcp, helper arg `ops`" }
+        }
     }
 }
 ```
 
-The URL of a tier is `https://ai.dcunha.io/<tier>/mcp`, where `<tier>` is `general` or `ops`.
-This file does not list which target is in which tier. To read it, run this command:
+The client uses the server name in `https://ai.dcunha.io/<server>/mcp`. Use the
+[gateway reference](cortex-mcp.md#the-shape-of-the-thing) to find the tools and key for each
+endpoint. Hermes uses its dedicated `/agent/mcp` endpoint.
 
-```bash
-grep -n -B1 'name:' kube/clusters/artemis/apps/cortex/agentgateway/mcp/agentgatewaybackend.yaml
-```
-
-The media tools (arr, seerr) are in `ai-general`. There is no separate media tier.
-
-These two are the Claude Code tiers. A third tier, `ai-agent` (`/agent/mcp`, with flux, k8s,
-searxng and victoria-logs), is for hermes only. It is not in any registration file, on purpose.
-It limits the token budget of hermes. It does not give a different set of capabilities. Do not
-add it to a registration file. See `.agents/references/cortex-mcp.md`.
-
-Each tier authenticates with its own API key (1Password item `agentgateway`, fields `KEY_OPS`
-and `KEY_GENERAL`). A leaked key or a runaway client affects only one tier. The gateway rejects a
-key on the path of the wrong tier. `ai-ops` has privileged access to the cluster. Use it in agent
-clients only. Never expose it to a general-purpose chat frontend. `cortex-mcp.md` has the auth
-rules. It also says why the key must be an `x-api-key` header and never `Authorization`.
-
-`context7` (`https://mcp.context7.com/mcp`) and `kubesearch` (`https://beta.kubesearch.dev/mcp`)
-are the only remote servers. The other servers run as
-Deployments in `cortex` (`cortex-mcp.md` § Layout). The exception is sparkyfitness. Its target
-is the server of the app itself, in `default`.
-
-A healthy pod proves that the workload started. It does not prove that the gateway can speak MCP
-to it. The gateway skips a target that is down and gives no message (`failureMode: FailOpen`).
-The tier then lists fewer tools. To see what a tier exposes, list the tools in a client. To
-examine the proxy side, run this command:
+If a target is down, the gateway leaves its tools out of the endpoint's list
+(`failureMode: FailOpen`). To see which tools are available, list them in the client.
+To read the gateway log, run this command.
 
 ```bash
 kubectl logs -n cortex -l app.kubernetes.io/name=agentgateway --tail=200 --context artemis
@@ -95,7 +65,7 @@ kubectl logs -n cortex -l app.kubernetes.io/name=agentgateway --tail=200 --conte
 The gateway configuration is in `kube/clusters/artemis/apps/cortex/agentgateway/`. The MCP
 servers are in `kube/clusters/artemis/apps/cortex/mcp/app/<name>/`.
 
-Update this section when someone adds an MCP server, a tier changes, or a URL moves.
+Update this section when someone changes an MCP registration.
 
 ---
 

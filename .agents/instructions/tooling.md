@@ -62,14 +62,13 @@ runs every check, and `HK_SKIP_STEPS=<name>` skips one step.
 
 ## MCP servers
 
-There are two agentgateway tiers, plus memini. `ai-ops` is the privileged tier (k8s, Flux,
-Forgejo, GitHub, Home Assistant). `ai-general` holds read and lookup tools (Grafana, SearXNG,
-VictoriaLogs, Context7, the media apps). To see which target is in which tier, run
-`grep -n -B1 'name:' kube/clusters/artemis/apps/cortex/agentgateway/mcp/agentgatewaybackend.yaml`.
+Clients use six agentgateway endpoints. The `cluster` and `git` endpoints use the `ops` key.
+The `observe`, `web`, `media` and `personal` endpoints use the `general` key. The
+[gateway reference](../references/cortex-mcp.md#the-shape-of-the-thing) lists the tools by endpoint.
 
-The server prefix of a tool name changes per client (Claude Code `mcp__<server>__<tool>`,
-opencode `<server>_<tool>`). Inside a server, tools are `<target>_<tool>` (for example
-`victoria-logs_query`). Match on those parts, not on a full name copied from a doc.
+Each tool name includes its server and target. For example, Claude Code shows the VictoriaLogs
+query tool as `mcp__observe__victoria-logs_query`. OpenCode shows it as
+`observe_victoria-logs_query`.
 
 - For read-only inspection of Artemis, use the k8s MCP tools, not `kubectl`.
 - Outside a task, pass the context on both clusters, after the verb:
@@ -77,9 +76,9 @@ opencode `<server>_<tool>`). Inside a server, tools are `<target>_<tool>` (for e
   `Bash(kubectl get:*)` still matches. For Talos on Frostlink, use
   `talosctl ... --talosconfig kube/clusters/frostlink/talosconfig`. The tool calls of an agent do
   not get the kubeconfig of a mise shell.
-- Use the SearXNG tools for web lookups, not a built-in web-search tool.
-- Five files on this machine register the MCP tiers. If you change a tier, edit all five
-  (`memory-config.md` § Five registration files).
+- Use the SearXNG tools on `web` for web lookups.
+- If you change an endpoint, use the [registration file list](../references/memory-config.md#registration-files)
+  to find the configuration for each client.
 
 ## Subagents
 

@@ -31,20 +31,52 @@
         "X-Memini-Namespace": "homelab/home-infra"
       }
     },
-    "ai-general": {
+    "cluster": {
       "type": "remote",
-      "url": "https://ai.dcunha.io/general/mcp",
+      "url": "https://ai.dcunha.io/cluster/mcp",
+      "enabled": true,
+      "headers": {
+        "x-api-key": "{env:MCP_OPS_KEY}"
+      }
+    },
+    "git": {
+      "type": "remote",
+      "url": "https://ai.dcunha.io/git/mcp",
+      "enabled": true,
+      "headers": {
+        "x-api-key": "{env:MCP_OPS_KEY}"
+      }
+    },
+    "observe": {
+      "type": "remote",
+      "url": "https://ai.dcunha.io/observe/mcp",
       "enabled": true,
       "headers": {
         "x-api-key": "{env:MCP_GENERAL_KEY}"
       }
     },
-    "ai-ops": {
+    "web": {
       "type": "remote",
-      "url": "https://ai.dcunha.io/ops/mcp",
+      "url": "https://ai.dcunha.io/web/mcp",
       "enabled": true,
       "headers": {
-        "x-api-key": "{env:MCP_OPS_KEY}"
+        "x-api-key": "{env:MCP_GENERAL_KEY}"
+      }
+    },
+    "media": {
+      "type": "remote",
+      "url": "https://ai.dcunha.io/media/mcp",
+      "enabled": true,
+      "headers": {
+        "x-api-key": "{env:MCP_GENERAL_KEY}"
+      }
+    },
+    "personal": {
+      "type": "remote",
+      "url": "https://ai.dcunha.io/personal/mcp",
+      "enabled": true,
+      "headers": {
+        "x-api-key": "{env:MCP_GENERAL_KEY}"
       }
     }
   }

@@ -1,14 +1,34 @@
 {
   "mcpServers": {
-    "ai-general": {
+    "cluster": {
       "type": "http",
-      "url": "https://ai.dcunha.io/general/mcp",
+      "url": "https://ai.dcunha.io/cluster/mcp",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers ops"
+    },
+    "git": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/git/mcp",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers ops"
+    },
+    "observe": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/observe/mcp",
       "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
     },
-    "ai-ops": {
+    "web": {
       "type": "http",
-      "url": "https://ai.dcunha.io/ops/mcp",
-      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers ops"
+      "url": "https://ai.dcunha.io/web/mcp",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
+    },
+    "media": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/media/mcp",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
+    },
+    "personal": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/personal/mcp",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
     }
   }
 }
