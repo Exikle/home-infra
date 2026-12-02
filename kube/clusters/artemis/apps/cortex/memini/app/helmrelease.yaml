@@ -5,9 +5,15 @@ kind: HelmRelease
 metadata:
   name: memini
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: memini
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: v0.7.40
+      url: oci://registry.erwanleboucher.dev/eleboucher/charts/memini
   interval: 30m
   values:
     fullnameOverride: memini

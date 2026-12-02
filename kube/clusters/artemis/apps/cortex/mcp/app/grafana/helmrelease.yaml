@@ -5,9 +5,15 @@ kind: HelmRelease
 metadata:
   name: mcp-grafana
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: mcp-grafana
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 0.38.0
+      url: oci://ghcr.io/grafana-community/helm-charts/grafana-mcp
   interval: 1h
   values:
     allowedHosts:

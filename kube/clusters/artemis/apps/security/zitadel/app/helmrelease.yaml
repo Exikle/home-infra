@@ -7,9 +7,15 @@ metadata:
   annotations:
     postgres.dcunha.io/skip-patch: "true"
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: zitadel
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 10.5.0
+      url: oci://ghcr.io/zitadel/zitadel-charts/zitadel
   interval: 1h
   values:
     annotations:

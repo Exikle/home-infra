@@ -5,9 +5,15 @@ kind: HelmRelease
 metadata:
   name: kritika
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: kritika
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 0.0.130
+      url: oci://ghcr.io/home-operations/charts/kritika
   interval: 1h
   values:
     config:
