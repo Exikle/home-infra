@@ -6,6 +6,7 @@ namespace: kube-system
 
 components:
   - ../../../../components/alerts
+  - ../../components/oidc/clients
 
 resources:
   - ./cilium/ks.yaml
