@@ -6,6 +6,7 @@ namespace: kritika
 
 components:
   - ../../../../components/alerts
+  - ../../components/oidc/clients
 
 resources:
   - ./kritika/ks.yaml
