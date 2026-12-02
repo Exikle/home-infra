@@ -7,7 +7,6 @@
     "local>exikle/home-infra//.renovate/apps/agentgateway.json5",
     "local>exikle/home-infra//.renovate/apps/gotenberg.json5",
     "local>exikle/home-infra//.renovate/apps/mautrix-signal.json5",
-    "local>exikle/home-infra//.renovate/apps/silo.json5",
     "local>exikle/home-infra//.renovate/apps/vchord.json5",
   ],
   platformAutomerge: true,

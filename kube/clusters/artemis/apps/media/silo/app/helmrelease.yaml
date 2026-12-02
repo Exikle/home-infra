@@ -28,11 +28,25 @@ spec:
           resourceClaims:
             - name: gpu
               resourceClaimTemplateName: silo-gpu
+        initContainers:
+          pg-client:
+            image:
+              repository: ghcr.io/cloudnative-pg/postgresql
+              tag: 19.0-standard-trixie@sha256:9a7265791a44b34f03d87782b3e727b2b5ced6e0cad518ed14818bd25265a587
+            command:
+              - cp
+              - /usr/lib/postgresql/19/bin/pg_dump
+              - /usr/lib/postgresql/19/bin/pg_restore
+              - /pg-client/
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
         containers:
           app:
             image:
               repository: ghcr.io/silo-server/silo-server
-              tag: build-3157@sha256:775eaf93e3583193bbde65ce775e10c0c95f2637b0c02c22b5c8dec5a89a256d
+              tag: build-3220@sha256:1388a30a24411f7b6b42fcda562bc4edf8b44333858eedecdea21b1607d41371
             command: ["silo"]
             env:
               DATABASE_URL:
@@ -114,6 +128,15 @@ spec:
         globalMounts:
           - path: /media
             readOnly: true
+      pg-client:
+        type: emptyDir
+        advancedMounts:
+          silo:
+            app:
+              - path: /usr/lib/postgresql/19/bin
+                readOnly: true
+            pg-client:
+              - path: /pg-client
       tmpfs:
         type: emptyDir
         sizeLimit: 30Gi
