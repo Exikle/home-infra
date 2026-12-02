@@ -33,3 +33,51 @@ spec:
         - group: agentgateway.dev
           kind: AgentgatewayBackend
           name: mcp-agent
+    - name: cluster
+      matches:
+        - path:
+            value: /cluster/mcp
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-cluster
+    - name: git
+      matches:
+        - path:
+            value: /git/mcp
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-git
+    - name: observe
+      matches:
+        - path:
+            value: /observe/mcp
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-observe
+    - name: media
+      matches:
+        - path:
+            value: /media/mcp
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-media
+    - name: personal
+      matches:
+        - path:
+            value: /personal/mcp
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-personal
+    - name: web
+      matches:
+        - path:
+            value: /web/mcp
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-web

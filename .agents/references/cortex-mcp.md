@@ -23,11 +23,22 @@ exception is `victoria-logs-mcp`.
 
 ## The shape of the thing
 
-`mcp/agentgatewaybackend.yaml` holds three `AgentgatewayBackend` objects: `mcp-ops`,
-`mcp-general` and `mcp-agent`. Each one is a list of `targets`, and each target points at a
-Service. One `HTTPRoute` (`agentgateway-mcp`) maps a path to each backend: `/ops/mcp`,
-`/general/mcp` and `/agent/mcp`. This command lists the targets of each tier:
-`grep -n 'name:' kube/clusters/artemis/apps/cortex/agentgateway/mcp/agentgatewaybackend.yaml`.
+`mcp/agentgatewaybackend.yaml` defines the targets that each endpoint serves. One
+`HTTPRoute` (`agentgateway-mcp`) maps each `/<endpoint>/mcp` path to its backend.
+Use a focused endpoint when a client sends all tool schemas on every model request.
+
+| Path            | Targets                              | Field on the `agentgateway` 1Password item |
+| --------------- | ------------------------------------ | ------------------------------------------ |
+| `/cluster/mcp`  | flux, k8s (read-only)                | `KEY_OPS`                                  |
+| `/git/mcp`      | forgejo, github                      | `KEY_OPS`                                  |
+| `/observe/mcp`  | grafana, victoria-logs               | `KEY_GENERAL`                              |
+| `/media/mcp`    | arr, seerr                           | `KEY_GENERAL`                              |
+| `/personal/mcp` | sparkyfitness                        | `KEY_GENERAL`                              |
+| `/web/mcp`      | context7, kubesearch, searxng, trawl | `KEY_GENERAL`                              |
+
+`/ops/mcp` uses `KEY_OPS`, `/general/mcp` uses `KEY_GENERAL` and
+`/agent/mcp` uses `KEY_HERMES`. The `git` endpoint applies the same Forgejo tool filter as
+`ops`. The `media` endpoint applies the same TRaSH tool filter as `general`.
 
 The `agent` tier is for hermes only. It is absent from every client registration file on purpose
 (`memory-config.md`). It carries only the tools that the hermes skills call, because each tool
@@ -103,11 +114,8 @@ the instance key signs. That fits the signing model only for Renovate PRs, which
 instance-signed by design. Never use them on your own work (`commit-style.md` § Two-identity
 signing model wins).
 
-The rule applies when a tool is called. A client that is already connected keeps its cached tool
-list until it connects again. So a running session shows an older tool list than the
-configuration. To test the filter, call a blocked tool and read the error. Do not trust the list
-that the session shows. A hand-made `initialize` + `tools/list` probe is also not reliable. Use a
-real MCP client.
+The rule filters `tools/list` and applies when a client calls a tool. A connected client can
+keep a cached list. To make sure that the filter works, start a new session and list its tools.
 
 ## Adding an MCP server
 
@@ -122,9 +130,9 @@ real MCP client.
 4. If you add a new tier, you need more:
     - A `backendRefs` rule in `httproute.yaml`.
     - A route-level policy in `agentgatewaypolicy.yaml`.
-    - An API key in the 1Password item `agentgateway`. `gateway/externalsecret.yaml` makes it a
-      labelled Secret.
-    - An entry in every registration file in `memory-config.md`.
+    - The route policy must match the key's `user_id`. For a new key, add a field to the
+      `agentgateway` item. Then add the labelled Secret in `gateway/externalsecret.yaml`.
+    - For a tier that clients use by default, add an entry to each file in `memory-config.md`.
 5. Test with a real client, and count the tools. The backends are `failureMode: FailOpen`. So if
    a target is down, the gateway skips it with no message, and the tier answers with fewer tools.
 
@@ -138,8 +146,14 @@ they reach it at `http://agentgateway.cortex.svc.cluster.local:4000/<tier>/mcp`.
 <https://github.com/aplaceforallmystuff/mcp-arr>. It runs the official GHCR image, not npx. The
 project publishes to npm by hand, and npm lags far behind the tags.
 
-It has 48 tools. The seven `trash_*` TRaSH-guide helpers have no upstream switch to turn them off.
-So the `mcp-general` backend denies them, and 41 tools are left. Health is `GET /health`.
+The seven `trash_*` TRaSH-guide helpers have no upstream switch to turn them off.
+The `mcp-general` and `mcp-media` backends deny them. Health is `GET /health`.
+
+Claude rejects the top-level `anyOf` in two tools. On `/media/mcp`, a response policy
+rewrites the schemas for `arr_radarr_get_manual_import_candidates` and
+`arr_radarr_manual_import`. Their input descriptions tell the caller to provide `folder` or
+`downloadId`. The arr server still enforces that requirement. `/general/mcp` lists both tools
+with their original schemas.
 
 On 2026-10-26, the team examined one server to replace both arr and Seerr. `bardesss/arr-mcp` is
 the only usable candidate, and it needs its own configuration volume and UI. The team kept two

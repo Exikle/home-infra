@@ -52,3 +52,111 @@ spec:
       policy:
         matchExpressions:
           - 'apiKey.user_id == "hermes" && !("authorization" in request.headers)'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: agentgateway-mcp-cluster
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: agentgateway-mcp
+      sectionName: cluster
+  traffic:
+    authorization:
+      action: Require
+      policy:
+        matchExpressions:
+          - 'apiKey.user_id == "ops" && !("authorization" in request.headers)'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: agentgateway-mcp-git
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: agentgateway-mcp
+      sectionName: git
+  traffic:
+    authorization:
+      action: Require
+      policy:
+        matchExpressions:
+          - 'apiKey.user_id == "ops" && !("authorization" in request.headers)'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: agentgateway-mcp-observe
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: agentgateway-mcp
+      sectionName: observe
+  traffic:
+    authorization:
+      action: Require
+      policy:
+        matchExpressions:
+          - 'apiKey.user_id == "general" && !("authorization" in request.headers)'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: agentgateway-mcp-media
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: agentgateway-mcp
+      sectionName: media
+  traffic:
+    authorization:
+      action: Require
+      policy:
+        matchExpressions:
+          - 'apiKey.user_id == "general" && !("authorization" in request.headers)'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: agentgateway-mcp-personal
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: agentgateway-mcp
+      sectionName: personal
+  traffic:
+    authorization:
+      action: Require
+      policy:
+        matchExpressions:
+          - 'apiKey.user_id == "general" && !("authorization" in request.headers)'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: agentgateway-mcp-web
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: agentgateway-mcp
+      sectionName: web
+  traffic:
+    authorization:
+      action: Require
+      policy:
+        matchExpressions:
+          - 'apiKey.user_id == "general" && !("authorization" in request.headers)'
