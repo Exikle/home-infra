@@ -58,7 +58,7 @@ Each kind of change lives in one file:
 | PVC size            | `app/helmrelease.yaml` → the claim template `size` (Frostlink: `ks.yaml` `KOPIUR_CAPACITY`) |
 | Adding a component  | `ks.yaml` → `components:` and the matching `postBuild.substitute` keys                      |
 | Secret fields       | `app/helmrelease.yaml` → `externalSecrets.<id>`                                             |
-| Chart version       | `app/ocirepository.yaml` → `ref.tag` (bare version, no SHA)                                 |
+| Chart version       | `app/helmrelease.yaml` → `spec.chart.spec.ref.tag` (bare version, no SHA)                   |
 
 ## Step 2: Capture the live baseline first
 

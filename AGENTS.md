@@ -161,7 +161,7 @@ symlinks, the `@` imports and this index.
 - Outstanding work is a Forgejo issue that the doc links to, not a TODO in the doc.
 - Do not restate a rule that lives in another file. Link to it, and say which file wins.
 - Give a version fact as a command, because Renovate bumps versions. For app-template:
-  `grep -rl app-template --include=ocirepository.yaml kube | xargs grep -h 'tag:' | sort | uniq -c | sort -rn | head -1`.
+  `grep -rh -B1 'url: oci://.*app-template' --include=helmrelease.yaml kube | grep 'tag:' | sort | uniq -c | sort -rn | head -1`.
 - Manifests carry no comments. The rationale goes in a reference doc
   (`yaml-conventions.md` § No Comments in Manifests wins).
 

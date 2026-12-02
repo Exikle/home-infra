@@ -42,8 +42,7 @@ HelmRelease uses a standalone `httproute.yaml` (for example `flux-webhook` and
   the command in `AGENTS.md` § Writing docs.
 - A new or changed HelmRelease sets its chart inline: `spec.chart.kind: OCIRepository`, with
   `url`, `ref.tag` and `layerSelector` under `spec.chart.spec`. It has no `ocirepository.yaml`.
-  Flux creates the OCIRepository as `<namespace>-<name>`. An app that still uses `chartRef` and
-  its own `ocirepository.yaml` is not yet migrated. Do not share an OCIRepository between apps.
+  Flux creates the OCIRepository as `<namespace>-<name>`.
 - OCIRepository API: `source.toolkit.fluxcd.io/v1`, not `v1beta2`. Flux Kustomization API:
   `kustomize.toolkit.fluxcd.io/v1`, not `v1beta2`.
 - Reloader: the `reloader.stakater.com/auto: "true"` annotation on the controller.

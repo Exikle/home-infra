@@ -73,7 +73,7 @@ bash .agents/skills/kubesearch/search.sh <app-name>
 
 Read this coverage limit before you trust a result of 0. The `/hr/` dataset only reliably covers
 charts that come through a `HelmRepository`. It indexes HelmReleases that use
-`chartRef: OCIRepository` only partly. An infrastructure chart can return zero hits here while
+an OCI chart only partly. An infrastructure chart can return zero hits here while
 dozens of repos run it on GitHub. For an infrastructure or storage chart, skip this step and go
 straight to GitHub code search.
 
@@ -114,15 +114,15 @@ Show the fetched YAML, and give the source URL. Find the key patterns:
 
 Adapt the result to the home-infra conventions:
 
-| Theirs                                  | Artemis equivalent                                                                                                                                                                                                    |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HelmRepository` + `chart:`             | Standalone `OCIRepository` → `oci://ghcr.io/bjw-s-labs/helm/app-template` at the current fleet tag (`grep -h 'tag:' kube/clusters/artemis/apps/*/*/app/ocirepository.yaml \| sort \| uniq -c \| sort -rn \| head -1`) |
-| Any `TZ:` env var                       | Remove it. k8tz sets the timezone for the whole cluster                                                                                                                                                               |
-| `secretRef` / `envFrom`                 | `ExternalSecret` via `onepassword-connect` ClusterSecretStore                                                                                                                                                         |
-| `Ingress`                               | `HTTPRoute` inline in helmrelease values via `internal-gateway` (LAN) or `edge-gateway` (public)                                                                                                                      |
-| `dependsOn: mariadb` / per-app Postgres | Shared CNPG cluster via `postgres-19-rw`. Add `../../../../components/postgres/app` and the `APP: *app` substitution (see `postgres-dragonfly.md`). `PG_APP` is only an optional override of `APP`                    |
-| `dependsOn: dragonfly-cluster` / Redis  | Shared Dragonfly at `dragonfly.database.svc.cluster.local:6379`                                                                                                                                                       |
-| Any namespace                           | Use the namespace that the user picked for this cluster                                                                                                                                                               |
+| Theirs                                  | Artemis equivalent                                                                                                                                                                                 |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HelmRepository` + `chart:`             | Inline `spec.chart` → `oci://ghcr.io/bjw-s-labs/helm/app-template` at the current fleet tag (command in `AGENTS.md` § Writing docs)                                                                |
+| Any `TZ:` env var                       | Remove it. k8tz sets the timezone for the whole cluster                                                                                                                                            |
+| `secretRef` / `envFrom`                 | `ExternalSecret` via `onepassword-connect` ClusterSecretStore                                                                                                                                      |
+| `Ingress`                               | `HTTPRoute` inline in helmrelease values via `internal-gateway` (LAN) or `edge-gateway` (public)                                                                                                   |
+| `dependsOn: mariadb` / per-app Postgres | Shared CNPG cluster via `postgres-19-rw`. Add `../../../../components/postgres/app` and the `APP: *app` substitution (see `postgres-dragonfly.md`). `PG_APP` is only an optional override of `APP` |
+| `dependsOn: dragonfly-cluster` / Redis  | Shared Dragonfly at `dragonfly.database.svc.cluster.local:6379`                                                                                                                                    |
+| Any namespace                           | Use the namespace that the user picked for this cluster                                                                                                                                            |
 
 If the source already uses `app-template`, keep its `controllers`, `containers` and `persistence`
 structure. Change only the image and the secrets pattern.

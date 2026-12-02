@@ -10,7 +10,6 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
     - ./helmrelease.yaml
-    - ./ocirepository.yaml
 ```
 
 There is no `./externalsecret.yaml`. app-template apps define secrets inline in the HelmRelease.
@@ -28,7 +27,6 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
     - ./helmrelease.yaml
-    - ./ocirepository.yaml
 configMapGenerator:
     - name: <app>-config
       files:

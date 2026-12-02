@@ -1,6 +1,6 @@
 ---
 name: deploy-app
-description: Deploy a new app into the Flux cluster end to end — scaffold the ks.yaml and app/ manifests, wire the OCIRepository, HelmRelease, routes, storage, and any ExternalSecret, then test-apply before committing. Use for "deploy X", "add app X", "set up X in namespace Y", "create a new app", or "onboard X to the cluster". Covers Artemis and Frostlink.
+description: Deploy a new app into the Flux cluster end to end — scaffold the ks.yaml and app/ manifests, wire the HelmRelease and its inline chart, routes, storage, and any ExternalSecret, then test-apply before committing. Use for "deploy X", "add app X", "set up X in namespace Y", "create a new app", or "onboard X to the cluster". Covers Artemis and Frostlink.
 ---
 
 # Skill: Deploy App
@@ -62,7 +62,7 @@ Make sure that you have these before you continue:
 
 - App name (for example `myapp`)
 - Namespace. It must exist, or the user confirms that you create it.
-- Chart. The default is app-template (the current tag: `templates/ocirepository.md` § Values that
+- Chart. The default is app-template (the current tag: `templates/helmrelease.md` § Values that
   drift). If it is different, ask.
 - Route: LAN-only (`internal-gateway`), public (`edge-gateway`, `*.dcunha.io` or
   `*.frostlink.dev` through towonel), or none. On Artemis, do not use `external-gateway`. It is
@@ -101,7 +101,7 @@ Adapt the patterns from the reference to the home-infra conventions that the kub
 documents:
 
 1. Remove TZ.
-2. Replace HelmRepository with OCIRepository.
+2. Replace HelmRepository with an inline OCIRepository chart (`spec.chart.kind: OCIRepository`).
 3. Replace Ingress with HTTPRoute.
 4. Move any MariaDB, Redis or per-app Postgres dependencies onto the shared `database` namespace.
 
@@ -186,7 +186,6 @@ For each file, read the matching template module and write the file:
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `ks.yaml`                | `.agents/skills/modules/templates/ks.md`                                      |
 | `app/kustomization.yaml` | `.agents/skills/modules/templates/kustomization.md`                           |
-| `app/ocirepository.yaml` | `.agents/skills/modules/templates/ocirepository.md`                           |
 | `app/helmrelease.yaml`   | `.agents/skills/modules/templates/helmrelease.md`                             |
 | inline `externalSecrets` | `.agents/skills/modules/templates/externalsecret.md` (only if secrets needed) |
 

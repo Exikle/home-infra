@@ -85,7 +85,7 @@ mise run //kube/clusters/artemis:apply-ks <ns> <app>
 CEL selectors work. silo (and Jellyfin before it) pins the Arc with
 `device.attributes["gpu.intel.com"].model == "A380"` and allocates correctly. Test a new
 selector against a real allocation. Do not assume that it works. For the driver version, run
-`grep tag: kube/clusters/artemis/apps/kube-system/intel-gpu-resource-driver/app/ocirepository.yaml`.
+`grep -B1 'url: oci' kube/clusters/artemis/apps/kube-system/intel-gpu-resource-driver/app/helmrelease.yaml`.
 
 `memory` reports `0` on every device, including the Arc. So placement that accounts for VRAM is
 not available. A workload that overcommits VRAM fails at runtime, not at scheduling.

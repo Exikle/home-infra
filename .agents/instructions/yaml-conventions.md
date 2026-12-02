@@ -21,7 +21,8 @@ rules.
   (`apiVersion → kind → metadata → spec`), `metadata` (`name → namespace → annotations →
   labels`), the Flux Kustomization `spec`, the HelmRelease `spec`, app-template `spec.values`
   (found by its `defaultPodOptions` key) and its `controllers`, `containers`, `initContainers`, `persistence`, `service` and `route`
-  entries, the `spec` of OCIRepository, ExternalSecret, GitRepository and HelmRepository, and
+  entries, the `spec` of OCIRepository, ExternalSecret, GitRepository and HelmRepository, the
+  `spec.chart.spec` of a HelmRelease with an inline chart (sorted alphabetically), and
   `kustomization.yaml` with its `resources` list. The lists at the top of the script are the
   canonical orders. Run it instead of sorting by hand. It reorders, and it never adds or deletes
   a field.
@@ -78,7 +79,7 @@ Keep these, although they look like defaults:
 | `upgrade.cleanupOnFail: true`              | The Flux default is `false`.                                                                               |
 | `strategy: RollingUpdate` (app-template)   | The chart default is `Recreate`. `Recreate` is the redundant one.                                          |
 | `replicas: 1` (app-template)               | The chart default is `null`, which lets an HPA or a manual scale own the count. `1` makes Flux enforce it. |
-| `layerSelector` (OCIRepository)            | Unverified. A Helm OCI artifact can carry more than one layer. Do not delete it without a test.            |
+| `layerSelector` (inline chart)             | Unverified. A Helm OCI artifact can carry more than one layer. Do not delete it without a test.            |
 
 A script that iterates over top-level documents does not see a resource templated inside a Flux
 `ResourceSet` (for example `components/postgres/tenants/resourceset.yaml`). Read ResourceSet

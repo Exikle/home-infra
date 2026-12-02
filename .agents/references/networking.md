@@ -142,7 +142,7 @@ On 1.9.1, compression no longer stops. But `compressor` loses zstd and ignores l
 `Accept-Encoding: zstd` alone gets nothing, and `zstd, br, gzip` gets `br`. Test with
 `curl -s -o /dev/null -D - -H "Accept-Encoding: zstd" https://<app>` against each gateway IP.
 Artemis now runs a later minor
-(`grep tag: kube/clusters/artemis/apps/network/envoy-gateway/app/ocirepository.yaml`). No re-test
+(`grep -B1 'url: oci' kube/clusters/artemis/apps/network/envoy-gateway/app/helmrelease.yaml`). No re-test
 on it is recorded. Until someone tests it with the commands above, keep `compression`. The
 deprecation warning is the smaller problem.
 

@@ -138,7 +138,7 @@ HelmRelease (`dataFrom.extract.key: towonel`). The agent reads it as a `secretKe
 ## Shape
 
 `kube/clusters/artemis/apps/network/towonel-agent/` holds `ks.yaml`, plus `app/` with
-`ocirepository.yaml`, `helmrelease.yaml` and `dnsendpoint.yaml`. The agent is stateless: no PVC and
+`helmrelease.yaml` and `dnsendpoint.yaml`. The agent is stateless: no PVC and
 no kopiur. The invite token is all of its state.
 
 app-template does not inherit the hardening of the chart, so the HelmRelease writes it out. These

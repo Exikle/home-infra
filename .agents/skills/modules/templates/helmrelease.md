@@ -1,8 +1,8 @@
 # Module: HelmRelease Template
 
-The schema line below is the one that the `k8s-schema` hook writes for app-template, on both
-clusters. A chart that is not app-template uses
-`https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json`.
+The schema line below is the one that the `k8s-schema` hook writes for a HelmRelease with an
+inline chart, on both clusters. The bjw-s app-template schema rejects `spec.chart`, so it does
+not apply here.
 
 Field order is in `.agents/instructions/yaml-conventions.md`, on both clusters. `postRenderers`
 is last, and it is easy to forget. Only a couple of apps use it
@@ -15,15 +15,21 @@ gateway table below is for Artemis.
 
 ```yaml
 ---
-# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
     name: <app>
 spec:
-    chartRef:
+    chart:
         kind: OCIRepository
-        name: <app>
+        spec:
+            layerSelector:
+                mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+                operation: copy
+            ref:
+                tag: <app-template version>
+            url: oci://ghcr.io/bjw-s-labs/helm/app-template
     interval: 1h
     values:
         defaultPodOptions:
@@ -76,6 +82,26 @@ spec:
                 ports:
                     http:
                         port: <port>
+```
+
+## The chart
+
+The chart is inline, so the app has no `ocirepository.yaml`. Flux creates the OCIRepository
+itself and names it `<namespace>-<name>`. The rules for the chart (the `bjw-s-labs` URL, a bare
+chart tag, no OCIRepository shared between apps) are in `cluster-conventions.md` § Helm /
+app-template, which wins.
+
+- `ref.tag` is the version of the app-template chart, not the tag of the app image.
+- A chart that is not app-template sets its own `url` and `ref.tag` in the same place.
+
+### Values that drift: recover them from the tree
+
+Renovate bumps `ref.tag` across the whole fleet, so a number written here goes stale by design.
+This command prints the current app-template tag. It reads only the HelmReleases that point at
+app-template, because the fleet also has many other charts:
+
+```bash
+grep -rh -B1 'url: oci://.*app-template' --include=helmrelease.yaml kube | grep 'tag:' | sort | uniq -c | sort -rn | head -1
 ```
 
 ## With kopiur backup (Artemis)

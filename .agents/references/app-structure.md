@@ -13,8 +13,7 @@ kube/clusters/artemis/apps/<namespace>/<app>/
 ├── ks.yaml                  # one Flux Kustomization, name: <app>, path: .../<app>/app
 └── app/
     ├── kustomization.yaml
-    ├── ocirepository.yaml   # standalone OCIRepository — every app gets its own
-    └── helmrelease.yaml     # HTTPRoutes and ExternalSecrets defined in values here, not separate files
+    └── helmrelease.yaml     # chart inline in spec.chart; HTTPRoutes and ExternalSecrets in values, not separate files
 ```
 
 ### Multi-component app
@@ -124,7 +123,7 @@ kube/base/kube-system/
   kustomization.yaml     namespace: kube-system, lists the shared ks.yaml files
   reloader/              no differences, so no cluster folder
     ks.yaml              path: ./kube/base/kube-system/reloader/app, reads the flux-system OCIRepository
-    app/                 kustomization.yaml, helmrelease.yaml, ocirepository.yaml
+    app/                 kustomization.yaml, helmrelease.yaml
   k8tz/                  differences on each cluster
     ks.yaml              path: ./kube/clusters/${CLUSTER}/apps/kube-system/k8tz/app
     app/

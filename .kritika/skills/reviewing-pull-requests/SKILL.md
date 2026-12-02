@@ -45,7 +45,7 @@ versions, and read every release in between. Breaking changes land in the middle
 
 - An image at `<registry>/<owner>/<repo>` usually comes from `<owner>/<repo>` on GitHub. If not,
   the PR body names the source.
-- A chart comes from the `OCIRepository` of the app (`ocirepository.yaml`). Its `url` is the
+- A chart comes from `spec.chart.spec` in the `helmrelease.yaml` of the app. Its `url` is the
   registry path, and `ref.tag` is the version. A path under
   `ghcr.io/home-operations/charts-mirror/<chart>` is a mirror. `apps/<chart>/metadata.yaml` in
   `home-operations/charts-mirror` names the upstream Helm repository.

@@ -41,7 +41,8 @@ Copy the file out before the app starts:
    `mise run --yes //kube/clusters/<cluster>:reset-hr <namespace> <app>`. The task deletes the Helm
    release history and reinstalls. You lose the rollback to earlier revisions.
 
-Both tasks leave the HelmRelease resumed. `fix-flux` has the diagnosis steps.
+Both tasks leave the HelmRelease resumed. `fix-flux` has the diagnosis steps. The chart source of
+an inline chart is `kubectl get ocirepository -n <namespace> <namespace>-<name>`.
 
 ## Probe endpoint reference
 

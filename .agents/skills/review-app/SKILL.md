@@ -65,13 +65,12 @@ find kube/clusters/<cluster>/apps/<namespace>/<app> -type f | sort
 cat kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml
 cat kube/clusters/<cluster>/apps/<namespace>/<app>/ks.yaml
 cat kube/clusters/<cluster>/apps/<namespace>/<app>/app/kustomization.yaml
-cat kube/clusters/<cluster>/apps/<namespace>/<app>/app/ocirepository.yaml
 cat kube/clusters/<cluster>/apps/<namespace>/<app>/app/helmrelease.yaml
 ```
 
 Read the files before you evaluate them. Do not guess their contents.
 
-Read every file that `find` listed, not only the five named above. Non-standard kinds live flat in
+Read every file that `find` listed, not only the four named above. Non-standard kinds live flat in
 `app/`. Examples: an `externalsecret.yaml`, a `securitypolicy.yaml`, an `oidcclient.yaml`, a
 `resourceclaimtemplate.yaml`, a `resources/` directory of config files. If `find` shows a file that
 the list does not name, read it and say so in the report. A file that you did not read is a file
@@ -87,7 +86,6 @@ Read each checklist module and work through every item. Mark each one PASS, FAIL
 | ------------------------------------- | ----------------------------------------------------- |
 | Directory structure                   | `.agents/skills/modules/checklists/directory.md`      |
 | `ks.yaml`                             | `.agents/skills/modules/checklists/ks.md`             |
-| `app/ocirepository.yaml`              | `.agents/skills/modules/checklists/ocirepository.md`  |
 | `app/helmrelease.yaml`                | `.agents/skills/modules/checklists/helmrelease.md`    |
 | ExternalSecret (inline or standalone) | `.agents/skills/modules/checklists/externalsecret.md` |
 | YAML sorting (all files)              | `.agents/skills/modules/checklists/yaml-sorting.md`   |
@@ -167,7 +165,7 @@ check IDs, and code-format the values:
 ### PASS
 
 - Directory structure is correct.
-- OCIRepository is standalone and correctly named.
+- The chart is inline in the HelmRelease and its tag is current.
 - Security context is complete.
 - All sorting checks pass.
 - `mise run //kube/clusters/<cluster>:render-ks` builds clean.

@@ -53,6 +53,13 @@ flux describe helmrelease <app> -n <namespace>
 kubectl get events -n <namespace> --sort-by='.lastTimestamp' | tail -20
 ```
 
+If the chart does not load, read its source. Every HelmRelease sets its chart inline. Flux
+creates an OCIRepository for it and names it `<namespace>-<name>`:
+
+```bash
+kubectl get ocirepository -n <namespace> <namespace>-<name>
+```
+
 Fix:
 
 1. Retry it: `mise run //kube/clusters/<cluster>:unstick-hr <namespace> <app>`. The task forces a

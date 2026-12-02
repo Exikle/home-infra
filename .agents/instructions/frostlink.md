@@ -13,8 +13,8 @@ rules in this file win over any rule that those files label (Artemis). Tasks are
 
 ## Apps
 
-- Every app is `ks.yaml` plus `app/`. The `app/` folder holds `kustomization.yaml`,
-  `ocirepository.yaml` and `helmrelease.yaml`. Routes and ExternalSecrets are inline in the
+- Every app is `ks.yaml` plus `app/`. The `app/` folder holds `kustomization.yaml`
+  and `helmrelease.yaml`, with the chart inline. Routes and ExternalSecrets are inline in the
   HelmRelease values.
 - A directory with no HelmRelease also keeps a standalone `externalsecret.yaml`. To list every
   standalone one, run `find kube/clusters/frostlink -name externalsecret.yaml`. Set `target.name`

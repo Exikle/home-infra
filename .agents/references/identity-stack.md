@@ -7,7 +7,7 @@ This file records no versions. Renovate changes them often, and a version string
 within a week. Read the tags off the manifests:
 
 ```bash
-grep -E 'tag:|image:' kube/clusters/artemis/apps/security/{tinyauth,lldap}/app/helmrelease.yaml kube/clusters/artemis/apps/security/pocket-id/instance/pocketidinstance.yaml kube/clusters/artemis/apps/security/pocket-id/operator/ocirepository.yaml
+grep -E 'tag:|image:' kube/clusters/artemis/apps/security/{tinyauth,lldap}/app/helmrelease.yaml kube/clusters/artemis/apps/security/pocket-id/instance/pocketidinstance.yaml kube/clusters/artemis/apps/security/pocket-id/operator/helmrelease.yaml
 ```
 
 ## Adding SSO to an app

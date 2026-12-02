@@ -7,7 +7,6 @@ kube/clusters/<cluster>/apps/<namespace>/<app>/
 ├── ks.yaml
 └── app/
     ├── kustomization.yaml
-    ├── ocirepository.yaml
     └── helmrelease.yaml      ← secrets go inline under values.externalSecrets
 ```
 
@@ -25,6 +24,5 @@ Expected output:
 ```
 kube/clusters/<cluster>/apps/<namespace>/<app>/app/helmrelease.yaml
 kube/clusters/<cluster>/apps/<namespace>/<app>/app/kustomization.yaml
-kube/clusters/<cluster>/apps/<namespace>/<app>/app/ocirepository.yaml
 kube/clusters/<cluster>/apps/<namespace>/<app>/ks.yaml
 ```
