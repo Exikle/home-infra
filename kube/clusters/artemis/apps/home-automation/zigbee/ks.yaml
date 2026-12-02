@@ -18,14 +18,17 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
-    - name: zigbee-oidc
   components:
     - ../../../../components/kopiur/statefulset
-    - ../../../../components/envoy-oidc-zitadel
+    - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: zigbee
       KOPIUR_SNAPSHOTCLASS: miroir
+      OIDC_GATEWAY: "true"
+      OIDC_GROUPS: app-admin;app-ops
+      OIDC_ID_KEY: client-id
+      OIDC_SECRET_KEY: client-secret
   wait: false
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
@@ -44,25 +47,4 @@ spec:
     kind: ExternalArtifact
     name: zigbee
   interval: 1h
-  wait: true
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: zigbee-oidc
-spec:
-  targetNamespace: home-automation
-  commonMetadata:
-    labels:
-      app.kubernetes.io/name: zigbee
-  path: ./kube/clusters/artemis/apps/home-automation/zigbee/oidc
-  prune: true
-  sourceRef:
-    kind: ExternalArtifact
-    name: zigbee
-  interval: 1h
-  dependsOn:
-    - name: zitadel-groups
-      namespace: security
   wait: true
