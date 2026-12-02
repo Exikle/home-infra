@@ -98,7 +98,7 @@ spec:
             env:
               <<: *paths
               OPENCODE_DISABLE_PROJECT_CONFIG: "true"
-              PASEO_HOSTNAMES: paseo,paseo.cortex,paseo.cortex.svc,paseo.cortex.svc.cluster.local
+              PASEO_HOSTNAMES: paseo,paseo.cortex,paseo.cortex.svc,paseo.cortex.svc.cluster.local,paseo.dcunha.io
               PASEO_LISTEN: 0.0.0.0:6767
               PASEO_RELAY_ENABLED: "false"
             envFrom:
@@ -183,6 +183,19 @@ spec:
             app:
               - path: /tmp
                 subPath: app
+    route:
+      app:
+        hostnames:
+          - paseo.dcunha.io
+        parentRefs:
+          - name: internal-gateway
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
+            timeouts:
+              request: 0s
     service:
       app:
         type: ClusterIP
