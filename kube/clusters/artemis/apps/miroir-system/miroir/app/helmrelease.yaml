@@ -5,9 +5,15 @@ kind: HelmRelease
 metadata:
   name: miroir
 spec:
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: miroir
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 0.12.15
+      url: oci://ghcr.io/home-operations/charts/miroir
   interval: 1h
   upgrade:
     timeout: 20m
