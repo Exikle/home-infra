@@ -18,32 +18,16 @@ spec:
   dependsOn:
     - name: pocket-id-operator
       namespace: security
-    - name: alcove-oidc
   components:
     - ../../../../components/zeroscaler
     - ../../../../components/postgres/app
+    - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: *app
+      OIDC_CALLBACKS: /auth/oidc/callback
+      OIDC_GROUPS: app-admin;app-users
+      OIDC_HOST: books.dcunha.io
+      OIDC_ID_KEY: ALCOVE_OIDC_CLIENT_ID
+      OIDC_SECRET_KEY: ALCOVE_OIDC_CLIENT_SECRET
   wait: false
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: alcove-oidc
-spec:
-  targetNamespace: media
-  commonMetadata:
-    labels:
-      app.kubernetes.io/name: alcove
-  path: ./kube/clusters/artemis/apps/media/alcove/oidc
-  prune: true
-  sourceRef:
-    kind: ExternalArtifact
-    name: alcove
-  interval: 1h
-  dependsOn:
-    - name: zitadel-groups
-      namespace: security
-  wait: true
