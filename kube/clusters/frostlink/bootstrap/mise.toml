@@ -140,18 +140,12 @@ for app in kube-system/cilium kube-system/coredns cert-manager/cert-manager; do
     ns="${app%%/*}"
     name="${app##*/}"
     dir="../apps/${app}"
-    [[ -f "$dir/app/ocirepository.yaml" || -f "$dir/app/helmrelease.yaml" ]] || dir="../../../base/${app}"
-    ocirepo="${dir}/app/ocirepository.yaml"
+    [[ -f "$dir/app/helmrelease.yaml" ]] || dir="../../../base/${app}"
     helmrelease="${dir}/app/helmrelease.yaml"
     extras="../apps/${app}/app/values.yaml"
 
-    if [[ -f "$ocirepo" ]]; then
-        chart="$(yq '.spec.url' "$ocirepo")"
-        version="$(yq '.spec.ref.tag' "$ocirepo")"
-    else
-        chart="$(yq '.spec.chart.spec.url' "$helmrelease")"
-        version="$(yq '.spec.chart.spec.ref.tag' "$helmrelease")"
-    fi
+    chart="$(yq '.spec.chart.spec.url' "$helmrelease")"
+    version="$(yq '.spec.chart.spec.ref.tag' "$helmrelease")"
     values="$(yq '.spec.values' "$helmrelease")"
     if [[ -f "$extras" ]]; then
         values="$(yq ea 'select(fi == 0) * (select(fi == 1) | .spec.values)' "$extras" "$helmrelease")"

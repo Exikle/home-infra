@@ -8,7 +8,7 @@
 # Installing CRDs out-of-band means Flux can apply any manifest that references them
 # without a dependsOn chain on whichever Kustomization happens to ship the CRD.
 #
-# Each app sets its chart and version in ocirepository.yaml or in its HelmRelease.
+# Each app sets its chart and version in its HelmRelease.
 # Override `chart` only when bootstrap uses a different registry from the live app.
 
 helmDefaults:
