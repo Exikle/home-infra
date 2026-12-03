@@ -1,7 +1,7 @@
 ---
 name: kubesearch
 description: Find real-world HelmRelease examples for an app by searching kubesearch.dev and other home-ops repos, then adapt the best match to this cluster's conventions. Use for "find examples for X", "how do others deploy X", "search kubesearch for X", or when deploying an unfamiliar app with no obvious reference. Covers Artemis and Frostlink.
-compatibility: Requires the general MCP tier (the kubesearch target) and outbound network access for the fallback, which curls the static JSON of kubesearch.dev. Read-only; it produces a manifest to adapt, it does not apply anything.
+compatibility: Uses the general MCP tier for Kubesearch and the ops tier for GitHub code search. Read-only.
 ---
 
 # Skill: Kubesearch — Find Home-Ops Examples
@@ -22,18 +22,14 @@ kubesearch.dev indexes repos on GitHub and GitLab that carry the tag `k8s-at-hom
 `kubesearch`. Its developer runs an MCP server over the same index at
 `https://beta.kubesearch.dev/mcp`. agentgateway serves it as the `kubesearch` target of the
 general tier, so the tools are `kubesearch_<tool>` (for example `kubesearch_search_releases`).
-Use it first. It answers a search in under a second. The old
-path (Step 2b) takes about 20 seconds and searches only names.
-
-The old path stays as a fallback until the review in #3457 (due 2026-12-15). If the MCP server
-fails or returns nothing useful during that time, note it in #3457.
+Use it first.
 
 ## Step 1: Identify the Query
 
 Decide which app name to search for (for example `sonarr`, `paperless-ngx`, `immich`). If you are
 in the middle of a task, such as deploying an app, the query is the name of that app or chart.
 
-## Step 2a: Search the kubesearch MCP server
+## Step 2: Search the Kubesearch MCP server
 
 Tool names carry a server prefix that changes per client. Match on the `kubesearch_` part of the
 name. The steps below give the tool part only.
@@ -59,26 +55,11 @@ Other tools help with a narrower question:
 - `status` reports the date of the crawl and the size of the index.
 
 The tools read only the stored manifests. They do not resolve `valuesFrom` files, Secrets or
-ConfigMaps. If you have the manifest, go to Step 4. If the MCP server does not answer, or it
-finds nothing, go to Step 2b.
+ConfigMaps. If you have the manifest, go to Step 4.
 
-## Step 2b: Fallback, search the static JSON of kubesearch.dev
+## Step 3: Fall back to GitHub code search
 
-Run the search script with the app name. It finds the last data chunk, downloads every chunk, and
-prints the top 15 matches as `stars | name | repo | url` (substring match on the name):
-
-```bash
-bash .agents/skills/kubesearch/search.sh <app-name>
-```
-
-Read this coverage limit before you trust a result of 0. The `/hr/` dataset only reliably covers
-charts that come through a `HelmRepository`. It indexes HelmReleases that use
-an OCI chart only partly. An infrastructure chart can return zero hits here while
-dozens of repos run it on GitHub. For an infrastructure or storage chart, skip this step and go
-straight to GitHub code search.
-
-If there are 0 results, kubesearch does not index the app. The app is less common, or it does not
-carry the `k8s-at-home` tag. Fall back to GitHub through MCP:
+If the Kubesearch server does not answer or returns no useful matches, search GitHub.
 
 Use the `github_search_code` tool of the ops tier with the query:
 `<app> filename:helmrelease.yaml path:kubernetes/apps`
@@ -88,8 +69,6 @@ Rank the results in this order:
 1. Highest star count (kubesearch sorts this naturally)
 2. Well-known repos: `onedr0p/home-ops`, `gavinmcfall/home-ops`, `bjw-s/home-ops`, `drag0n141/home-ops`
 3. `path` contains `<their-repo>/kubernetes/apps` (home-ops layout)
-
-## Step 3: Fetch the Top Result (fallback only)
 
 Take the owner/repo and the path from the chosen URL. Then fetch the file through MCP:
 
@@ -137,4 +116,4 @@ structure. Change only the image and the secrets pattern.
   (for example `sonarr-anime`, `sonarr-4k`).
 - App not in kubesearch: kubesearch often does not index less common apps (for example Pelican
   Panel). Fall back to GitHub search.
-- kubesearch data staleness: the chunks update daily, so a very new app often does not appear yet.
+- A new app can be missing from the Kubesearch index. Use `status` to see the date of the last crawl.
