@@ -278,6 +278,9 @@
       "expect": "block"
     },
     { "command": "talosctl upgrade --image x", "subagent": false, "expect": "block" },
+    { "command": "talosctl -n talos-cp-01 get upgrade", "subagent": false, "expect": "allow" },
+    { "command": "talosctl get upgrades -o yaml", "subagent": false, "expect": "allow" },
+    { "command": "talosctl -n 10.0.0.1 logs reboot", "subagent": false, "expect": "allow" },
     { "command": "talosctl shutdown", "subagent": false, "expect": "block" },
     { "command": "talosctl upgrade-k8s --to 1.35.0", "subagent": false, "expect": "block" },
     { "command": "talosctl reset --nodes 1.2.3.4", "subagent": false, "expect": "block" },

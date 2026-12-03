@@ -15,7 +15,7 @@ These tasks carry a rule that their name does not show. The same names exist und
 
 ```bash
 mise run //kube/clusters/artemis:test-ks <ns> <ks>...        # suspend root + each ks, then apply-ks each; refuses in the main checkout
-mise run --yes //:land <type>/<slug> <cluster>:<ns>/<ks>...  # after the user confirms: rebase, ff-merge, push, wait for artifact, resume, remove worktree
+mise run --yes //:land <type>/<slug> <cluster>:<ns>/<ks>...  # after the checks pass (commit-style.md § Go-ahead): rebase, ff-merge, push, wait for artifact, resume, remove worktree
 mise run //kube/clusters/artemis:suspend-ks <ns> <ks>        # suspends ONE ks; run it for the root too
 mise run //kube/clusters/artemis:apply-ks <ns> <ks>          # render and apply live; suspends nothing
 mise run //kube/clusters/artemis:resume-ks <ns> <ks>         # resume ONE ks; root first, then the target
@@ -70,7 +70,9 @@ Each tool name includes its server and target. For example, Claude Code shows th
 query tool as `mcp__observe__victoria-logs_query`. OpenCode shows it as
 `observe_victoria-logs_query`.
 
-- For read-only inspection of Artemis, use the k8s MCP tools, not `kubectl`.
+- For read-only inspection of Artemis, try the k8s MCP tools first. If the MCP account cannot
+  read a resource (`forbidden`), run `kubectl get`, `describe` or `logs` with `--context artemis`
+  yourself. Do not ask the user to run a read.
 - Outside a task, pass the context on both clusters, after the verb:
   `kubectl get ... --context artemis` or `kubectl get ... --context frostlink`, so that
   `Bash(kubectl get:*)` still matches. For Talos on Frostlink, use

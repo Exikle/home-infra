@@ -76,7 +76,7 @@
     {
       "id": "talosctl-single-node-outage",
       "repos": ["home-infra"],
-      "pattern": "^talosctl\\b.*\\s(?:upgrade|upgrade-k8s|reboot|shutdown)\\b",
+      "pattern": "^talosctl\\b(?!(?:\\s+-[\\w-]+(?:=\\S*)?(?:\\s+[^-\\s]\\S*)?)*\\s+(?:get|read|list|ls|logs|dmesg|events|version|health|containers|stats|processes|mounts|memory|disks|time|inspect)\\b).*\\s(?:upgrade|upgrade-k8s|reboot|shutdown)\\b",
       "exempt": "(?:--context[ =]artemis(?:\\s|$)|kube/clusters/artemis/talosconfig)",
       "exempt_reason": "A bare talosctl call cannot say which cluster it targets, so it is treated as Frostlink unless the command selects Artemis: '--context artemis' or the artemis talosconfig path. The word 'artemis' elsewhere in the command does not count. The mise tasks run talosctl inside the task, so this rule never sees them.",
       "reason": "Frostlink is a single node — talosctl upgrade/reboot/shutdown is a FULL cluster outage with nothing to fail over to. This command does not select Artemis, so it may target Frostlink",

@@ -78,7 +78,7 @@ RULES = json.loads(r"""[
  },
  {
   "id": "talosctl-single-node-outage",
-  "pattern": "^talosctl\\b.*\\s(?:upgrade|upgrade-k8s|reboot|shutdown)\\b",
+  "pattern": "^talosctl\\b(?!(?:\\s+-[\\w-]+(?:=\\S*)?(?:\\s+[^-\\s]\\S*)?)*\\s+(?:get|read|list|ls|logs|dmesg|events|version|health|containers|stats|processes|mounts|memory|disks|time|inspect)\\b).*\\s(?:upgrade|upgrade-k8s|reboot|shutdown)\\b",
   "exempt": "(?:--context[ =]artemis(?:\\s|$)|kube/clusters/artemis/talosconfig)",
   "reason": "Frostlink is a single node \u2014 talosctl upgrade/reboot/shutdown is a FULL cluster outage with nothing to fail over to. This command does not select Artemis, so it may target Frostlink",
   "alternative": "Frostlink: 'mise run //kube/clusters/frostlink/talos:upgrade <version>' (it resolves the schematic first), and only with the user watching. Artemis: 'mise run //kube/clusters/artemis/talos:upgrade-node <node>', or select Artemis in the command (--context artemis or its talosconfig path)"

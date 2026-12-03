@@ -18,8 +18,10 @@ own work never goes through a PR. PRs are for Renovate only.
 1. From your worktree, run `mise run //kube/clusters/<cluster>:test-ks <ns> <ks>...`. It suspends
    the root and each Kustomization that you name, applies each one from the worktree, and prints
    what is still suspended.
-2. Wait until the user tells you that the live deployment works. A running pod is not
-   confirmation.
+2. Check that the live deployment works: the Kustomization and HelmRelease are Ready, the pods
+   are Ready, the logs show no new errors, and the feature itself answers (the route, the API,
+   the job). A running pod alone is not proof. If the user has not given a go-ahead for this
+   scope, show the result and wait for it.
 3. Commit in the worktree. Then run
    `mise run --yes //:land <type>/<slug> <cluster>:<ns>/<ks>...` and name every cluster and
    Kustomization that you tested. `land` rebases if needed, pushes, waits for the artifact of
@@ -33,13 +35,27 @@ Do not resume a Kustomization until the artifact carries your commit. A resume r
 push applies the old revision and reverts your change. If a task fails or `land` stops halfway,
 follow the manual Steps 0 to 5 in `landing.md`.
 
+## Go-ahead
+
+A go-ahead is the user approving a scoped change: a reviewed plan, "do it", or "land it". It
+covers every step inside that scope: the status reads, `test-ks`, the checks in step 2, the
+commit, `land`, and the checks after `land`. Do these without asking again, and do not hand a
+read or a task to the user to run. Report once, at the end, with the evidence.
+
+Stop and ask only when:
+
+- a check fails, or the live state is not what the plan expected
+- the next step is outside the approved scope (another app, another cluster, a new resource)
+- a guard blocks the step (`AGENTS.md`, last paragraph of § The rules)
+- the change restarts a Frostlink core pod or reboots its node (§ Frostlink)
+
 ## Frostlink
 
 The sequence is the same with the Frostlink tasks. Name the target as `frostlink:<ns>/<ks>` in
 `land`, and use `--context frostlink`.
 
 - A change under `kube/base/` or `kube/components/` reaches both clusters. Run `test-ks` on both,
-  get the user's confirmation on each, and give `land` a target for each cluster.
+  check each one, and give `land` a target for each cluster.
 - Frostlink is one node. A change that restarts a core pod (Cilium, CoreDNS, the Envoy front
   door) is an outage of every public site. Say so in the commit, and test it with the user
   watching.

@@ -49,9 +49,9 @@ Outside a task, pass the context on both clusters: `--context artemis` or
 
 1. `main` is production. There is no staging cluster, and every push to `main` reaches the
    cluster when CI publishes its artifact. Test a change live before you commit it:
-   `mise run //kube/clusters/<cluster>:test-ks <ns> <ks>...` from your worktree. Then wait until
-   the user tells you that the live deployment works. Only then commit and land it
-   (`commit-style.md`). If you test by hand, suspend the root Kustomization and the target
+   `mise run //kube/clusters/<cluster>:test-ks <ns> <ks>...` from your worktree. Then check that
+   the live deployment works, and commit and land it (`commit-style.md` § Go-ahead says when you
+   land on your own and when you wait for the user). If you test by hand, suspend the root Kustomization and the target
    Kustomization first, as two calls. `apply-ks` suspends nothing, and a child that reconciles on
    its own interval silently reverts your edits.
 2. The MCP k8s tools are read-only, and they point at Artemis only. Do not change a cluster
