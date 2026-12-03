@@ -22,7 +22,7 @@ spec:
           main:
             image:
               digest: sha256:c060ddfd610f8c2c3f78cc3e38eb242529cbf96cfc5ed8e512d423eac3e5348a
-              repository: git.dcunha.io/exikle/fingerjoin
+              repository: registry.dcunha.io/exikle/fingerjoin
               tag: "0.4.3"
             env:
               RUST_LOG: fingerjoin=info,tower_http=info
