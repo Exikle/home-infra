@@ -21,9 +21,9 @@ spec:
         containers:
           main:
             image:
-              digest: sha256:1e3ffb29cde45fe33b1deebc7be5837be8c502d28253d511ac879ab38315e97c
+              digest: sha256:8c22019911457f126f2f11d2a6b177d119ebc220e34c8d086fa5b1cb2fb41be8
               repository: registry.dcunha.io/exikle/fingerjoin
-              tag: "0.4.4"
+              tag: "0.4.5"
             env:
               RUST_LOG: fingerjoin=info,tower_http=info
     route:
