@@ -35,3 +35,4 @@ spec:
           - CROWDSEC_LAPI_KEY
           - CROWDSEC_APPSEC_KEY
       failOpen: true
+      vmSharingScope: Namespace
