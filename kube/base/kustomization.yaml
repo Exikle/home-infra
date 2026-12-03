@@ -31,3 +31,4 @@ resources:
   - ./security
   - ./system-upgrade
   - ./towonel
+  - ./tuppr-system
