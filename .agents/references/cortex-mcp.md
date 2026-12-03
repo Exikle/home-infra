@@ -141,6 +141,29 @@ they reach it at `http://agentgateway.cortex.svc.cluster.local:4000/<tier>/mcp`.
 
 ## Per-server notes
 
+### Paseo (`cortex/paseo`)
+
+Paseo runs OpenCode in `cortex/paseo` on Artemis. Open `https://paseo.dcunha.io` to reach it.
+At startup, Paseo fetches `dotfiles` and fast-forwards a clean `main` that tracks `origin/main`.
+Other branches and local edits stay in place. Paseo applies the pod dotfiles and installs their
+pinned tools. Then it fetches the other repositories, fast-forwards clean default branches and
+installs Git hooks.
+
+Git and `fjo` use `Exikle` over HTTPS through `edge-gateway`. Git signs commits as
+`Dixon D'Cunha <Exikle@users.noreply.github.com>`. The credentials stay in memory. Init reads
+`FORGEJO_TOKEN` and `GIT_SIGNING_KEY` from the `paseo` item in the Artemis 1Password vault.
+It seeds the `fjo` host entry because the token scopes do not permit `GET /user`.
+
+The `paseo` Kubernetes account has `cluster-admin`. The `paseo-talos` account has `os:admin`.
+Cilium permits the Talos API on TCP 50000 for all current and future Artemis nodes. Run
+`test-ks` from the workstation and follow the production rules in [AGENTS.md](../../AGENTS.md).
+
+To rotate the `paseo-artemis` token, create a replacement on the `Exikle` account. Give it
+`write:repository` and `write:issue`. Replace `FORGEJO_TOKEN` in the `paseo` item.
+Wait for the ExternalSecret `paseo-git` to sync and for Reloader to replace the pod.
+In the new pod, run `fjo pr list -R Exikle/home-infra` and `git ls-remote origin HEAD`
+from `/workspace/home-infra`. If both commands succeed, revoke the old token in Forgejo.
+
 ### arr (`mcp-arr`, target `arr`, general)
 
 <https://github.com/aplaceforallmystuff/mcp-arr>. It runs the official GHCR image, not npx. The

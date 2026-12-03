@@ -13,6 +13,13 @@
         "model": "artemis/cliproxy/gpt-6.2-sol",
         "modeId": "lead",
         "thinkingOptionId": "high"
+      },
+      {
+        "id": "build",
+        "name": "OpenCode: build",
+        "provider": "opencode",
+        "model": "artemis/opencode-go/minimax-m3",
+        "modeId": "build"
       }
     ]
   },

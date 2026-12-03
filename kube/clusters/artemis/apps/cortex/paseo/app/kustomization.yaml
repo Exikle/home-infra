@@ -3,14 +3,21 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - ./ciliumnetworkpolicy.yaml
   - ./helmrelease.yaml
   - ./networkpolicy.yaml
   - ./restore.yaml
+  - ./serviceaccount.yaml
 configMapGenerator:
   - name: paseo-config
     files:
       - config.json=./resources/paseo.json
-      - opencode.jsonc=./resources/opencode.jsonc
+      - configure.sh=./resources/configure.sh
+      - deployment.md=./resources/deployment.md
+      - entrypoint.sh=./resources/entrypoint.sh
+      - git-credential-forgejo.sh=./resources/git-credential-forgejo.sh
+      - kubeconfig.yaml=./resources/kubeconfig.yaml
+      - repositories.txt=./resources/repositories.txt
 generatorOptions:
   disableNameSuffixHash: true
   annotations:

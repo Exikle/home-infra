@@ -26,12 +26,14 @@ spec:
         runAsUser: 1000
         seccompProfile:
           type: RuntimeDefault
-      automountServiceAccountToken: false
+      automountServiceAccountToken: true
     controllers:
       paseo:
         type: statefulset
         annotations:
           reloader.stakater.com/auto: "true"
+        serviceAccount:
+          identifier: paseo
         statefulset:
           podManagementPolicy: Parallel
           volumeClaimTemplates:
@@ -48,9 +50,6 @@ spec:
                   - path: /home/paseo
                 app:
                   - path: /home/paseo
-                  - path: /home/paseo/.config/opencode
-                    readOnly: true
-                    subPath: .config/opencode
             - name: workspace
               accessMode: ReadWriteOnce
               dataSourceRef:
@@ -60,32 +59,35 @@ spec:
               size: 20Gi
               storageClass: miroir
               advancedMounts:
+                configure:
+                  - path: /workspace
                 app:
                   - path: /workspace
         initContainers:
           configure:
             image: &image
               repository: git.dcunha.io/exikle/paseo
-              tag: 0.18.2@sha256:057c7fae4551c4dbdc74a9029e7e3a3a6888bc2b8114b5be7308054e02202dbf
+              tag: 0.18.2@sha256:c9410582960db3e5fb95dbfad1037d4ac45f55e81a873f2c98f3eeba0b058e19
             args:
-              - |-
-                mkdir -p "$XDG_CONFIG_HOME/opencode" "$PASEO_HOME"
-                touch "$XDG_CONFIG_HOME/opencode/.gitignore"
-                install -m 0600 /config/opencode.jsonc "$XDG_CONFIG_HOME/opencode/opencode.jsonc"
-                install -m 0600 /config/config.json "$PASEO_HOME/config.json"
+              - /config/configure.sh
             command:
               - /bin/sh
-              - -ec
+              - -e
             env: &paths
+              GIT_CONFIG_GLOBAL: /run/paseo-git/config
+              GIT_TERMINAL_PROMPT: "0"
               HOME: /home/paseo
+              MISE_ENV: pod
+              MISE_TRUSTED_CONFIG_PATHS: /workspace/dotfiles:/workspace/home-infra
+              MISE_YES: "1"
               PASEO_HOME: /home/paseo/.paseo
               XDG_CONFIG_HOME: /home/paseo/.config
             resources:
               requests:
                 cpu: 10m
-                memory: 16Mi
-              limits:
                 memory: 64Mi
+              limits:
+                memory: 512Mi
             securityContext: &security
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -95,8 +97,14 @@ spec:
         containers:
           app:
             image: *image
+            command:
+              - /usr/bin/tini
+              - --
+              - /bin/sh
+              - /config/entrypoint.sh
             env:
               <<: *paths
+              OPENCODE_CONFIG_CONTENT: '{"instructions":["/config/deployment.md"]}'
               OPENCODE_DISABLE_PROJECT_CONFIG: "true"
               PASEO_HOSTNAMES: paseo,paseo.cortex,paseo.cortex.svc,paseo.cortex.svc.cluster.local,paseo.dcunha.io
               PASEO_LISTEN: 0.0.0.0:6767
@@ -162,6 +170,19 @@ spec:
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
+      git:
+        data:
+          - secretKey: FORGEJO_TOKEN
+            remoteRef:
+              key: paseo
+              property: FORGEJO_TOKEN
+          - secretKey: GIT_SIGNING_KEY
+            remoteRef:
+              key: paseo
+              property: GIT_SIGNING_KEY
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
     global:
       createDefaultServiceAccount: false
     persistence:
@@ -173,6 +194,45 @@ spec:
             configure:
               - path: /config
                 readOnly: true
+            app:
+              - path: /config
+                readOnly: true
+      git-secret:
+        type: secret
+        defaultMode: 0440
+        externalSecretRef: git
+        globalMounts:
+          - path: /run/paseo-git-secret
+            readOnly: true
+      git-state:
+        type: emptyDir
+        medium: Memory
+        advancedMounts:
+          paseo:
+            configure:
+              - path: /run/paseo-git
+            app:
+              - path: /run/paseo-git
+                readOnly: true
+      fjo-config:
+        type: emptyDir
+        medium: Memory
+        advancedMounts:
+          paseo:
+            configure:
+              - path: /run/paseo-fjo
+            app:
+              - path: /home/paseo/.config/fjo
+                readOnly: true
+      talos:
+        type: secret
+        defaultMode: 0440
+        name: paseo-talos
+        advancedMounts:
+          paseo:
+            app:
+              - path: /var/run/secrets/talos.dev
+                readOnly: true
       tmp:
         type: emptyDir
         advancedMounts:
@@ -183,6 +243,15 @@ spec:
             app:
               - path: /tmp
                 subPath: app
+    rbac:
+      bindings:
+        paseo:
+          type: ClusterRoleBinding
+          roleRef:
+            kind: ClusterRole
+            name: cluster-admin
+          subjects:
+            - identifier: paseo
     route:
       app:
         hostnames:
@@ -203,3 +272,5 @@ spec:
         ports:
           http:
             port: *port
+    serviceAccount:
+      paseo: {}
