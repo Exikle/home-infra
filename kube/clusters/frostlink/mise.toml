@@ -12,8 +12,15 @@ arg "<ks>" help="Name of the Flux Kustomization"
 '''
 run = '''
 mise run //:log info "Applying" ns "$usage_ns" ks "$usage_ks"
-mise run :render-ks "$usage_ns" "$usage_ks" \
-    | kubectl --context "$KUBE_CONTEXT" apply --server-side --force-conflicts --field-manager=kustomize-controller -f -
+rendered="$(mise run :render-ks "$usage_ns" "$usage_ks")"
+filtered="$(printf '%s\n' "$rendered" \
+    | python3 "$MISE_MONOREPO_ROOT/scripts/filter-ssa-ignore.py" "$KUBE_CONTEXT" "$KUBECONFIG")"
+if [[ -n "$filtered" ]]; then
+    printf '%s\n' "$filtered" \
+        | kubectl --context "$KUBE_CONTEXT" --kubeconfig "$KUBECONFIG" apply \
+            --server-side --force-conflicts --field-manager=kustomize-controller -f - 2>/dev/null \
+        || { status=$?; mise run //:log error "Server-side apply failed" ns "$usage_ns" ks "$usage_ks"; exit "$status"; }
+fi
 mise run //:log info "Applied" ns "$usage_ns" ks "$usage_ks"
 '''
 
