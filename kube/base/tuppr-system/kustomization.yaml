@@ -6,3 +6,4 @@ namespace: tuppr-system
 
 resources:
   - ./namespace.yaml
+  - ./tuppr/ks.yaml

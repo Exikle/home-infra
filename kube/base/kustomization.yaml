@@ -29,6 +29,5 @@ resources:
   - ./observability
   - ./openebs-system
   - ./security
-  - ./system-upgrade
   - ./towonel
   - ./tuppr-system

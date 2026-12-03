@@ -44,8 +44,8 @@ folder. The table keeps only the purpose column, because no command recovers it.
 | `observability`    | Metrics, alerting, status page                                                |
 | `openebs-system`   | zfs-localpv CSI. Provides the default `openebs-zfs` StorageClass              |
 | `security`         | CrowdSec LAPI and AppSec. The bouncer is in Envoy (`crowdsec.md`)             |
-| `system-upgrade`   | Talos and Kubernetes upgrade controller (tuppr)                               |
 | `towonel`          | Tunnel hub and edge, in its own `privileged` namespace for `hostNetwork`      |
+| `tuppr-system`     | Talos and Kubernetes upgrade controller (tuppr)                               |
 
 ## Known quirks
 

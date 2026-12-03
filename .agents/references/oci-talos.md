@@ -237,7 +237,7 @@ To add or change an extension:
 ## Talos + Kubernetes Upgrades — owned by tuppr
 
 Upgrades are declarative. Edit the version in
-`kube/clusters/frostlink/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml` (or
+`kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/talosupgrade.yaml` (or
 `kubernetesupgrade.yaml`), then commit and push. tuppr then does the upgrade.
 
 Frostlink is a single node, so every upgrade is full cluster downtime. tuppr skips draining
@@ -278,7 +278,7 @@ node. Commit the bump. If you must test it live first, suspend the root and the 
 calls, before you apply:
 
 1. Run `mise run //kube/clusters/frostlink:suspend-ks flux-system flux-system`.
-2. Run `mise run //kube/clusters/frostlink:suspend-ks system-upgrade tuppr-upgrades`.
+2. Run `mise run //kube/clusters/frostlink:suspend-ks tuppr-system tuppr-upgrades`.
 
 The full sequence is in `commit-style.md` § Frostlink.
 

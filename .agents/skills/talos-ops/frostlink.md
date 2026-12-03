@@ -59,13 +59,13 @@ a schematic ID, and never read it from a comment in a file.
 ## Upgrades
 
 tuppr owns upgrades. Edit the version in
-`kube/clusters/frostlink/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml` (or
+`kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/talosupgrade.yaml` (or
 `kubernetesupgrade.yaml`) and merge. The upgrade is full cluster downtime (`oci-talos.md` § Talos +
 Kubernetes Upgrades — owned by tuppr).
 
 - Never apply a bump out of band while Flux still serves the old value from git. If you do, tuppr
   downgrades the node. Commit the bump. To test it live first, run
-  `mise run //kube/clusters/frostlink:test-ks system-upgrade tuppr-upgrades` from the worktree. It
+  `mise run //kube/clusters/frostlink:test-ks tuppr-system tuppr-upgrades` from the worktree. It
   suspends the root and `tuppr-upgrades`. After the user confirms, `land` commits the bump, waits
   for the artifact and resumes both (`commit-style.md` § The sequence).
 - After every Talos upgrade, make sure that a new PVC can still bind (CSINode topology keys,

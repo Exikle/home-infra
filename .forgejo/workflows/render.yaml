@@ -75,7 +75,7 @@ jobs:
               kube/clusters/artemis/apps/*|kube/clusters/artemis/components/*) artemis=true ;;
               kube/clusters/frostlink/apps/*|kube/clusters/frostlink/components/*) frostlink=true ;;
             esac
-            if [[ $file =~ ^kube/clusters/frostlink/(apps/system-upgrade/tuppr/upgrades/(talos|kubernetes)upgrade|talos/patches/controlplane)\.yaml$ ]]; then
+            if [[ $file =~ ^kube/clusters/frostlink/(apps/tuppr-system/tuppr/upgrades/(talos|kubernetes)upgrade|talos/patches/controlplane)\.yaml$ ]]; then
               check_pins=true
             fi
           done < "$tmp/paths"
@@ -100,7 +100,7 @@ jobs:
             curl -fsS -H "Authorization: token ${GIT_TOKEN}" \
               "${API_URL}/raw/kube/clusters/frostlink/$1?ref=${REVISION}" | yq -er "$2"
           }
-          upgrades=apps/system-upgrade/tuppr/upgrades
+          upgrades=apps/tuppr-system/tuppr/upgrades
           talos=$(read_pin "$upgrades/talosupgrade.yaml" '.spec.talos.version')
           kubelet=$(read_pin "$upgrades/kubernetesupgrade.yaml" '.spec.kubernetes.version')
           proxy=$(read_pin talos/patches/controlplane.yaml 'select(.kind == "KubeProxyConfig").image')

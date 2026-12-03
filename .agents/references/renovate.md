@@ -644,7 +644,7 @@ Frostlink has no Renovate configuration of its own. Its rules sit in `.renovate/
 only the reasons. The two cluster presets and the guards above apply to both clusters.
 
 - Single node. A merged tuppr bump reboots the only node, and there is nowhere to drain to. So the
-  tuppr upgrade files (`kube/clusters/frostlink/apps/system-upgrade/tuppr/upgrades/`) never
+  tuppr upgrade files (`kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/`) never
   automerge, and they wait 7 days. The never-automerge rule must stay after the broad automerge
   rules, because later `packageRules` win. The Talos and Kubernetes groups come from the cluster
   preset.

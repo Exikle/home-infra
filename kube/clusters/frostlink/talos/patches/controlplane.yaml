@@ -115,3 +115,4 @@ allowedRoles:
   - os:admin
 allowedKubernetesNamespaces:
   - system-upgrade
+  - tuppr-system

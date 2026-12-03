@@ -31,7 +31,7 @@
     {
       description: "Use dated upstream releases for the Frostlink Talos Factory pin",
       matchFileNames: [
-        "kube/clusters/frostlink/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml",
+        "kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/talosupgrade.yaml",
       ],
       matchDatasources: ["custom.talos-factory"],
       matchDepNames: ["siderolabs/talos"],
@@ -40,7 +40,7 @@
     {
       description: "Use Sidero's published kubelet releases for the Frostlink tuppr pin",
       matchFileNames: [
-        "kube/clusters/frostlink/apps/system-upgrade/tuppr/upgrades/kubernetesupgrade.yaml",
+        "kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/kubernetesupgrade.yaml",
       ],
       matchDepNames: ["ghcr.io/siderolabs/kubelet"],
       overrideDatasource: "github-releases",
@@ -63,7 +63,7 @@
     },
     {
       description: "Never auto-merge tuppr-driven Talos or Kubernetes upgrades",
-      matchFileNames: ["kube/clusters/frostlink/apps/system-upgrade/tuppr/upgrades/**"],
+      matchFileNames: ["kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/**"],
       automerge: false,
       minimumReleaseAge: "7 days",
       prBodyNotes: [

@@ -12,7 +12,7 @@ together. Read them. Do not trust a doc:
 ```bash
 kubectl get nodes -o wide                      # live Talos + kubelet version
 grep -n installer kube/clusters/artemis/talos/cluster.yaml.j2        # installer image in git
-grep -rn version kube/clusters/artemis/apps/system-upgrade/tuppr/upgrades/   # both tuppr CRs
+grep -rn version kube/clusters/artemis/apps/tuppr-system/tuppr/upgrades/   # both tuppr CRs
 grep -n '^talos' .mise/config.toml             # talosctl pin
 ```
 
@@ -338,13 +338,13 @@ No RBAC is not evidence that a bootstrap token is unused.
 
 ## Automated Upgrades — owned by tuppr
 
-`tuppr` runs in the `system-upgrade` namespace. It owns both Talos and Kubernetes upgrades.
+`tuppr` runs in the `tuppr-system` namespace. It owns both Talos and Kubernetes upgrades.
 Upgrades are declarative. Edit the version in
-`kube/clusters/artemis/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml` (or
+`kube/clusters/artemis/apps/tuppr-system/tuppr/upgrades/talosupgrade.yaml` (or
 `kubernetesupgrade.yaml`) and merge. tuppr then rolls the cluster. Do not upgrade a node by hand
 while tuppr is healthy.
 
-Configuration (`kube/clusters/artemis/apps/system-upgrade/tuppr/upgrades/`):
+Configuration (`kube/clusters/artemis/apps/tuppr-system/tuppr/upgrades/`):
 
 | Setting                     | Value                                                                          | Why                                                                                                                    |
 | --------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |

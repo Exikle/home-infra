@@ -5,11 +5,11 @@ kind: Kustomization
 metadata:
   name: &app tuppr
 spec:
-  targetNamespace: system-upgrade
+  targetNamespace: tuppr-system
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/${CLUSTER}/apps/system-upgrade/tuppr/app
+  path: ./kube/clusters/${CLUSTER}/apps/tuppr-system/tuppr/app
   prune: true
   sourceRef:
     kind: ExternalArtifact
@@ -23,11 +23,11 @@ kind: Kustomization
 metadata:
   name: tuppr-upgrades
 spec:
-  targetNamespace: system-upgrade
+  targetNamespace: tuppr-system
   commonMetadata:
     labels:
       app.kubernetes.io/name: tuppr
-  path: ./kube/clusters/${CLUSTER}/apps/system-upgrade/tuppr/upgrades
+  path: ./kube/clusters/${CLUSTER}/apps/tuppr-system/tuppr/upgrades
   prune: true
   sourceRef:
     kind: ExternalArtifact

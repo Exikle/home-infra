@@ -67,10 +67,10 @@
     "rook-ceph": "dump",
     "security": "guard",
     "storage": "database",
-    "system-upgrade": "update",
     "templates": "template",
     "tools": "tools",
     "traefik": "connection",
+    "tuppr-system": "update",
     "volsync": "backup",
     "volsync-system": "aws"
   },
