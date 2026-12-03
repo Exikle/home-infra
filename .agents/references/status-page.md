@@ -34,9 +34,8 @@ home. So home runs its own checks and reports the results to Frostlink.
 
 Artemis runs its own Gatus (`observability/gatus-sidecar` on Artemis). gatus-sidecar runs there in
 the normal in-cluster mode. It reads the same `gatus.home-operations.com` annotations as before, so
-a new app gets a check with no extra step. The MCP checks are hand-written in
-`app/resources/cluster-endpoints.yaml` on Artemis. They page through the Pushover title
-`Gatus | Artemis` of Artemis.
+a new app gets a check with no extra step. Its alerts page through the Pushover title
+`Gatus | Artemis`.
 
 The checks for public sites (group `edge`) use the resolver `1.1.1.1`. They get the public answer,
 leave the house and come back through the front door of Frostlink. This is the same path that a

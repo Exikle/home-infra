@@ -8,7 +8,6 @@ resources:
 configMapGenerator:
   - name: gatus-sidecar-configmap
     files:
-      - cluster-endpoints.yaml=./resources/cluster-endpoints.yaml
       - config.yaml=./resources/config.yaml
       - push.sh=./resources/push.sh
 generatorOptions:

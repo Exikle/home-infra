@@ -19,8 +19,6 @@ spec:
     config:
       existingConfigMap: "{{ .Release.Name }}-configmap"
       items:
-        - key: cluster-endpoints.yaml
-          path: cluster-endpoints.yaml
         - key: config.yaml
           path: config.yaml
     deploymentAnnotations:
