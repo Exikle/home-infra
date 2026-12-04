@@ -1,0 +1,53 @@
+---
+network:
+  cache_connection_state: false
+  e2ee_backfill: false
+  thread_backfill:
+    batch_count: -1
+
+bridge:
+  command_prefix: "!fb"
+  permissions:
+    "frostlink.dev": user
+  personal_filtering_spaces: true
+
+database:
+  max_idle_conns: 1
+  max_open_conns: 5
+  type: postgres
+  uri: postgres://placeholder
+
+homeserver:
+  address: http://continuwuity.matrix.svc:8080
+  domain: frostlink.dev
+
+appservice:
+  address: http://mautrix-meta.matrix.svc:29319
+  as_token: "{{ .AS_TOKEN }}"
+  bot:
+    avatar: mxc://maunium.net/ygtkteZsXnGJLJHRchUwYWak
+    displayname: Facebook Messenger bridge bot
+    username: facebookbot
+  hostname: 0.0.0.0
+  hs_token: "{{ .HS_TOKEN }}"
+  id: facebook
+  port: 29319
+  username_template: facebook_{{`{{.}}`}}
+
+provisioning:
+  shared_secret: "{{ .PROVISIONING_SHARED_SECRET }}"
+
+encryption:
+  allow: true
+  allow_key_sharing: true
+  default: true
+  msc4190: true
+  pickle_key: "{{ .PICKLE_KEY }}"
+
+env_config_prefix: MAUTRIX_META_
+
+logging:
+  min_level: info
+  writers:
+    - format: pretty-colored
+      type: stdout

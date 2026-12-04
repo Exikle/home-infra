@@ -1,0 +1,53 @@
+---
+network:
+  cache_connection_state: true
+  disable_xma_backfill: true
+  thread_backfill:
+    batch_count: 0
+
+bridge:
+  command_prefix: "!ig"
+  permissions:
+    "frostlink.dev": user
+  personal_filtering_spaces: true
+
+database:
+  max_idle_conns: 1
+  max_open_conns: 5
+  type: postgres
+  uri: postgres://placeholder
+
+homeserver:
+  address: http://continuwuity.matrix.svc:8080
+  domain: frostlink.dev
+
+appservice:
+  address: http://mautrix-instagram.matrix.svc:29330
+  as_token: "{{ .AS_TOKEN }}"
+  bot:
+    avatar: mxc://maunium.net/JxjlbZUlCPULEeHZSwleUXQv
+    displayname: Instagram bridge bot
+    username: instagrambot
+  hostname: 0.0.0.0
+  hs_token: "{{ .HS_TOKEN }}"
+  id: instagram
+  port: 29330
+  username_template: instagram_{{`{{.}}`}}
+
+provisioning:
+  shared_secret: "{{ .PROVISIONING_SHARED_SECRET }}"
+
+encryption:
+  allow: true
+  allow_key_sharing: true
+  default: true
+  msc4190: true
+  pickle_key: "{{ .PICKLE_KEY }}"
+
+env_config_prefix: MAUTRIX_INSTAGRAM_
+
+logging:
+  min_level: info
+  writers:
+    - format: pretty-colored
+      type: stdout
