@@ -20,16 +20,5 @@
       "git add -A*": "deny",
       "git push*--force*": "ask"
     }
-  },
-  "mcp": {
-    "memini": {
-      "type": "remote",
-      "url": "https://memini.dcunha.io/mcp",
-      "enabled": true,
-      "headers": {
-        "Authorization": "Bearer {env:MEMINI_API_KEY}",
-        "X-Memini-Namespace": "homelab/home-infra"
-      }
-    }
   }
 }

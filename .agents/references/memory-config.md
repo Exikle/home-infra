@@ -13,8 +13,8 @@ The shared OpenCode plugin has its own configuration in
 `~/dotfiles/home/config/opencode/plugins/mcp.js`.
 
 - `.mcp.json` gives Claude Code the six registrations for this repo.
-- `opencode.json` gives OpenCode the memini registration for this repo. The dotfiles plugin
-  `~/.config/opencode/plugins/mcp.js` registers the six endpoints.
+- `opencode.json` registers no MCP server. The dotfiles plugin
+  `~/.config/opencode/plugins/mcp.js` registers the six endpoints and memini.
 - `~/.claude/local-marketplace/dcunha-tools/.mcp.json` is the local Claude Code marketplace
   registration. Update it on the machine where it exists.
 - Windows Zed keeps its registrations and keys in `%APPDATA%/Zed/settings.json`.
@@ -29,8 +29,11 @@ plugin skips any server that the repo already registers.
 `ai/mise.toml` lists the keys it writes. `AGENTGATEWAY_API_KEY` is the model key that
 `scripts/eval-instructions.py` uses at `https://ai.dcunha.io/v1`.
 
-Claude Code gets memini from its plugin. OpenCode gets memini from `opencode.json` and uses
-`MEMINI_API_KEY` for the `Authorization` header.
+Claude Code gets memini from its plugin. OpenCode gets the `memory_*` tools from `mcp.js`, which
+runs `memini-mcp-headers` in the project folder. memini's own OpenCode plugin
+(`@eleboucher/opencode-memini`, set in the dotfiles `opencode.jsonc`) adds recall before each
+turn. Both ask the memini server for the namespace, so the server's pin for this repo
+(`homelab/home-infra`) applies. Do not set `X-Memini-Namespace` in `opencode.json`.
 
 ---
 
