@@ -28,6 +28,30 @@ spec:
           for: 10m
           labels:
             severity: warning
+        - alert: KubeExternalMetricsAPIUnavailable
+          annotations:
+            description: >-
+              The external metrics API is unavailable on {{ $labels.cluster }},
+              or its availability signal is missing. Check the APIService
+              {{ $labels.name }} and prometheus-adapter. Apps scaled to zero
+              may fail to start.
+            summary: Kubernetes external metrics API unavailable or missing.
+          expr: >-
+            (
+              max by (cluster, job, name) (
+                aggregator_unavailable_apiservice{
+                  cluster="artemis",job="kube-apiserver",name="v1beta1.external.metrics.k8s.io"
+                }
+              ) > 0
+            )
+            or absent_over_time(
+              aggregator_unavailable_apiservice{
+                cluster="artemis",job="kube-apiserver",name="v1beta1.external.metrics.k8s.io"
+              }[5m]
+            )
+          for: 5m
+          labels:
+            severity: critical
 
     - name: kubernetes-apps
       rules:
