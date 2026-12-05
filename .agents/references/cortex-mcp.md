@@ -36,9 +36,8 @@ Use a focused endpoint when a client sends all tool schemas on every model reque
 | `/personal/mcp` | sparkyfitness                        | `KEY_GENERAL`                              |
 | `/web/mcp`      | context7, kubesearch, searxng, trawl | `KEY_GENERAL`                              |
 
-`/ops/mcp` uses `KEY_OPS`, `/general/mcp` uses `KEY_GENERAL` and
-`/agent/mcp` uses `KEY_HERMES`. The `git` endpoint applies the same Forgejo tool filter as
-`ops`. The `media` endpoint applies the same TRaSH tool filter as `general`.
+`/agent/mcp` uses `KEY_HERMES`. The `git` endpoint applies the Forgejo tool filter. The `media`
+endpoint applies the TRaSH tool filter.
 
 The `agent` tier is for hermes only. It is absent from every client registration file on purpose
 (`memory-config.md`). It carries only the tools that the hermes skills call, because each tool
@@ -69,7 +68,7 @@ header themselves.
 ### Tool names
 
 Tools are `<target>_<tool>`, with `prefixMode: Always`. Claude Code shows them as
-`mcp__ai-<tier>__<target>_<tool>`, for example `mcp__ai-general__victoria-logs_query`. The
+`mcp__<endpoint>__<target>_<tool>`, for example `mcp__observe__victoria-logs_query`. The
 gateway uses `_` as the separator, so a target name must contain no `_`. That is the reason for
 `victoria-logs` and not the old `victoria_logs`.
 
@@ -170,13 +169,12 @@ from `/workspace/home-infra`. If both commands succeed, revoke the old token in 
 project publishes to npm by hand, and npm lags far behind the tags.
 
 The seven `trash_*` TRaSH-guide helpers have no upstream switch to turn them off.
-The `mcp-general` and `mcp-media` backends deny them. Health is `GET /health`.
+The `mcp-media` backend denies them. Health is `GET /health`.
 
 Claude rejects the top-level `anyOf` in two tools. On `/media/mcp`, a response policy
 rewrites the schemas for `arr_radarr_get_manual_import_candidates` and
 `arr_radarr_manual_import`. Their input descriptions tell the caller to provide `folder` or
-`downloadId`. The arr server still enforces that requirement. `/general/mcp` lists both tools
-with their original schemas.
+`downloadId`. The arr server still enforces that requirement.
 
 On 2026-10-26, the team examined one server to replace both arr and Seerr. `bardesss/arr-mcp` is
 the only usable candidate, and it needs its own configuration volume and UI. The team kept two

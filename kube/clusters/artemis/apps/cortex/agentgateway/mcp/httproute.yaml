@@ -9,22 +9,6 @@ spec:
     - name: agentgateway
       sectionName: http
   rules:
-    - name: ops
-      matches:
-        - path:
-            value: /ops/mcp
-      backendRefs:
-        - group: agentgateway.dev
-          kind: AgentgatewayBackend
-          name: mcp-ops
-    - name: general
-      matches:
-        - path:
-            value: /general/mcp
-      backendRefs:
-        - group: agentgateway.dev
-          kind: AgentgatewayBackend
-          name: mcp-general
     - name: agent
       matches:
         - path:
