@@ -13,7 +13,6 @@ components:
 resources:
   - ./agentgateway/ks.yaml
   - ./cliproxyapi/ks.yaml
-  - ./hermes/ks.yaml
   - ./limitrange.yaml
   - ./llmkube/ks.yaml
   - ./mcp/ks.yaml
