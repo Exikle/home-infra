@@ -136,16 +136,17 @@ spec:
               readOnlyRootFilesystem: true
     externalSecrets:
       env:
-        dataFrom:
-          - extract:
+        data:
+          - remoteRef:
               key: autobrr
+              property: AUTOBRR_WATCHDOG_API_KEY
+            secretKey: AUTOBRR_WATCHDOG_API_KEY
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
         target:
           template:
             data:
-              AUTOBRR__OIDC_CLIENT_SECRET: "{{ .AUTOBRR__OIDC__CLIENT_SECRET }}"
               AUTOBRR_WATCHDOG_API_KEY: "{{ .AUTOBRR_WATCHDOG_API_KEY }}"
     persistence:
       config:
