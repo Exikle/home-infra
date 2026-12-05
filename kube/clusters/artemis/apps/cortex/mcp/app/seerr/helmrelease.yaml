@@ -29,7 +29,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/exikle/seerr-mcp
-              tag: 0.3.2@sha256:e7184b40d46f540e421d6be7d1d7a85aef5ec1c812a90c01db748d43c5264686
+              tag: 0.3.2@sha256:f559a076365b709a3b143d87486ef8005bc6c30440d2d41139e5393be38e2ec0
             env:
               ALLOWED_ORIGINS: "*"
               SEERR_URL: http://seerr.media.svc.cluster.local
