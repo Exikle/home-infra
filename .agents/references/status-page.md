@@ -44,7 +44,7 @@ visitor takes. Internal checks use cluster DNS, which forwards `dcunha.io` to th
 Every minute, the `push` container (`app/resources/push.sh` on Artemis) reads the newest result of
 every check from the local Gatus API. It sends the whole list in one POST to
 `https://status.dcunha.io/api/v1/home-push`, with the token `HOME_PUSH_TOKEN`. The token is in the
-1Password item `frostlink/gatus`, and both clusters read it.
+1Password item `infrastructure/gatus`, and both clusters read it.
 
 On Frostlink, the `home-push` container (`app/resources/receiver.py`) answers that path through
 Service `gatus-home-push`. It does three things:
