@@ -59,7 +59,8 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  tcpSocket:
+                  httpGet:
+                    path: /healthz
                     port: &port 8317
                   initialDelaySeconds: 10
                   periodSeconds: 30
@@ -67,7 +68,8 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  tcpSocket:
+                  httpGet:
+                    path: /healthz
                     port: *port
                   periodSeconds: 10
             resources:
@@ -111,6 +113,13 @@ spec:
                 oauth:
                   auth-dir: /data/.cli-proxy-api
                 requests:
+                  payload:
+                    filter:
+                      - models:
+                          - name: "*"
+                            protocol: "codex"
+                        params:
+                          - temperature
                   streaming:
                     bootstrap-retries: 1
                     keepalive-seconds: 15
