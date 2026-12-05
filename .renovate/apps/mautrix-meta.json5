@@ -1,0 +1,32 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "mautrix-meta: only the Messenger v0.YYMM.P tag scheme",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["dock.mau.dev/mautrix/meta"],
+      matchFileNames: ["kube/clusters/frostlink/apps/matrix/mautrix-meta/app/helmrelease.yaml"],
+      allowedVersions: "/^v0\\.\\d{4}\\.\\d+$/",
+    },
+    {
+      description: "mautrix-instagram: only the ig-v0.YYMM.P tag scheme",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["dock.mau.dev/mautrix/meta"],
+      matchFileNames: [
+        "kube/clusters/frostlink/apps/matrix/mautrix-instagram/app/helmrelease.yaml",
+      ],
+      versioning: "regex:^ig-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
+      allowedVersions: "/^ig-v0\\.\\d{4}\\.\\d+$/",
+    },
+    {
+      description: "mautrix-instagram: review monthly minor updates before merging",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["dock.mau.dev/mautrix/meta"],
+      matchFileNames: [
+        "kube/clusters/frostlink/apps/matrix/mautrix-instagram/app/helmrelease.yaml",
+      ],
+      matchUpdateTypes: ["minor"],
+      automerge: false,
+    },
+  ],
+}

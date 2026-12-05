@@ -1,0 +1,11 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "mautrix-whatsapp: only the v0.YYMM.P tag scheme",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["dock.mau.dev/mautrix/whatsapp"],
+      allowedVersions: "/^v0\\.\\d{4}\\.\\d+$/",
+    },
+  ],
+}
