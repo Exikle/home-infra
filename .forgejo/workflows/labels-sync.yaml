@@ -18,5 +18,5 @@ concurrency:
 
 jobs:
   sync:
-    uses: Exikle/forgejo-workflows/.forgejo/workflows/labels-sync.yaml@15d132bb773da42dfcc17fa1c0f598b8d2999dd4
+    uses: Exikle/forgejo-workflows/.forgejo/workflows/labels-sync.yaml@04cabf6fdd46ddc2ba396b8fa3916451b6889123
     secrets: inherit # zizmor: ignore[secrets-inherit]
