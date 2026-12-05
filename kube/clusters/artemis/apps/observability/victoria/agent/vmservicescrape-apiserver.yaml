@@ -15,6 +15,10 @@ spec:
     - port: https
       bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
       interval: 30s
+      metricRelabelConfigs:
+        - action: drop
+          regex: (apiserver_request_body_size_bytes_bucket|apiserver_response_sizes_bucket|apiserver_watch_events_sizes_bucket)
+          sourceLabels: [__name__]
       relabelConfigs:
         - action: replace
           targetLabel: job
