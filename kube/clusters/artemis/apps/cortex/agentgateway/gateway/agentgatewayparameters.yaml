@@ -15,3 +15,6 @@ spec:
   service:
     spec:
       type: ClusterIP
+  shutdown:
+    max: 300
+    min: 10

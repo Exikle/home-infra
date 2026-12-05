@@ -29,6 +29,8 @@ spec:
       kind: Gateway
       name: agentgateway
   frontend:
+    http:
+      maxBufferSize: 10Mi
     metrics:
       attributes:
         add:
