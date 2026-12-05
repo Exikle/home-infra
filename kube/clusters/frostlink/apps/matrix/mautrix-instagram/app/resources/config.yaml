@@ -11,6 +11,13 @@ bridge:
     "frostlink.dev": user
   personal_filtering_spaces: true
 
+backfill:
+  enabled: true
+  max_catchup_messages: 0
+  max_initial_messages: 10
+  threads:
+    max_initial_messages: 0
+
 database:
   max_idle_conns: 1
   max_open_conns: 5
