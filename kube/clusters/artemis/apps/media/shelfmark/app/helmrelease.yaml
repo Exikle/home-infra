@@ -140,13 +140,19 @@ spec:
 
     externalSecrets:
       env:
-        dataFrom:
-          - extract:
+        data:
+          - secretKey: PROWLARR_API_KEY
+            remoteRef:
               key: prowlarr
-          - extract:
+              property: PROWLARR_API_KEY
+          - secretKey: SHELFMARK_API_KEY
+            remoteRef:
               key: shelfmark
-          - extract:
+              property: SHELFMARK_API_KEY
+          - secretKey: SHELFMARK_CLIENT_TOKEN
+            remoteRef:
               key: alcove
+              property: SHELFMARK_CLIENT_TOKEN
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
@@ -154,7 +160,7 @@ spec:
           template:
             data:
               PROWLARR_API_KEY: "{{ .PROWLARR_API_KEY }}"
-              BOOKLORE_PASSWORD: "{{ .ALCOVE_SHELFMARK_TOKEN }}"
+              BOOKLORE_PASSWORD: "{{ .SHELFMARK_CLIENT_TOKEN }}"
               SHELFMARK_API_KEY: "{{ .SHELFMARK_API_KEY }}"
     persistence:
       media:

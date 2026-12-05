@@ -92,9 +92,15 @@ spec:
 
     externalSecrets:
       env:
-        dataFrom:
-          - extract:
-              key: alcove
+        data:
+          - secretKey: HARDCOVER_API_TOKEN
+            remoteRef:
+              key: hardcover
+              property: HARDCOVER_API_TOKEN
+          - secretKey: SHELFMARK_API_KEY
+            remoteRef:
+              key: shelfmark
+              property: SHELFMARK_API_KEY
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect

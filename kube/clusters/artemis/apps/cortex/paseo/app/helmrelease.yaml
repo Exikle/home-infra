@@ -149,8 +149,8 @@ spec:
         data:
           - secretKey: KEY_PASEO
             remoteRef:
-              key: agentgateway
-              property: KEY_PASEO
+              key: paseo
+              property: AGENTGATEWAY_API_KEY
           - secretKey: KEY_OPS
             remoteRef:
               key: agentgateway

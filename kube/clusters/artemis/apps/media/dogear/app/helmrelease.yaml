@@ -126,7 +126,7 @@ spec:
         data:
           - secretKey: DOGEAR_METADATA_HARDCOVER_APIKEY
             remoteRef:
-              key: alcove
+              key: hardcover
               property: HARDCOVER_API_TOKEN
         secretStoreRef:
           kind: ClusterSecretStore
