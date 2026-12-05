@@ -83,7 +83,7 @@ direct_media:
 
 backfill:
   enabled: true
-  max_initial_messages: 50
+  max_initial_messages: 500
   max_catchup_messages: 500
 
 double_puppet:

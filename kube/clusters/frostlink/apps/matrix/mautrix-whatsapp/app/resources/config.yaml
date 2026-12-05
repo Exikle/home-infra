@@ -27,7 +27,7 @@ network:
       fps: 25
   history_sync:
     max_initial_conversations: -1
-    request_full_sync: false
+    request_full_sync: true
     dispatch_wait: 1m
     media_requests:
       auto_request_media: true
@@ -108,7 +108,7 @@ direct_media:
 
 backfill:
   enabled: true
-  max_initial_messages: 50
+  max_initial_messages: 500
   max_catchup_messages: 500
 
 double_puppet:
