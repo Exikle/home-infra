@@ -32,7 +32,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/exikle/komfgo
-              tag: 0.7.1@sha256:92c7c9abfa3eda9b1fc038526c4f2ea4aca7f9d6a138653851feed84a242cd22
+              tag: 0.7.1@sha256:b1ccae67274380a4ab62601bc7d89a6384abed6f6c6dd0e35e8a89b33eec04f5
             env:
               KOMF_KOMGA_BASE_URI: "http://komga.default.svc.cluster.local:80"
               KOMF_LOG_LEVEL: INFO
