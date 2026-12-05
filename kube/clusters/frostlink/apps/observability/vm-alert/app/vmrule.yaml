@@ -181,11 +181,11 @@ spec:
             summary: PersistentVolume is filling up.
           expr: >-
             (
-              kubelet_volume_stats_available_bytes{job="kubelet"}
-              / kubelet_volume_stats_capacity_bytes{job="kubelet"}
+              kubelet_volume_stats_available_bytes{job="observability/kubelet"}
+              / kubelet_volume_stats_capacity_bytes{job="observability/kubelet"}
             ) < 0.15
-            and kubelet_volume_stats_used_bytes{job="kubelet"} > 0
-            and predict_linear(kubelet_volume_stats_available_bytes{job="kubelet"}[6h], 4 * 24 * 3600) < 0
+            and kubelet_volume_stats_used_bytes{job="observability/kubelet"} > 0
+            and predict_linear(kubelet_volume_stats_available_bytes{job="observability/kubelet"}[6h], 4 * 24 * 3600) < 0
           for: 1h
           labels:
             severity: critical
@@ -200,11 +200,11 @@ spec:
             summary: PersistentVolumeInodes are filling up.
           expr: >-
             (
-              kubelet_volume_stats_inodes_free{job="kubelet"}
-              / kubelet_volume_stats_inodes{job="kubelet"}
+              kubelet_volume_stats_inodes_free{job="observability/kubelet"}
+              / kubelet_volume_stats_inodes{job="observability/kubelet"}
             ) < 0.15
-            and kubelet_volume_stats_inodes_used{job="kubelet"} > 0
-            and predict_linear(kubelet_volume_stats_inodes_free{job="kubelet"}[6h], 4 * 24 * 3600) < 0
+            and kubelet_volume_stats_inodes_used{job="observability/kubelet"} > 0
+            and predict_linear(kubelet_volume_stats_inodes_free{job="observability/kubelet"}[6h], 4 * 24 * 3600) < 0
           for: 1h
           labels:
             severity: critical
@@ -221,11 +221,11 @@ spec:
             summary: Filesystem has less than 5% space left.
           expr: >-
             (
-              node_filesystem_avail_bytes{job="node-exporter", fstype!=""} /
-              node_filesystem_size_bytes{job="node-exporter", fstype!=""}
+              node_filesystem_avail_bytes{job="prometheus-node-exporter", fstype!=""} /
+              node_filesystem_size_bytes{job="prometheus-node-exporter", fstype!=""}
               * 100 < 5
             )
-            and node_filesystem_readonly{job="node-exporter", fstype!=""} == 0
+            and node_filesystem_readonly{job="prometheus-node-exporter", fstype!=""} == 0
           for: 30m
           labels:
             severity: critical
@@ -239,11 +239,11 @@ spec:
             summary: Filesystem has less than 15% space left.
           expr: >-
             (
-              node_filesystem_avail_bytes{job="node-exporter", fstype!=""} /
-              node_filesystem_size_bytes{job="node-exporter", fstype!=""}
+              node_filesystem_avail_bytes{job="prometheus-node-exporter", fstype!=""} /
+              node_filesystem_size_bytes{job="prometheus-node-exporter", fstype!=""}
               * 100 < 15
             )
-            and node_filesystem_readonly{job="node-exporter", fstype!=""} == 0
+            and node_filesystem_readonly{job="prometheus-node-exporter", fstype!=""} == 0
           for: 30m
           labels:
             severity: warning
@@ -258,12 +258,12 @@ spec:
             summary: Filesystem is predicted to run out of inodes within 4 hours.
           expr: >-
             (
-              node_filesystem_files_free{job="node-exporter", fstype!=""} /
-              node_filesystem_files{job="node-exporter", fstype!=""}
+              node_filesystem_files_free{job="prometheus-node-exporter", fstype!=""} /
+              node_filesystem_files{job="prometheus-node-exporter", fstype!=""}
               * 100 < 20
             )
-            and predict_linear(node_filesystem_files_free{job="node-exporter", fstype!=""}[6h], 4*3600) < 0
-            and node_filesystem_readonly{job="node-exporter", fstype!=""} == 0
+            and predict_linear(node_filesystem_files_free{job="prometheus-node-exporter", fstype!=""}[6h], 4*3600) < 0
+            and node_filesystem_readonly{job="prometheus-node-exporter", fstype!=""} == 0
           for: 1h
           labels:
             severity: critical
@@ -275,8 +275,8 @@ spec:
             summary: Node memory utilization is high.
           expr: >-
             100 - (
-              node_memory_MemAvailable_bytes{job="node-exporter"} /
-              node_memory_MemTotal_bytes{job="node-exporter"}
+              node_memory_MemAvailable_bytes{job="prometheus-node-exporter"} /
+              node_memory_MemTotal_bytes{job="prometheus-node-exporter"}
             ) * 100 > 90
           for: 15m
           labels:
@@ -289,7 +289,7 @@ spec:
             runbook_url: https://runbooks.prometheus-operator.dev/runbooks/node/nodehighnumberconntrackentriesused
             summary: Number of conntrack are getting close to the limit.
           expr: >-
-            (node_nf_conntrack_entries{job="node-exporter"} /
+            (node_nf_conntrack_entries{job="prometheus-node-exporter"} /
             node_nf_conntrack_entries_limit) > 0.75
           labels:
             severity: warning
@@ -302,12 +302,12 @@ spec:
             summary: Clock skew detected.
           expr: >-
             (
-              node_timex_offset_seconds{job="node-exporter"} > 0.05
-              and deriv(node_timex_offset_seconds{job="node-exporter"}[5m]) >= 0
+              node_timex_offset_seconds{job="prometheus-node-exporter"} > 0.05
+              and deriv(node_timex_offset_seconds{job="prometheus-node-exporter"}[5m]) >= 0
             )
             or (
-              node_timex_offset_seconds{job="node-exporter"} < -0.05
-              and deriv(node_timex_offset_seconds{job="node-exporter"}[5m]) <= 0
+              node_timex_offset_seconds{job="prometheus-node-exporter"} < -0.05
+              and deriv(node_timex_offset_seconds{job="prometheus-node-exporter"}[5m]) <= 0
             )
           for: 10m
           labels:
