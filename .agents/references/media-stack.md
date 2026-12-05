@@ -286,7 +286,7 @@ again.
   where they are. It always copies them or makes its own. So this space is not a duplicate by
   accident. The hidden `.silo` directory is outside every library root
   (`/media/{movies,tv,anime,kdrama,cdrama}`), so no scan reads it.
-- `SECRET_KEY` is in 1Password (`infrastructure/silo`, field `SECRET_KEY`). It encrypts the JWT
+- `SECRET_KEY` is in 1Password (`artemis/silo`, field `SECRET_KEY`). It encrypts the JWT
   secret, the AI-provider keys and the push keys in the database. A Postgres restore is useless
   without it. Never make a new one.
 - New files arrive by webhook. Sonarr and Radarr each have a "Silo" webhook into the built-in
@@ -321,7 +321,7 @@ again.
   media server of Seerr is `silo.media.svc.cluster.local:8096`, which uses the `sa_` API key of
   silo.
 - The settings live in the database. You change them through the admin API
-  (`/api/v2/admin/...`, key in `infrastructure/silo/API_KEY`). A `PUT` needs `If-Match` with the
+  (`/api/v2/admin/...`, key in `artemis/silo/API_KEY`). A `PUT` needs `If-Match` with the
   ETag from a `GET`. The transcode scratch space is `/tmp/silo-transcode`, on an emptyDir with a
   30Gi limit.
 - Requests made in silo go to Seerr through the `silo.requests.seerr` plugin, in
