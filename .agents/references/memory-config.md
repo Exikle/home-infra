@@ -13,18 +13,20 @@ The shared OpenCode plugin has its own configuration in
 `~/dotfiles/home/config/opencode/plugins/mcp.js`.
 
 - `.mcp.json` gives Claude Code the six registrations for this repo.
-- `opencode.json` gives OpenCode the six registrations and the memini registration for this repo.
+- `opencode.json` gives OpenCode the memini registration for this repo. The dotfiles plugin
+  `~/.config/opencode/plugins/mcp.js` registers the six endpoints.
 - `~/.claude/local-marketplace/dcunha-tools/.mcp.json` is the local Claude Code marketplace
   registration. Update it on the machine where it exists.
 - Windows Zed keeps its registrations and keys in `%APPDATA%/Zed/settings.json`.
 
-Claude Code and Codex run `ai-mcp-headers` with `ops` or `general`. The helper reads
+Claude Code, Codex and OpenCode run `ai-mcp-headers` with `ops` or `general`. The helper reads
 `~/.config/ai-mcp/<tier>.key` and returns an `x-api-key` header. If a key rotates, run
-`ai-mcp-keys` to refresh the key files.
+`ai-mcp-keys` to refresh the key files. Do not register the endpoints in `opencode.json` with
+`{env:…}` keys. Paseo starts OpenCode without mise, so those variables are empty there, and the
+plugin skips any server that the repo already registers.
 
-OpenCode reads `MCP_OPS_KEY` and `MCP_GENERAL_KEY` from this repo's gitignored `.env` file.
-Run `mise run //ai:env` to refresh the file from 1Password. The task in `ai/mise.toml`
-lists the keys it writes. `AGENTGATEWAY_API_KEY` is the model key that
+`mise run //ai:env` writes this repo's gitignored `.env` file from 1Password. The task in
+`ai/mise.toml` lists the keys it writes. `AGENTGATEWAY_API_KEY` is the model key that
 `scripts/eval-instructions.py` uses at `https://ai.dcunha.io/v1`.
 
 Claude Code gets memini from its plugin. OpenCode gets memini from `opencode.json` and uses
