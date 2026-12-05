@@ -26,6 +26,7 @@ spec:
               tag: "0.4.5"
             env:
               RUST_LOG: fingerjoin=info,tower_http=info
+              SERVED_DOMAINS: frostlink.dev
     route:
       app:
         annotations:
