@@ -129,8 +129,14 @@ keep a cached list. To make sure that the filter works, start a new session and 
 4. If you add a new tier, you need more:
     - A `backendRefs` rule in `httproute.yaml`.
     - A route-level policy in `agentgatewaypolicy.yaml`.
-    - The route policy must match the key's `user_id`. For a new key, add a field to the
-      `agentgateway` item. Then add the labelled Secret in `gateway/externalsecret.yaml`.
+    - The route policy must match the `user_id` of the key. A new tier does not need a new
+      client key. If the tier uses an existing key, add that `user_id` to the policy.
+    - If a tier needs a new shared key, like `ops` and `general`, add a field to the
+      `agentgateway` item. Then add a labelled Secret in `gateway/externalsecret.yaml` that
+      extracts that item.
+    - If a client needs its own key, store it in the item of that client. Then add a labelled
+      Secret in `gateway/externalsecret.yaml` with an explicit `remoteRef.property`. The
+      `opencode` item and its `AGENTGATEWAY_API_KEY` field are an example.
     - For a tier that clients use by default, add an entry to each file in `memory-config.md`.
 5. Test with a real client, and count the tools. The backends are `failureMode: FailOpen`. So if
    a target is down, the gateway skips it with no message, and the tier answers with fewer tools.
