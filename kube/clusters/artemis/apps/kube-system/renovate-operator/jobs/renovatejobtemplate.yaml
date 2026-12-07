@@ -30,7 +30,7 @@ spec:
       nfs:
         server: 10.10.99.100
         path: /mnt/atlas/renovate-cache
-  image: ghcr.io/renovatebot/renovate:45.15.2@sha256:e5af48d9d932d3d09564c6b4b3e07ca24c44a1693dbe9791fb92565dafa10ae8
+  image: ghcr.io/renovatebot/renovate:45.17.1@sha256:036709d766e66f91e64e20dceea946bcdfc80db3236c19efadaa3ff4cfb40194
   parallelism: 1
   provider:
     name: forgejo
