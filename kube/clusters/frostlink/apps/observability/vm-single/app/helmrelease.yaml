@@ -9,7 +9,7 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 0.52.0
+        tag: 0.53.0
       url: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-single
   interval: 1h
   install:
