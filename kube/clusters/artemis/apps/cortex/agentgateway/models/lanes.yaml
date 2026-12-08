@@ -1,0 +1,122 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: lane-lead
+spec:
+  parentRefs:
+    - kind: HTTPRoute
+      name: agentgateway-models
+  match:
+    model: lane/lead
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: cliproxy-gpt-6-2-sol }
+          priority: 0
+        - modelRef: { name: cliproxy-claude-opus-5-5 }
+          priority: 1
+        - modelRef: { name: opencode-go-kimi-k3-1-pro }
+          priority: 2
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: lane-build
+spec:
+  parentRefs:
+    - kind: HTTPRoute
+      name: agentgateway-models
+  match:
+    model: lane/build
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: cliproxy-gpt-6-2-sol }
+          priority: 0
+        - modelRef: { name: cliproxy-claude-sonnet-5-5 }
+          priority: 1
+        - modelRef: { name: opencode-go-deepseek-v4-1-flash }
+          priority: 2
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: lane-review
+spec:
+  parentRefs:
+    - kind: HTTPRoute
+      name: agentgateway-models
+  match:
+    model: lane/review
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: cliproxy-claude-opus-5-5 }
+          priority: 0
+        - modelRef: { name: cliproxy-gpt-6-2-astra }
+          priority: 1
+        - modelRef: { name: opencode-go-minimax-m3 }
+          priority: 2
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: lane-hard
+spec:
+  parentRefs:
+    - kind: HTTPRoute
+      name: agentgateway-models
+  match:
+    model: lane/hard
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: cliproxy-gpt-6-2-astra }
+          priority: 0
+        - modelRef: { name: cliproxy-claude-opus-5-5 }
+          priority: 1
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: lane-research
+spec:
+  parentRefs:
+    - kind: HTTPRoute
+      name: agentgateway-models
+  match:
+    model: lane/research
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: cliproxy-claude-sonnet-5-5 }
+          priority: 0
+        - modelRef: { name: opencode-go-kimi-k3-1-pro }
+          priority: 1
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: lane-sweep
+spec:
+  parentRefs:
+    - kind: HTTPRoute
+      name: agentgateway-models
+  match:
+    model: lane/sweep
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: cliproxy-claude-haiku-5-5 }
+          priority: 0
+        - modelRef: { name: opencode-go-deepseek-v4-1-flash }
+          priority: 1
+        - modelRef: { name: opencode-go-glm-5-3-flash }
+          priority: 2

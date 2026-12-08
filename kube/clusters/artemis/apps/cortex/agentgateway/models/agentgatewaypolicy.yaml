@@ -19,6 +19,10 @@ spec:
         - key: apiKey.user_id
           tokens: 100000000
           unit: Hours
+    retry:
+      attempts: 2
+      backoff: 1s
+      codes: [429, 500, 502, 503, 504]
     timeouts:
       request: 30m
       responseIdle: 10m

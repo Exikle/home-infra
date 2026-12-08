@@ -22,6 +22,22 @@ The gateway denies memini access to these routes to save subscription quota for 
 The gateway allows 20 million input and output tokens per user per hour across `/v1`.
 It allows 30 minutes for response headers and 10 minutes between frames in the response body.
 
+## Lanes
+
+`agentgateway/models/lanes.yaml` adds six model names for jobs, not models: `lane/lead`,
+`lane/build`, `lane/review`, `lane/hard`, `lane/research` and `lane/sweep`. Each one is a
+virtual model with an ordered list of real models. A request to a lane goes to its first model
+that is working.
+
+- Each real model in `resourceset.yaml` has a health rule: a 429 (limit hit) or a 5xx takes it
+  out of use for 5 minutes, and longer each time it happens again.
+- The retry rule in `agentgatewaypolicy.yaml` sends the failed request again, so it reaches the
+  next model with no error to the client.
+- A live test on 2026-12-07 forced the first model to fail. The same request was answered by the
+  backup, streamed and not streamed.
+- Chat Completions and Anthropic Messages requests work on every lane. A Responses API request
+  (Codex) fails with 400 when a lane falls through to a Claude model.
+
 For Opus, send `"reasoning_effort": "high"` in an OpenAI Chat Completions request to
 `cliproxy/claude-opus-5-5`. The gateway translates the effort for the Anthropic API.
 A live streaming request returned a signed thinking event on this model ID.

@@ -7,13 +7,13 @@ metadata:
 spec:
   wait: true
   inputs:
-    - model: kimi-k2.6
+    - model: kimi-k3.1-pro
       api: OpenAI
       meminiDeny: true
-    - model: deepseek-v4-flash
+    - model: deepseek-v4.1-flash
       api: OpenAI
       meminiDeny: true
-    - model: mimo-v2.5
+    - model: glm-5.3-flash
       api: OpenAI
       meminiDeny: true
     - model: minimax-m3
@@ -42,6 +42,11 @@ spec:
             policy:
               matchExpressions:
                 - apiKey.user_id == "memini" && << inputs.meminiDeny >>
+          health:
+            unhealthyCondition: response.code == 429 || response.code >= 500
+            eviction:
+              consecutiveFailures: 1
+              duration: 5m
           headers:
             request:
               set:
@@ -92,6 +97,11 @@ spec:
             policy:
               matchExpressions:
                 - apiKey.user_id == "memini"
+          health:
+            unhealthyCondition: response.code == 429 || response.code >= 500
+            eviction:
+              consecutiveFailures: 1
+              duration: 5m
           finalTransformations:
             - expression: '"<< inputs.model >>"'
               field: model
