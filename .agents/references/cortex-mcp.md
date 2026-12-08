@@ -24,21 +24,33 @@ exception is `victoria-logs-mcp`.
 ## The shape of the thing
 
 One server is one backend and one path. Each MCP server has its own `AgentgatewayBackend`
-(`mcp-<name>`) with one target, and one rule in the `HTTPRoute` `agentgateway-mcp` that maps
-`/mcp/<name>` to it. A backend never holds two servers. A client registers each server that it
-wants, so the client decides which tools it loads.
+(`mcp-<name>`) with one target, and its own `HTTPRoute` (`mcp-<name>`) that maps `/mcp/<name>` to
+it. A backend never holds two servers. A client registers each server that it wants, so the client
+decides which tools it loads.
 
 | Key (field on the `agentgateway` 1Password item) | Servers                                                                                 |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | `ops` (`KEY_OPS`)                                | flux, forgejo, github, ha, k8s, unifi                                                   |
 | `general` (`KEY_GENERAL`)                        | arr, context7, grafana, kubesearch, searxng, seerr, sparkyfitness, trawl, victoria-logs |
 
-The files in `kube/clusters/artemis/apps/cortex/agentgateway/mcp/` hold three kinds of object:
+A Flux Operator `ResourceSet` makes these objects. Each server is one
+`ResourceSetInputProvider` (`mcp-<name>`) with the label `mcp.dcunha.io/server: "true"`. Its
+`defaultValues` hold `name`, `host`, `port` and `key`, and for some servers `secret`,
+`secretKey` (the upstream token) and `sni`. The ResourceSet `agentgateway-mcp`
+(`agentgateway/mcp/resourceset.yaml`) selects every provider with that label. For each one, it
+makes the backend, the route and a key policy (`mcp-<name>-key`). If you remove a provider, Flux
+deletes its three objects.
 
-- `agentgatewaybackend.yaml`: one backend per server. It holds the host, the port, the upstream
-  token, and the rules of that server only (the forgejo allow-list, the arr filters).
-- `httproute.yaml`: one rule per server, named after the server.
-- `agentgatewaypolicy.yaml`: one shared policy and one policy per key.
+The provider of a server with a workload in `cortex` sits next to that workload, in
+`mcp/app/<name>/resourcesetinputprovider.yaml`. context7, kubesearch, sparkyfitness and trawl
+have no workload in `cortex`, so their providers are in
+`agentgateway/mcp/resourcesetinputprovider.yaml`. To render the objects offline, give
+`flux-operator build resourceset` the ResourceSet and all provider files
+(`--inputs-from-provider`).
+
+`agentgateway/mcp/agentgatewaypolicy.yaml` holds the policies that the template does not make:
+the shared policy, and the tool rules of the two servers that have them (`mcp-forgejo-tools`,
+`mcp-arr-tools`). Each tool rule targets the backend of its server.
 
 The shared policy `agentgateway-mcp-backends` selects every backend with the label
 `app.kubernetes.io/component: mcp`. It sets the 300 s upstream timeout and removes `x-api-key`. A
@@ -46,8 +58,8 @@ new backend with that label gets both. Without the timeout, a call that takes mo
 with `upstream call timeout` (the default of the gateway). The ha server builds its search index
 on the first call after a restart, so that call is slow.
 
-The policies `agentgateway-mcp-ops` and `agentgateway-mcp-general` list the route rules that each
-key can use. The `apiKey.user_id` must be equal to the key name, and the request must have no
+The key policy of each server allows only the key in its `key` input. The `apiKey.user_id` must be
+equal to the key name, and the request must have no
 `Authorization` header. The gateway-wide policy `agentgateway-auth` (Strict) checks that the key
 is valid. A key on a path of the other key gets `403`.
 
@@ -106,8 +118,7 @@ doubles the limit of every key. Do not scale it, and do not add an HPA.
 forgejo registers a few hundred tools, with `FORGEJO_DISABLED_AREAS` set to turn off
 actions, organizations, packages and repo-settings. To see the tag, run
 `grep tag: kube/clusters/artemis/apps/cortex/mcp/app/forgejo/helmrelease.yaml`. The
-`policies.mcp.authorization` Deny rule on the backend in `agentgatewaybackend.yaml` permits 37 of
-them. The 37 tools keep the issue tracker, Renovate PR triage and code reads. The rule removes
+Deny rule in the policy `mcp-forgejo-tools` (`agentgatewaypolicy.yaml`) permits 37 of them. The 37 tools keep the issue tracker, Renovate PR triage and code reads. The rule removes
 these tools:
 
 - All `admin_*` tools.
@@ -128,20 +139,24 @@ keep a cached list. To make sure that the filter works, start a new session and 
 1. If the server needs a workload, add a member under
    `kube/clusters/artemis/apps/cortex/mcp/app/<name>/`. Copy a sibling, and list it in
    `mcp/app/kustomization.yaml`. Name the Service `mcp-<name>`.
-2. Add a backend `mcp-<name>` to `mcp/agentgatewaybackend.yaml`. Copy a sibling. Keep the label
-   `app.kubernetes.io/component: mcp`, so that the shared policy applies. The name becomes the
-   public path and the client registration name. Choose it one time.
-3. If the server needs an upstream token, add `policies.auth.secretRef` on the target. Add an
-   ExternalSecret in `agentgateway/mcp/externalsecret.yaml`, or in the HelmRelease of the
-   workload. Never depend on the client to send the token.
-4. Add a rule named `<name>` with the path `/mcp/<name>` to `httproute.yaml`.
-5. Add the rule to the `targetRefs` of one key policy in `agentgatewaypolicy.yaml`. A policy holds
-   at most 16 `targetRefs`. If a key needs more, add a second policy for that key.
+2. Add a `ResourceSetInputProvider` named `mcp-<name>`. Copy a sibling, and keep the label
+   `mcp.dcunha.io/server: "true"`. If the server has a workload in `cortex`, put the provider in
+   `mcp/app/<name>/resourcesetinputprovider.yaml` and list it in that folder's
+   `kustomization.yaml`. If it has none, add it to
+   `agentgateway/mcp/resourcesetinputprovider.yaml`. The `name` input becomes the public path and
+   the client registration name. Choose it one time.
+3. Set `key` to `ops` or `general`.
+4. If the server needs an upstream token, set `secret` and `secretKey` to the Secret that holds it.
+   Make that Secret with an ExternalSecret in the HelmRelease of the workload, or in
+   `agentgateway/mcp/externalsecret.yaml`. Never depend on the client to send the token.
+5. If the server needs tool rules, add a policy `mcp-<name>-tools` that targets its backend in
+   `agentgateway/mcp/agentgatewaypolicy.yaml`.
 6. If a client needs its own key, store it in the item of that client. Then add a labelled
    Secret in `gateway/externalsecret.yaml` with an explicit `remoteRef.property`. The `opencode`
    item and its `AGENTGATEWAY_API_KEY` field are an example.
 7. Add the server to each registration file in `memory-config.md` that must load it.
-8. Test with a real client, and count the tools.
+8. Run `test-ks` for `mcp-servers` and `agentgateway-mcp`. Then test with a real client, and count
+   the tools.
 
 From the workstation, clients reach a server at `https://ai.dcunha.io/mcp/<name>`. In the
 cluster, they reach it at `http://agentgateway.cortex.svc.cluster.local:4000/mcp/<name>`.
@@ -177,9 +192,9 @@ from `/workspace/home-infra`. If both commands succeed, revoke the old token in 
 project publishes to npm by hand, and npm lags far behind the tags.
 
 The seven `trash_*` TRaSH-guide helpers have no upstream switch to turn them off.
-The `mcp-arr` backend denies them. Health is `GET /health`.
+The policy `mcp-arr-tools` denies them. Health is `GET /health`.
 
-Claude rejects the top-level `anyOf` in two tools. A response policy on the `mcp-arr` backend
+Claude rejects the top-level `anyOf` in two tools. A response rule in `mcp-arr-tools`
 rewrites the schemas for `radarr_get_manual_import_candidates` and `radarr_manual_import`. Their input descriptions tell the caller to provide `folder` or
 `downloadId`. The arr server still enforces that requirement.
 

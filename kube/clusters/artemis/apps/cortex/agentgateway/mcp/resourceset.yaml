@@ -1,0 +1,80 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourceset_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: agentgateway-mcp
+spec:
+  wait: true
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      selector:
+        matchLabels:
+          mcp.dcunha.io/server: "true"
+  resourcesTemplate: |
+    ---
+    apiVersion: agentgateway.dev/v1alpha1
+    kind: AgentgatewayBackend
+    metadata:
+      name: mcp-<< inputs.name >>
+      namespace: cortex
+      labels:
+        app.kubernetes.io/component: mcp
+    spec:
+      mcp:
+        sessionRouting: Stateless
+        targets:
+          - name: << inputs.name >>
+            static:
+              host: << inputs.host >>
+              <<- if or (hasKey inputs "secret") (hasKey inputs "sni") >>
+              policies:
+                <<- if hasKey inputs "secret" >>
+                auth:
+                  secretRef:
+                    name: << inputs.secret >>
+                    key: << inputs.secretKey >>
+                <<- end >>
+                <<- if hasKey inputs "sni" >>
+                tls:
+                  sni: << inputs.sni >>
+                <<- end >>
+              <<- end >>
+              port: << inputs.port >>
+              protocol: StreamableHTTP
+    ---
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: mcp-<< inputs.name >>
+      namespace: cortex
+    spec:
+      parentRefs:
+        - name: agentgateway
+          sectionName: http
+      rules:
+        - matches:
+            - path:
+                value: /mcp/<< inputs.name >>
+          backendRefs:
+            - group: agentgateway.dev
+              kind: AgentgatewayBackend
+              name: mcp-<< inputs.name >>
+    ---
+    apiVersion: agentgateway.dev/v1alpha1
+    kind: AgentgatewayPolicy
+    metadata:
+      name: mcp-<< inputs.name >>-key
+      namespace: cortex
+    spec:
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: mcp-<< inputs.name >>
+      traffic:
+        authorization:
+          action: Require
+          policy:
+            matchExpressions:
+              - 'apiKey.user_id == "<< inputs.key >>" && !("authorization" in request.headers)'

@@ -22,86 +22,51 @@ spec:
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayPolicy
 metadata:
-  name: agentgateway-mcp-general
+  name: mcp-arr-tools
 spec:
   targetRefs:
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: arr
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: context7
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: grafana
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: kubesearch
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: searxng
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: seerr
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: sparkyfitness
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: trawl
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: victoria-logs
-  traffic:
-    authorization:
-      action: Require
-      policy:
-        matchExpressions:
-          - 'apiKey.user_id == "general" && !("authorization" in request.headers)'
+    - group: agentgateway.dev
+      kind: AgentgatewayBackend
+      name: mcp-arr
+  backend:
+    mcp:
+      authorization:
+        action: Deny
+        policy:
+          matchExpressions:
+            - 'mcp.tool.name in ["trash_compare_naming", "trash_compare_profile", "trash_get_naming", "trash_get_profile", "trash_get_quality_sizes", "trash_list_custom_formats", "trash_list_profiles"]'
+      guardrails:
+        processors:
+          - expression:
+              transform: >-
+                mcp.result.merge({
+                  "tools": mcp.result.tools.map(tool,
+                    (tool.name in ["radarr_get_manual_import_candidates", "radarr_manual_import"]
+                      && has(tool.inputSchema.anyOf))
+                    ? tool.merge({
+                        "inputSchema": tool.inputSchema.filterKeys(key, key != "anyOf").merge({
+                          "description": "Provide at least one of folder or downloadId."
+                        })
+                      })
+                    : tool)
+                })
+            methods:
+              tools/list: Response
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayPolicy
 metadata:
-  name: agentgateway-mcp-ops
+  name: mcp-forgejo-tools
 spec:
   targetRefs:
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: flux
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: forgejo
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: github
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: ha
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: k8s
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: agentgateway-mcp
-      sectionName: unifi
-  traffic:
-    authorization:
-      action: Require
-      policy:
-        matchExpressions:
-          - 'apiKey.user_id == "ops" && !("authorization" in request.headers)'
+    - group: agentgateway.dev
+      kind: AgentgatewayBackend
+      name: mcp-forgejo
+  backend:
+    mcp:
+      authorization:
+        action: Deny
+        policy:
+          matchExpressions:
+            - '!(mcp.tool.name in ["add_issue_labels", "create_branch", "create_issue", "create_issue_comment", "create_label", "create_pr_review", "create_pull_request", "edit_issue", "edit_issue_comment", "edit_pull_request", "get_authenticated_user", "get_branch", "get_file_contents", "get_issue", "get_label", "get_milestone", "get_pr_diff", "get_pull_request", "get_repo", "get_server_version", "list_action_runners_jobs", "list_branches", "list_issue_comments", "list_issues", "list_labels", "list_milestones", "list_pr_commits", "list_pr_files", "list_pr_reviews", "list_pull_requests", "list_releases", "list_repo_commits", "list_tags", "merge_pull_request", "remove_issue_label", "search_repos", "update_pr_branch"])'
