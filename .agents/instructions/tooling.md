@@ -69,6 +69,9 @@ and the key (`ops` or `general`) of each one.
 Each tool name includes its server. For example, Claude Code shows the VictoriaLogs query tool as
 `mcp__victoria-logs__query`. OpenCode shows it as `victoria-logs_query`.
 
+- Pick the server by question: a CRD field or schema → `flux-schema-catalog`; what Flux is
+  doing now (a reconcile, a trace) → `flux`; metrics over time → `grafana`; logs over time →
+  `victoria-logs`.
 - For read-only inspection of Artemis, try the k8s MCP tools first. If the MCP account cannot
   read a resource (`forbidden`), run `kubectl get`, `describe` or `logs` with `--context artemis`
   yourself. Do not ask the user to run a read.
@@ -82,6 +85,9 @@ Each tool name includes its server. For example, Claude Code shows the VictoriaL
   to find the configuration for each client.
 
 ## Subagents
+
+A subagent here diagnoses and reports; it does not apply. A live change needs the user's
+go-ahead, which a subagent cannot get, so the lead applies.
 
 When you brief a subagent, name the forbidden verbs in those words: "do not commit, do not push,
 do not run `mise run //kube/clusters/artemis:apply-ks`". "Follow the repo conventions" is not
