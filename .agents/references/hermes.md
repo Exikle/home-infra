@@ -1,5 +1,10 @@
 # Hermes — home-infra
 
+> **Retired.** Hermes was removed from the cluster on 2026-12-05 (`1550c2786`). Nothing in this
+> file is deployed. Its model names are also out of date: OpenCode Go retired `mimo-v2.5`,
+> `kimi-k2.6` and `deepseek-v4-flash` (see `cliproxyapi.md` § Lanes for the models the gateway
+> serves now). The file stays for its cost and model measurements, which other docs cite.
+
 This file is the operational reference for the Nous Research hermes-agent that runs in `cortex`.
 The team deployed it on 2026-08-14. The team ported it from
 [eleboucher/homelab](https://git.erwanleboucher.dev/eleboucher/homelab). The port is finished, and
@@ -13,8 +18,8 @@ Before you change the models, the cron cadence or the MCP tier, read § Cost. he
 largest consumer of inference in the cluster. The OpenCode Go allowance is a hard monthly limit,
 not a bill.
 
-The manifests are in `kube/clusters/artemis/apps/cortex/hermes/`. The skills that ship from git
-are in `kube/clusters/artemis/apps/cortex/hermes/app/skills/`.
+The manifests and the skills that shipped from git were removed in `1550c2786`; read them with
+`git show 1550c2786^:kube/clusters/artemis/apps/cortex/hermes/app/helmrelease.yaml`.
 
 ---
 
@@ -367,7 +372,7 @@ hermes uses its own tier, `mcp-agent`. It carries only what the hermes skills ca
 rules and the tool count of each server are in `cortex-mcp.md`.
 
 To give hermes a new target, add it to `mcp-agent` in
-`kube/clusters/artemis/apps/cortex/agentgateway/mcp/agentgatewaybackend.yaml`. Then hermes pays
+the agentgateway MCP ResourceSet (`kube/clusters/artemis/apps/cortex/agentgateway/mcp/resourceset.yaml`). Then hermes paid
 for the schema of that target on every turn of every run. Before you add one, weigh that cost
 against § Cost. `forgejo` and `github` are large, and no hermes skill calls either one. The skills
 reach Forgejo over `curl` with `$FORGEJO_PAT`.

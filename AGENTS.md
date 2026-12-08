@@ -112,7 +112,7 @@ directory.
 - `flux-patterns.md`: a stuck reconcile, or `dependsOn` across namespaces.
 - `gpu.md`: Artemis, anything on the Arc A380 or ymir's iGPU.
 - `hardware.md`: Artemis, workload sizing, node pinning, parts, or an unexplained stall.
-- `hermes.md`: hermes-agent's model, skills, or chaski wiring.
+- `hermes.md`: the retired hermes-agent; only its model cost measurements still apply.
 - `identity-stack.md`: adding SSO with Zitadel, and the removal of the old chain.
 - `issue-tracking.md`: filing the Forgejo issue that parked work becomes.
 - `kopiur.md`: backups and restores.

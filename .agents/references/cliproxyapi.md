@@ -19,7 +19,7 @@ Agentgateway serves these subscription models through its `/v1` route.
 
 The gateway denies memini access to these routes to save subscription quota for app requests.
 
-The gateway allows 20 million input and output tokens per user per hour across `/v1`.
+The gateway allows 100 million input and output tokens per user per hour across `/v1`.
 It allows 30 minutes for response headers and 10 minutes between frames in the response body.
 
 ## Lanes
