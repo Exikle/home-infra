@@ -12,9 +12,9 @@ from `~/dotfiles/home/agents/mcp/servers.json`. Edit that source to change eithe
 The shared OpenCode plugin has its own configuration in
 `~/dotfiles/home/config/opencode/plugins/mcp.js`.
 
-- `.mcp.json` gives Claude Code the six registrations for this repo.
+- `.mcp.json` gives Claude Code one registration for each gateway MCP server.
 - `opencode.json` registers no MCP server. The dotfiles plugin
-  `~/.config/opencode/plugins/mcp.js` registers the six endpoints and memini.
+  `~/.config/opencode/plugins/mcp.js` registers the gateway servers and memini.
 - `~/.claude/local-marketplace/dcunha-tools/.mcp.json` is the local Claude Code marketplace
   registration. Update it on the machine where it exists.
 - Windows Zed keeps its registrations and keys in `%APPDATA%/Zed/settings.json`.
@@ -46,21 +46,19 @@ the servers from Claude Code plugins.
 ```json
 {
     "mcpServers": {
-        "observe": {
+        "grafana": {
             "type": "http",
-            "url": "https://ai.dcunha.io/observe/mcp",
+            "url": "https://ai.dcunha.io/mcp/grafana",
             "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
         }
     }
 }
 ```
 
-The client uses the server name in `https://ai.dcunha.io/<server>/mcp`. Use the
-[gateway reference](cortex-mcp.md#the-shape-of-the-thing) to find the tools and key for each
-endpoint. Hermes uses its dedicated `/agent/mcp` endpoint.
+The registration name is the server name in `https://ai.dcunha.io/mcp/<server>`. Use the
+[gateway reference](cortex-mcp.md#the-shape-of-the-thing) to find the key of each server.
 
-If a target is down, the gateway leaves its tools out of the endpoint's list
-(`failureMode: FailOpen`). To see which tools are available, list them in the client.
+If a server is down, its registration fails to connect, and the client shows no tools for it.
 To read the gateway log, run this command.
 
 ```bash
@@ -212,11 +210,9 @@ goes to `homelab`.
   wrong place ([#2757](https://git.dcunha.io/Exikle/home-infra/issues/2757), closed). Before you
   assume that the memories of a project are gone, read `GET /v1/namespaces`.
 
-- The deployment sets `homelab/hermes`, not a pin. The hermes HelmRelease sets
-  `MEMINI_NAMESPACE: homelab/hermes` (`kube/clusters/artemis/apps/cortex/hermes/app/helmrelease.yaml`).
-  On 2026-10-20 the team moved it from a top-level `hermes`, so the agent reads the shared
-  `homelab` facts. Its own writes stay in `homelab/hermes`. Only a `visibility: "homelab"` write
-  reaches the parent that your sessions read.
+- `homelab/hermes` came from the deployment, not a pin. The hermes HelmRelease set
+  `MEMINI_NAMESPACE: homelab/hermes` until hermes was retired (`1550c2786`). Its memories stay in
+  `homelab/hermes`.
 - Promotion to `homelab` happens one fact at a time. The team promoted three seed facts by hand.
   The rest arrive when you write new cross-cluster lessons with `visibility: "homelab"`. A bulk
   curation pass is not necessary, and memini has no bulk move by filter.

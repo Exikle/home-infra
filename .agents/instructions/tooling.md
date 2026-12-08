@@ -62,13 +62,12 @@ runs every check, and `HK_SKIP_STEPS=<name>` skips one step.
 
 ## MCP servers
 
-Clients use six agentgateway endpoints. The `cluster` and `git` endpoints use the `ops` key.
-The `observe`, `web`, `media` and `personal` endpoints use the `general` key. The
-[gateway reference](../references/cortex-mcp.md#the-shape-of-the-thing) lists the tools by endpoint.
+Clients register each MCP server on its own agentgateway path, `https://ai.dcunha.io/mcp/<name>`.
+The [gateway reference](../references/cortex-mcp.md#the-shape-of-the-thing) lists the servers
+and the key (`ops` or `general`) of each one.
 
-Each tool name includes its server and target. For example, Claude Code shows the VictoriaLogs
-query tool as `mcp__observe__victoria-logs_query`. OpenCode shows it as
-`observe_victoria-logs_query`.
+Each tool name includes its server. For example, Claude Code shows the VictoriaLogs query tool as
+`mcp__victoria-logs__query`. OpenCode shows it as `victoria-logs_query`.
 
 - For read-only inspection of Artemis, try the k8s MCP tools first. If the MCP account cannot
   read a resource (`forbidden`), run `kubectl get`, `describe` or `logs` with `--context artemis`
@@ -78,7 +77,7 @@ query tool as `mcp__observe__victoria-logs_query`. OpenCode shows it as
   `Bash(kubectl get:*)` still matches. For Talos on Frostlink, use
   `talosctl ... --talosconfig kube/clusters/frostlink/talosconfig`. The tool calls of an agent do
   not get the kubeconfig of a mise shell.
-- Use the SearXNG tools on `web` for web lookups.
+- Use the `searxng` tools for web lookups.
 - If you change an endpoint, use the [registration file list](../references/memory-config.md#registration-files)
   to find the configuration for each client.
 

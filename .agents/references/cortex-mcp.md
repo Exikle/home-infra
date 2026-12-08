@@ -23,41 +23,46 @@ exception is `victoria-logs-mcp`.
 
 ## The shape of the thing
 
-`mcp/agentgatewaybackend.yaml` defines the targets that each endpoint serves. One
-`HTTPRoute` (`agentgateway-mcp`) maps each `/<endpoint>/mcp` path to its backend.
-Use a focused endpoint when a client sends all tool schemas on every model request.
+One server is one backend and one path. Each MCP server has its own `AgentgatewayBackend`
+(`mcp-<name>`) with one target, and one rule in the `HTTPRoute` `agentgateway-mcp` that maps
+`/mcp/<name>` to it. A backend never holds two servers. A client registers each server that it
+wants, so the client decides which tools it loads.
 
-| Path            | Targets                              | Field on the `agentgateway` 1Password item |
-| --------------- | ------------------------------------ | ------------------------------------------ |
-| `/cluster/mcp`  | flux, k8s (read-only)                | `KEY_OPS`                                  |
-| `/git/mcp`      | forgejo, github                      | `KEY_OPS`                                  |
-| `/observe/mcp`  | grafana, victoria-logs               | `KEY_GENERAL`                              |
-| `/media/mcp`    | arr, seerr                           | `KEY_GENERAL`                              |
-| `/personal/mcp` | sparkyfitness                        | `KEY_GENERAL`                              |
-| `/web/mcp`      | context7, kubesearch, searxng, trawl | `KEY_GENERAL`                              |
+| Key (field on the `agentgateway` 1Password item) | Servers                                                                                 |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `ops` (`KEY_OPS`)                                | flux, forgejo, github, ha, k8s, unifi                                                   |
+| `general` (`KEY_GENERAL`)                        | arr, context7, grafana, kubesearch, searxng, seerr, sparkyfitness, trawl, victoria-logs |
 
-`/agent/mcp` uses `KEY_HERMES`. The `git` endpoint applies the Forgejo tool filter. The `media`
-endpoint applies the TRaSH tool filter.
+The files in `kube/clusters/artemis/apps/cortex/agentgateway/mcp/` hold three kinds of object:
 
-The `agent` tier is for hermes only. It is absent from every client registration file on purpose
-(`memory-config.md`). It carries only the tools that the hermes skills call, because each tool
-schema costs tokens on every turn of every run. If you add a target to `mcp-agent`, hermes pays for
-that schema on every turn. Why, and what it costs: `.agents/references/hermes.md` § Cost, which
-wins.
+- `agentgatewaybackend.yaml`: one backend per server. It holds the host, the port, the upstream
+  token, and the rules of that server only (the forgejo allow-list, the arr filters).
+- `httproute.yaml`: one rule per server, named after the server.
+- `agentgatewaypolicy.yaml`: one shared policy and one policy per key.
 
-A route-level `AgentgatewayPolicy` guards each route. The `apiKey.user_id` must be equal to the
-identity of the tier (`ops`, `general` or `hermes`). The request must also have no
-`Authorization` header. The gateway-wide policy `agentgateway-auth` (Strict) checks the key. The
-per-route policy decides which key can reach which tier.
+The shared policy `agentgateway-mcp-backends` selects every backend with the label
+`app.kubernetes.io/component: mcp`. It sets the 300 s upstream timeout and removes `x-api-key`. A
+new backend with that label gets both. Without the timeout, a call that takes more than 10 s fails
+with `upstream call timeout` (the default of the gateway). The ha server builds its search index
+on the first call after a restart, so that call is slow.
+
+The policies `agentgateway-mcp-ops` and `agentgateway-mcp-general` list the route rules that each
+key can use. The `apiKey.user_id` must be equal to the key name, and the request must have no
+`Authorization` header. The gateway-wide policy `agentgateway-auth` (Strict) checks that the key
+is valid. A key on a path of the other key gets `403`.
+
+Each backend sets `sessionRouting: Stateless` (§ Upstream sessions). Each backend leaves
+`failureMode` and `prefixMode` at their defaults. With one target, `FailOpen` changes nothing,
+and the default `Conditional` prefix adds no prefix.
 
 ### Clients must send the key as `x-api-key`
 
-agentgateway forwards client headers to the MCP server. For that reason, each backend removes
-`x-api-key` before it forwards the request. A backend cannot do the same for `Authorization`. If
-it removed that header, it also removes the upstream token of each target. forgejo, github,
-context7 and sparkyfitness get their tokens through `policies.auth.secretRef`. So the route policy
-refuses `Authorization` instead. If a client sends `Authorization: Bearer <key>` to an MCP path,
-the gateway refuses the request.
+agentgateway forwards client headers to the MCP server. For that reason, the shared policy removes
+`x-api-key` before it forwards the request. It cannot do the same for `Authorization`. If it
+removed that header, it also removes the upstream token of each target. forgejo, github, unifi,
+context7 and sparkyfitness get their tokens through `policies.auth.secretRef`. So the key
+policies refuse `Authorization` instead. If a client sends `Authorization: Bearer <key>` to an MCP
+path, the gateway refuses the request.
 
 The models route has the matching rule. The gateway reads the key through a CEL expression, and
 that expression removes no header. So the `agentgateway-models` policy removes `x-api-key` before
@@ -67,15 +72,17 @@ header themselves.
 
 ### Tool names
 
-Tools are `<target>_<tool>`, with `prefixMode: Always`. Claude Code shows them as
-`mcp__<endpoint>__<target>_<tool>`, for example `mcp__observe__victoria-logs_query`. The
-gateway uses `_` as the separator, so a target name must contain no `_`. That is the reason for
-`victoria-logs` and not the old `victoria_logs`.
+The gateway passes each tool name through without a prefix. The client adds the name of its
+registration. Claude Code shows `mcp__<server>__<tool>`, for example `mcp__victoria-logs__query`.
+OpenCode shows `<server>_<tool>`, for example `victoria-logs_query`.
 
-Target names are a fixed public interface. If you rename a target, you break every skill, runbook
-and habit that names one of its tools, and nothing tells you. Do not rename a target to make it
-tidy. The old LiteLLM form was `mcp__litellm-<tier>__<alias>-<tool>`. Anything that still uses
-that form is out of date.
+Server names are a fixed public interface. If you rename a server or its path, you break every
+skill, runbook, permission rule and habit that names one of its tools, and nothing tells you. Do
+not rename a server to make it tidy.
+
+Two older forms are out of date. The tier form (until 2026-12-07) was
+`mcp__<tier>__<target>_<tool>`, for example `mcp__observe__victoria-logs_query`. The LiteLLM form
+was `mcp__litellm-<tier>__<alias>-<tool>`.
 
 ### Upstream sessions: `sessionRouting: Stateless`
 
@@ -121,28 +128,23 @@ keep a cached list. To make sure that the filter works, start a new session and 
 1. If the server needs a workload, add a member under
    `kube/clusters/artemis/apps/cortex/mcp/app/<name>/`. Copy a sibling, and list it in
    `mcp/app/kustomization.yaml`. Name the Service `mcp-<name>`.
-2. Add a `targets` entry to the correct backend or backends in `mcp/agentgatewaybackend.yaml`.
-   The target `name` becomes the public tool prefix. Choose it one time, and use no `_`.
+2. Add a backend `mcp-<name>` to `mcp/agentgatewaybackend.yaml`. Copy a sibling. Keep the label
+   `app.kubernetes.io/component: mcp`, so that the shared policy applies. The name becomes the
+   public path and the client registration name. Choose it one time.
 3. If the server needs an upstream token, add `policies.auth.secretRef` on the target. Add an
-   ExternalSecret in `agentgateway/mcp/externalsecret.yaml`. Never depend on the client to send
-   the token.
-4. If you add a new tier, you need more:
-    - A `backendRefs` rule in `httproute.yaml`.
-    - A route-level policy in `agentgatewaypolicy.yaml`.
-    - The route policy must match the `user_id` of the key. A new tier does not need a new
-      client key. If the tier uses an existing key, add that `user_id` to the policy.
-    - If a tier needs a new shared key, like `ops` and `general`, add a field to the
-      `agentgateway` item. Then add a labelled Secret in `gateway/externalsecret.yaml` that
-      extracts that item.
-    - If a client needs its own key, store it in the item of that client. Then add a labelled
-      Secret in `gateway/externalsecret.yaml` with an explicit `remoteRef.property`. The
-      `opencode` item and its `AGENTGATEWAY_API_KEY` field are an example.
-    - For a tier that clients use by default, add an entry to each file in `memory-config.md`.
-5. Test with a real client, and count the tools. The backends are `failureMode: FailOpen`. So if
-   a target is down, the gateway skips it with no message, and the tier answers with fewer tools.
+   ExternalSecret in `agentgateway/mcp/externalsecret.yaml`, or in the HelmRelease of the
+   workload. Never depend on the client to send the token.
+4. Add a rule named `<name>` with the path `/mcp/<name>` to `httproute.yaml`.
+5. Add the rule to the `targetRefs` of one key policy in `agentgatewaypolicy.yaml`. A policy holds
+   at most 16 `targetRefs`. If a key needs more, add a second policy for that key.
+6. If a client needs its own key, store it in the item of that client. Then add a labelled
+   Secret in `gateway/externalsecret.yaml` with an explicit `remoteRef.property`. The `opencode`
+   item and its `AGENTGATEWAY_API_KEY` field are an example.
+7. Add the server to each registration file in `memory-config.md` that must load it.
+8. Test with a real client, and count the tools.
 
-From the workstation, clients reach a tier at `https://ai.dcunha.io/<tier>/mcp`. In the cluster,
-they reach it at `http://agentgateway.cortex.svc.cluster.local:4000/<tier>/mcp`.
+From the workstation, clients reach a server at `https://ai.dcunha.io/mcp/<name>`. In the
+cluster, they reach it at `http://agentgateway.cortex.svc.cluster.local:4000/mcp/<name>`.
 
 ## Per-server notes
 
@@ -175,11 +177,10 @@ from `/workspace/home-infra`. If both commands succeed, revoke the old token in 
 project publishes to npm by hand, and npm lags far behind the tags.
 
 The seven `trash_*` TRaSH-guide helpers have no upstream switch to turn them off.
-The `mcp-media` backend denies them. Health is `GET /health`.
+The `mcp-arr` backend denies them. Health is `GET /health`.
 
-Claude rejects the top-level `anyOf` in two tools. On `/media/mcp`, a response policy
-rewrites the schemas for `arr_radarr_get_manual_import_candidates` and
-`arr_radarr_manual_import`. Their input descriptions tell the caller to provide `folder` or
+Claude rejects the top-level `anyOf` in two tools. A response policy on the `mcp-arr` backend
+rewrites the schemas for `radarr_get_manual_import_candidates` and `radarr_manual_import`. Their input descriptions tell the caller to provide `folder` or
 `downloadId`. The arr server still enforces that requirement.
 
 On 2026-10-26, the team examined one server to replace both arr and Seerr. `bardesss/arr-mcp` is
@@ -203,7 +204,7 @@ runs it over the same crawl index. It needs no key, so the target has only the T
 The app itself serves MCP at `/mcp` on its own port 8191, in `media`. It has no MCP workload in
 `cortex`. Trawl turns the route on only when `MCP_ENABLED` is `"true"`, so the HelmRelease sets
 it. MCP in trawl has no authentication. Upstream says that you must keep it on a private
-network. Do not give trawl a public route. The gateway key of the general tier is the only gate.
+network. Do not give trawl a public route. The `general` gateway key is the only gate.
 
 ### forgejo (`mcp-forgejo`, target `forgejo`, ops)
 
@@ -219,7 +220,7 @@ upstream default for `RATE_LIMIT_MAX` is 100 requests a minute for each client I
 comes from the one IP of the gateway. Under stateless routing, each tool call makes four requests.
 So we set the limit to 6000. Health is `GET /health`.
 
-### flux (`mcp-flux`, target `flux`, ops and agent)
+### flux (`mcp-flux`, target `flux`, ops)
 
 <https://github.com/controlplaneio-fluxcd/flux-operator>. It comes from the same vendor as the Flux
 Operator that this cluster already runs. Keep the two versions in step. Compare
@@ -283,28 +284,23 @@ Add service account token.
 
 ### ha (`mcp-ha`, target `ha`, ops)
 
-<https://github.com/homeassistant-ai/ha-mcp>. The default image CMD speaks stdio only.
-`ha-mcp-web` is the HTTP entrypoint of the project (`fastmcp-http.json`: transport http,
-`0.0.0.0:8086`, path `/mcp`).
+The image is ours, `git.dcunha.io/exikle/home-assistant-mcp`. It uses the `ha-mcp-web` command
+and the environment names of upstream <https://github.com/homeassistant-ai/ha-mcp>. It serves
+Streamable HTTP at `/mcp` on port 8086, and metrics on port 8081. The upstream `ha-mcp` image does
+not run in the cluster.
 
-It has 78 tools, and upstream ships the fix. `ENABLE_TOOL_SEARCH=true` replaces the full catalogue
-with about four proxy tools. The upstream `.env.example` says that it "Reduces idle context from
-~46K to ~5K tokens." It is set. This was the largest context saving available in the fleet.
+`ENABLE_TOOL_SEARCH=true` replaces the full catalogue with search tools. On 0.3.0, the server lists
+11 tools. The first request after a restart is slow, because the server builds its search index on
+first use. The shared 300 s timeout (§ The shape of the thing) covers that call.
 
-The first request after a restart is slow, because ha-mcp builds its tool-search index on first
-use. agentgateway has a hidden 10 s default timeout for MCP upstream calls. So every target needs
-`policies.http.requestTimeout: 300s`. If a tier shows a 500 with `upstream call timeout` at exactly
-10 s, a target has no `requestTimeout`.
-
-Upstream publishes semver image tags (`release-publish.yml`). So the pin is `<version>@sha256`,
-and Renovate tracks it.
-
-`ha-mcp-web` serves a settings page with no authentication at `/mcp/settings`.
-`HA_MCP_DISABLE_SETTINGS_UI=true` turns it off. `/healthz` exists only with `MCP_HEALTHZ=true`.
+`HA_MCP_DISABLE_SETTINGS_UI=true` turns off the settings page, which has no authentication.
+The probes use `/healthz` and `/readyz`. The server has no auth of its own, so the `ops` key on the
+gateway is its only gate.
 
 Make its `HA_TOKEN` in Home Assistant, under Profile → Long-Lived Access Tokens → Create Token.
+Store it as `HA_TOKEN` on the `home-assistant` 1Password item.
 
-### k8s (`mcp-k8s`, target `k8s`, ops and agent)
+### k8s (`mcp-k8s`, target `k8s`, ops)
 
 <https://github.com/containers/kubernetes-mcp-server>. Auth is the in-cluster ServiceAccount
 `mcp-k8s-sa`. The server finds it automatically at runtime. `--port` starts Streamable HTTP at
@@ -320,7 +316,7 @@ rule 2: no cluster changes through MCP). The live rule set is
 
 We keep these writes on purpose, as operational actions and not configuration changes:
 `pods/exec: create`, `pods: delete`, `jobs: delete`, `events: create` and `*/scale`. Read-only
-access to `fluxcd.controlplane.io` lets the ops tier look into its own control plane.
+access to `fluxcd.controlplane.io` lets the ops key look into its own control plane.
 
 `disable_destructive = true` (in `resources/config.toml`) enforces the rule "never apply cluster
 changes through MCP" in the server itself. It also removes `pods_exec` and `resources_scale`,
@@ -335,7 +331,7 @@ get them back, replace `disable_destructive` with an explicit `disabled_tools` l
 `denied_resources` blocks Secret as a second wall behind RBAC. It has 10 tools. Health is
 `GET /healthz`.
 
-### searxng (`mcp-searxng`, target `searxng`, general and agent)
+### searxng (`mcp-searxng`, target `searxng`, general)
 
 <https://github.com/ihor-sokoliuk/mcp-searxng>. `MCP_HTTP_HOST` must be `0.0.0.0`. Its default is
 127.0.0.1 only, and the gateway pod cannot reach that address. It has 4 tools. The in-cluster
@@ -395,7 +391,7 @@ It has 210 tools, but the default lazy registration lists only 9: the meta-tools
 tool runs through `unifi_execute`. Mutations use preview-then-confirm by default
 (`UNIFI_TOOL_PERMISSION_MODE=confirm`).
 
-### victoria-logs (`victoria-logs-mcp`, target `victoria-logs`, general and agent)
+### victoria-logs (`victoria-logs-mcp`, target `victoria-logs`, general)
 
 <https://github.com/VictoriaMetrics/mcp-victorialogs>, official. It has 13 tools.
 
@@ -435,11 +431,11 @@ section of each server above gives its paths.
 ### Tool-surface budget
 
 Every tool schema costs tokens on every turn. That is the reason that the team counts tools. The
-counts for each server above are the numbers to know. To measure a tier, run this command from a
-pod that has the key of the tier. Use `x-api-key`, not `Authorization`:
+counts for each server above are the numbers to know. To measure a server, run this command from
+a pod that has the key of the server. Use `x-api-key`, not `Authorization`:
 
 ```bash
-curl -s -X POST "http://agentgateway.cortex.svc.cluster.local:4000/<tier>/mcp" \
+curl -s -X POST "http://agentgateway.cortex.svc.cluster.local:4000/mcp/<name>" \
   -H "x-api-key: $KEY" -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}'

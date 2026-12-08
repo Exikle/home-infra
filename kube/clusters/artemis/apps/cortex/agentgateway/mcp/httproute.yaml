@@ -9,59 +9,123 @@ spec:
     - name: agentgateway
       sectionName: http
   rules:
-    - name: agent
+    - name: arr
       matches:
         - path:
-            value: /agent/mcp
+            value: /mcp/arr
       backendRefs:
         - group: agentgateway.dev
           kind: AgentgatewayBackend
-          name: mcp-agent
-    - name: cluster
+          name: mcp-arr
+    - name: context7
       matches:
         - path:
-            value: /cluster/mcp
+            value: /mcp/context7
       backendRefs:
         - group: agentgateway.dev
           kind: AgentgatewayBackend
-          name: mcp-cluster
-    - name: git
+          name: mcp-context7
+    - name: flux
       matches:
         - path:
-            value: /git/mcp
+            value: /mcp/flux
       backendRefs:
         - group: agentgateway.dev
           kind: AgentgatewayBackend
-          name: mcp-git
-    - name: observe
+          name: mcp-flux
+    - name: forgejo
       matches:
         - path:
-            value: /observe/mcp
+            value: /mcp/forgejo
       backendRefs:
         - group: agentgateway.dev
           kind: AgentgatewayBackend
-          name: mcp-observe
-    - name: media
+          name: mcp-forgejo
+    - name: github
       matches:
         - path:
-            value: /media/mcp
+            value: /mcp/github
       backendRefs:
         - group: agentgateway.dev
           kind: AgentgatewayBackend
-          name: mcp-media
-    - name: personal
+          name: mcp-github
+    - name: grafana
       matches:
         - path:
-            value: /personal/mcp
+            value: /mcp/grafana
       backendRefs:
         - group: agentgateway.dev
           kind: AgentgatewayBackend
-          name: mcp-personal
-    - name: web
+          name: mcp-grafana
+    - name: ha
       matches:
         - path:
-            value: /web/mcp
+            value: /mcp/ha
       backendRefs:
         - group: agentgateway.dev
           kind: AgentgatewayBackend
-          name: mcp-web
+          name: mcp-ha
+    - name: k8s
+      matches:
+        - path:
+            value: /mcp/k8s
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-k8s
+    - name: kubesearch
+      matches:
+        - path:
+            value: /mcp/kubesearch
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-kubesearch
+    - name: searxng
+      matches:
+        - path:
+            value: /mcp/searxng
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-searxng
+    - name: seerr
+      matches:
+        - path:
+            value: /mcp/seerr
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-seerr
+    - name: sparkyfitness
+      matches:
+        - path:
+            value: /mcp/sparkyfitness
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-sparkyfitness
+    - name: trawl
+      matches:
+        - path:
+            value: /mcp/trawl
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-trawl
+    - name: unifi
+      matches:
+        - path:
+            value: /mcp/unifi
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-unifi
+    - name: victoria-logs
+      matches:
+        - path:
+            value: /mcp/victoria-logs
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: mcp-victoria-logs

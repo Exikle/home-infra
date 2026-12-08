@@ -1,33 +1,78 @@
 {
   "mcpServers": {
-    "cluster": {
+    "arr": {
       "type": "http",
-      "url": "https://ai.dcunha.io/cluster/mcp",
+      "url": "https://ai.dcunha.io/mcp/arr",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/mcp/context7",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
+    },
+    "flux": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/mcp/flux",
       "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers ops"
     },
-    "git": {
+    "forgejo": {
       "type": "http",
-      "url": "https://ai.dcunha.io/git/mcp",
+      "url": "https://ai.dcunha.io/mcp/forgejo",
       "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers ops"
     },
-    "observe": {
+    "github": {
       "type": "http",
-      "url": "https://ai.dcunha.io/observe/mcp",
+      "url": "https://ai.dcunha.io/mcp/github",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers ops"
+    },
+    "grafana": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/mcp/grafana",
       "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
     },
-    "web": {
+    "ha": {
       "type": "http",
-      "url": "https://ai.dcunha.io/web/mcp",
+      "url": "https://ai.dcunha.io/mcp/ha",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers ops"
+    },
+    "k8s": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/mcp/k8s",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers ops"
+    },
+    "kubesearch": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/mcp/kubesearch",
       "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
     },
-    "media": {
+    "searxng": {
       "type": "http",
-      "url": "https://ai.dcunha.io/media/mcp",
+      "url": "https://ai.dcunha.io/mcp/searxng",
       "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
     },
-    "personal": {
+    "seerr": {
       "type": "http",
-      "url": "https://ai.dcunha.io/personal/mcp",
+      "url": "https://ai.dcunha.io/mcp/seerr",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
+    },
+    "sparkyfitness": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/mcp/sparkyfitness",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
+    },
+    "trawl": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/mcp/trawl",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
+    },
+    "unifi": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/mcp/unifi",
+      "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers ops"
+    },
+    "victoria-logs": {
+      "type": "http",
+      "url": "https://ai.dcunha.io/mcp/victoria-logs",
       "headersHelper": "/home/exikle/.local/bin/ai-mcp-headers general"
     }
   }
