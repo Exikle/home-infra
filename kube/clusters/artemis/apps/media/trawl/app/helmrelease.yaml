@@ -36,6 +36,7 @@ spec:
               tag: 2.0.0@sha256:41d1108393111dc5755238db370366bb0355a7435bd58262d0e30694173ad08b
             env:
               BROWSER_RECYCLE_AFTER_CONTEXTS: "3"
+              BROWSER_VIRTUAL_DISPLAY: "true"
               FLARESOLVERR_COOKIE_FALLBACK: "true"
               HOME: /tmp
               MCP_ENABLED: "true"
