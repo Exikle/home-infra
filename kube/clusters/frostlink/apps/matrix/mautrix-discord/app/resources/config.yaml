@@ -33,7 +33,7 @@ bridge:
   public_address: null
   avatar_proxy_key: generate
   portal_message_buffer: 128
-  startup_private_channel_create_limit: 5
+  startup_private_channel_create_limit: 1000
   delivery_receipts: false
   message_status_events: false
   message_error_notices: true
