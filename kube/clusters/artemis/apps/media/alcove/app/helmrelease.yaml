@@ -32,7 +32,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/exikle/alcove
-              tag: 0.6.1@sha256:893a4ec546dbd6d801c5bca34c6b601cd743648476eac5c300203e680078c69c
+              tag: 0.6.1@sha256:1d6b45deb71b7bb16d069cb062ad4c0f915c0631fc41935c8733b793bc079fb2
             env:
               ALCOVE_BOOKLORE_USER: exikle
               ALCOVE_DB_DRIVER: postgres
