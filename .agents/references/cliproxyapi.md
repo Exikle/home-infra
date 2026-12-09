@@ -44,6 +44,12 @@ that is working.
   690k, GLM 521k, GPT-6.2 Sol 500k and DeepSeek 382k. GPT-6.2 Astra is 272k through Codex.
   Gemini 4 Neon took 659k through the Antigravity login; its top was not tested.
   Change a lane's order or models here and its limit there together.
+- `lane/lead` and `lane/build` pick a lane by request size. A conditional virtual model sends a
+  body over 800,000 bytes to `lane/lead-big` (Opus, Kimi) or `lane/build-big` (Sonnet, Kimi),
+  and anything smaller to `lane/lead-std` or `lane/build-std` (the failover lists). 800 KB is at
+  most about 412k tokens even for dense text (1.94 bytes a token measured), under Sol's 500k, so
+  the standard lanes never overflow, and OpenCode can set both lanes to 900k. A conditional can
+  target another virtual model (tested 2026-12-09, streamed and not streamed).
 - Chat Completions and Anthropic Messages requests work on every lane. A Responses API request
   (Codex) fails with 400 when a lane falls through to a Claude model.
 

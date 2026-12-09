@@ -3,13 +3,13 @@
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayModel
 metadata:
-  name: lane-lead
+  name: lane-lead-std
 spec:
   parentRefs:
     - kind: HTTPRoute
       name: agentgateway-models
   match:
-    model: lane/lead
+    model: lane/lead-std
   virtualModel:
     failover:
       targets:
@@ -24,13 +24,13 @@ spec:
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayModel
 metadata:
-  name: lane-build
+  name: lane-build-std
 spec:
   parentRefs:
     - kind: HTTPRoute
       name: agentgateway-models
   match:
-    model: lane/build
+    model: lane/build-std
   virtualModel:
     failover:
       targets:
@@ -126,3 +126,77 @@ spec:
           priority: 1
         - modelRef: { name: opencode-go-glm-5-3-flash }
           priority: 2
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: lane-lead-big
+spec:
+  parentRefs:
+    - kind: HTTPRoute
+      name: agentgateway-models
+  match:
+    model: lane/lead-big
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: cliproxy-claude-opus-5-5 }
+          priority: 0
+        - modelRef: { name: opencode-go-kimi-k3-1-pro }
+          priority: 1
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: lane-lead
+spec:
+  parentRefs:
+    - kind: HTTPRoute
+      name: agentgateway-models
+  match:
+    model: lane/lead
+  virtualModel:
+    conditional:
+      targets:
+        - modelRef: { name: lane-lead-big }
+          when: size(request.body) > 800000
+        - modelRef: { name: lane-lead-std }
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: lane-build-big
+spec:
+  parentRefs:
+    - kind: HTTPRoute
+      name: agentgateway-models
+  match:
+    model: lane/build-big
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: cliproxy-claude-sonnet-5-5 }
+          priority: 0
+        - modelRef: { name: opencode-go-kimi-k3-1-pro }
+          priority: 1
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: lane-build
+spec:
+  parentRefs:
+    - kind: HTTPRoute
+      name: agentgateway-models
+  match:
+    model: lane/build
+  virtualModel:
+    conditional:
+      targets:
+        - modelRef: { name: lane-build-big }
+          when: size(request.body) > 800000
+        - modelRef: { name: lane-build-std }
