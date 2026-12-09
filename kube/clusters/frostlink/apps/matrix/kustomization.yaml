@@ -9,6 +9,8 @@ components:
 
 resources:
   - ./continuwuity/ks.yaml
+  - ./livekit-server/ks.yaml
+  - ./lk-jwt-service/ks.yaml
   - ./mautrix-discord/ks.yaml
   - ./mautrix-instagram/ks.yaml
   - ./mautrix-meta/ks.yaml

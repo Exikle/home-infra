@@ -42,3 +42,6 @@ additional_trusted_audiences = ["project-900216cd-960f-4330-b106-952655d04356"]
 [global.well_known]
 client = "https://matrix.frostlink.dev"
 server = "matrix.frostlink.dev:443"
+
+[global.matrix_rtc]
+foci = [{ type = "livekit", livekit_service_url = "https://livekit.frostlink.dev" }]
