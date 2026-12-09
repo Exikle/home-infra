@@ -37,6 +37,11 @@ appservice:
 provisioning:
   shared_secret: "{{ .PROVISIONING_SHARED_SECRET }}"
 
+double_puppet:
+  allow_discovery: false
+  secrets:
+    frostlink.dev: "as_token:{{ .DOUBLEPUPPET_AS_TOKEN }}"
+
 encryption:
   allow: true
   allow_key_sharing: true

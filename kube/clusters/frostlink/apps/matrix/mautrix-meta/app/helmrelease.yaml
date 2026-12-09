@@ -83,6 +83,8 @@ spec:
         dataFrom:
           - extract:
               key: mautrix-meta
+          - extract:
+              key: mautrix-doublepuppet
         forceRename: mautrix-meta
         refreshInterval: 1m
         secretStoreRef:

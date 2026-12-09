@@ -83,6 +83,8 @@ spec:
         dataFrom:
           - extract:
               key: mautrix-instagram
+          - extract:
+              key: mautrix-doublepuppet
         forceRename: mautrix-instagram
         refreshInterval: 1m
         secretStoreRef:
