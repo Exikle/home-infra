@@ -68,13 +68,13 @@ bridge:
   backfill:
     forward_limits:
       initial:
-        dm: 0
-        channel: 0
-        thread: 0
+        dm: 500
+        channel: 500
+        thread: 500
       missed:
-        dm: 0
-        channel: 0
-        thread: 0
+        dm: -1
+        channel: -1
+        thread: -1
     max_guild_members: -1
   encryption:
     allow: true
