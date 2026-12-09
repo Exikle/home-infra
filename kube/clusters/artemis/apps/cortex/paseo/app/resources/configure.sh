@@ -111,8 +111,14 @@ fi
 sh "$dotfiles/bootstrap-pod.sh"
 export PATH="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims:$PATH"
 opencode_version=$(opencode --version)
-if [ ! -f "$opencode_config/node_modules/@opencode-ai/plugin/package.json" ] ||
-  ! jq -e --arg version "$opencode_version" '.packages[""].dependencies["@opencode-ai/plugin"] == $version' "$opencode_config/package-lock.json" >/dev/null 2>&1; then
+# OpenCode 1.x fetches @opencode-ai/plugin for local plugins at startup, so it is installed here.
+# 2.x resolves @opencode/plugin from its own runtime, and @opencode-ai/plugin has no 2.x release.
+case "$opencode_version" in
+  1.*) opencode_v1=true ;;
+  *) opencode_v1=false ;;
+esac
+if [ "$opencode_v1" = true ] && { [ ! -f "$opencode_config/node_modules/@opencode-ai/plugin/package.json" ] ||
+  ! jq -e --arg version "$opencode_version" '.packages[""].dependencies["@opencode-ai/plugin"] == $version' "$opencode_config/package-lock.json" >/dev/null 2>&1; }; then
   if [ ! -e "$opencode_config/package.json" ] && [ ! -e "$opencode_config/package-lock.json" ]; then
     rm -rf -- "$opencode_config/node_modules"
   fi
