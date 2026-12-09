@@ -35,6 +35,11 @@ that is working.
   next model with no error to the client.
 - A live test on 2026-12-07 forced the first model to fail. The same request was answered by the
   backup, streamed and not streamed.
+- A 400 (for example a prompt longer than the model's context) is not retried on the next
+  model. Clients must stay under the lane's smallest model, so the `lane/*` limits in the
+  dotfiles `opencode.jsonc` follow these windows (2026-12-09): Claude 1M, Kimi 927k, MiniMax
+  690k, GLM 521k, GPT-6.2 Sol 500k and DeepSeek 382k. GPT-6.2 Astra is 272k through Codex.
+  Change a lane's order or models here and its limit there together.
 - Chat Completions and Anthropic Messages requests work on every lane. A Responses API request
   (Codex) fails with 400 when a lane falls through to a Claude model.
 
