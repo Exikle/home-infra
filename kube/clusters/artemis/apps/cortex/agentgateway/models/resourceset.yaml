@@ -75,10 +75,6 @@ spec:
       model: gpt-6.2-sol
     - api: OpenAI
       model: gpt-6.2-astra
-    - api: OpenAI
-      model: gemini-4-neon-high
-    - api: OpenAI
-      model: gemini-4-hydrogen-medium
   resources:
     - apiVersion: agentgateway.dev/v1alpha1
       kind: AgentgatewayModel

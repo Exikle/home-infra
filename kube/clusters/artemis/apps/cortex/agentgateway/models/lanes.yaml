@@ -34,14 +34,12 @@ spec:
   virtualModel:
     failover:
       targets:
-        - modelRef: { name: cliproxy-gemini-4-neon-high }
-          priority: 0
         - modelRef: { name: cliproxy-gpt-6-2-sol }
-          priority: 1
+          priority: 0
         - modelRef: { name: cliproxy-claude-sonnet-5-5 }
-          priority: 2
+          priority: 1
         - modelRef: { name: opencode-go-kimi-k3-1-pro }
-          priority: 3
+          priority: 2
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
 apiVersion: agentgateway.dev/v1alpha1
@@ -122,10 +120,8 @@ spec:
       targets:
         - modelRef: { name: cliproxy-claude-haiku-5-5 }
           priority: 0
-        - modelRef: { name: cliproxy-gemini-4-hydrogen-medium }
-          priority: 1
         - modelRef: { name: opencode-go-glm-5-3-flash }
-          priority: 2
+          priority: 1
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
 apiVersion: agentgateway.dev/v1alpha1
