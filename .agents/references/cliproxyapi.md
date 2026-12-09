@@ -1,7 +1,7 @@
 # CLIProxyAPI subscription access
 
-`kube/clusters/artemis/apps/cortex/cliproxyapi` runs CLIProxyAPI. It serves Claude and Codex
-subscriptions through their model APIs. See the [upstream project](https://github.com/router-for-me/CLIProxyAPI).
+`kube/clusters/artemis/apps/cortex/cliproxyapi` runs CLIProxyAPI. It serves the Claude, Codex
+and Google AI Pro (Antigravity login) subscriptions through their model APIs. See the [upstream project](https://github.com/router-for-me/CLIProxyAPI).
 
 ## What uses it
 
@@ -16,6 +16,9 @@ Agentgateway serves these subscription models through its `/v1` route.
 - `cliproxy/claude-sonnet-5-5` uses the Anthropic API.
 - `cliproxy/gpt-6.2-sol` uses the OpenAI API and needs a Codex login.
 - `cliproxy/gpt-6.2-astra` uses the OpenAI API and needs a Codex login.
+- `cliproxy/gemini-4-neon-high` and `cliproxy/gemini-4-hydrogen-medium` use the OpenAI API and
+  need an Antigravity login (`--antigravity-login`; CLIProxyAPI v8.1.18 has no separate Gemini
+  login).
 
 The gateway denies memini access to these routes to save subscription quota for app requests.
 
@@ -39,6 +42,7 @@ that is working.
   model. Clients must stay under the lane's smallest model, so the `lane/*` limits in the
   dotfiles `opencode.jsonc` follow these windows (2026-12-09): Claude 1M, Kimi 927k, MiniMax
   690k, GLM 521k, GPT-6.2 Sol 500k and DeepSeek 382k. GPT-6.2 Astra is 272k through Codex.
+  Gemini 4 Neon took 659k through the Antigravity login; its top was not tested.
   Change a lane's order or models here and its limit there together.
 - Chat Completions and Anthropic Messages requests work on every lane. A Responses API request
   (Codex) fails with 400 when a lane falls through to a Claude model.
