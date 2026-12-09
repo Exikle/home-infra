@@ -76,6 +76,11 @@ spec:
           name: lk-jwt-service
     route:
       app:
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            name: livekit
+            url: https://livekit.frostlink.dev/healthz
+            conditions: ["[STATUS] == 200"]
         hostnames:
           - livekit.frostlink.dev
         parentRefs:
