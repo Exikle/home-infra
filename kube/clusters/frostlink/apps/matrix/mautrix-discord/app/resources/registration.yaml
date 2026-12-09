@@ -1,0 +1,20 @@
+---
+id: discord
+url: http://mautrix-discord.matrix.svc:29334
+as_token: "{{ .AS_TOKEN }}"
+hs_token: "{{ .HS_TOKEN }}"
+sender_localpart: discordbot
+rate_limited: false
+namespaces:
+  users:
+    - regex: "@discordbot:frostlink.dev"
+      exclusive: true
+    - regex: "@discord_.*:frostlink.dev"
+      exclusive: true
+  aliases: []
+  rooms: []
+de.sorunome.msc2409.push_ephemeral: true
+io.element.msc4190: true
+push_ephemeral: true
+org.matrix.msc3202: true
+receive_ephemeral: true

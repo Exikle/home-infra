@@ -1,0 +1,11 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "mautrix-discord: only the vX.Y.Z release tags. Keeps Renovate off the commit-hash, branch and fork tags",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["dock.mau.dev/mautrix/discord"],
+      allowedVersions: "/^v\\d+\\.\\d+\\.\\d+$/",
+    },
+  ],
+}
