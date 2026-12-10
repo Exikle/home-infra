@@ -70,6 +70,7 @@ spec:
         - source: appsec
           listen_addr: 0.0.0.0:7422
           path: /
+          routines: 4
           appsec_configs:
             - frostlink/appsec-bot-challenge
             - crowdsecurity/appsec-bot-challenge-exclude-ai-crawlers
