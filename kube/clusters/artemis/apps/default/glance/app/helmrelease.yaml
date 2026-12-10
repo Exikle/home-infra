@@ -69,8 +69,8 @@ spec:
         type: configMap
         name: glance-configmap
         globalMounts:
-          - path: /app/assets/avatar-og.png
-            subPath: avatar-og.png
+          - path: /app/assets/avatar-og.jpg
+            subPath: avatar-og.jpg
           - path: /app/assets/avatar.png
             subPath: avatar.png
           - path: /app/assets/favicon.svg

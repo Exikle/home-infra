@@ -11,7 +11,10 @@ document:
     <meta property="og:title" content="Dixon D’Cunha | DevOps Enthusiast">
     <meta property="og:description" content="Dixon D'Cunha: DevOps enthusiast in Mississauga, ON. Live homelab status and what I'm building.">
     <meta property="og:url" content="https://exikle.dcunha.io/">
-    <meta property="og:image" content="https://exikle.dcunha.io/assets/avatar-og.png">
+    <meta property="og:image" content="https://exikle.dcunha.io/assets/avatar-og.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="400">
+    <meta property="og:image:height" content="400">
     <meta property="og:image:alt" content="Dixon D’Cunha">
     <meta name="twitter:card" content="summary">
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Dixon D’Cunha","jobTitle":"DevOps Enthusiast","url":"https://exikle.dcunha.io/","sameAs":["https://git.dcunha.io/Exikle","https://www.linkedin.com/in/dixon-dcunha-69590074/"],"address":{"@type":"PostalAddress","addressLocality":"Mississauga","addressRegion":"ON","addressCountry":"CA"}}</script>

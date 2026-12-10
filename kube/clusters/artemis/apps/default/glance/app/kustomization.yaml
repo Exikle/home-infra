@@ -7,7 +7,7 @@ resources:
 configMapGenerator:
   - name: glance-configmap
     files:
-      - avatar-og.png=./resources/avatar-og.bin
+      - avatar-og.jpg=./resources/avatar-og-jpg.bin
       - avatar.png=./resources/avatar.bin
       - favicon.svg=./resources/favicon.svg
       - glance.yml=./resources/glance.yml
