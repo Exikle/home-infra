@@ -67,7 +67,7 @@ spec:
           configure:
             image: &image
               repository: git.dcunha.io/exikle/paseo
-              tag: 0.20.3@sha256:17964cdc0dc677695fca906ffac80853918d664ebf9b8a44bc374d52a508c08f
+              tag: 0.20.3@sha256:0450b8f3afa9cf9b0213d88a2b8b89977c71f76b1a87de93cf5529ded9162194
             args:
               - /config/configure.sh
             command:
