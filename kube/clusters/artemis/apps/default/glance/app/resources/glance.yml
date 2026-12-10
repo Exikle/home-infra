@@ -18,6 +18,7 @@ document:
     <link rel="preload" href="/assets/VT323-Regular.woff2" as="font" type="font/woff2" crossorigin>
     <style>
       @font-face { font-family: "VT323"; src: url("/assets/VT323-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+      @font-face { font-family: "JetBrains Mono"; src: url("/assets/JetBrainsMono-SemiBold-num.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; unicode-range: U+0020, U+0025, U+002C, U+002E, U+0030-0039, U+0064, U+2013; }
       :root { --color-text-subdue: hsl(220 20% 54%); --tile-border: hsl(220 20% 43%); }
       body, .widget, .page { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
       body, .nav-item-text { font-size: 13px; }
@@ -40,6 +41,7 @@ document:
       .tiles-2 { grid-template-columns: 1fr 1fr; }
       .tile { padding: 15px 20px; box-shadow: none; border-color: var(--tile-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .tile-num { font-variant-numeric: tabular-nums; }
+      .tile-num { font-weight: 600; }
       .clamp2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
       .widget.activity { flex: 1; display: flex; flex-direction: column; }
       .widget.activity .widget-content { flex: 1; }
@@ -257,18 +259,18 @@ pages:
                   {{- if gt $d4 $dmax -}}{{- $day = "Thursday" -}}{{- $dmax = $d4 -}}{{- end -}}
                   {{- if gt $d5 $dmax -}}{{- $day = "Friday" -}}{{- $dmax = $d5 -}}{{- end -}}
                   {{- if gt $d6 $dmax -}}{{- $day = "Saturday" -}}{{- $dmax = $d6 -}}{{- end -}}
-                  <div class="widget-header" style="margin-top:23px;"><h2 class="uppercase">Coding Habits</h2></div>
+                  <div class="widget-header" style="margin-top:23px;"><h2>Coding Habits</h2></div>
                   <div class="widget-content-frame" style="padding:15px 20px;">
                   <div class="flex justify-between margin-bottom-15">
-                    <div><div class="size-h6">I'M A</div><div class="color-highlight size-h3">{{ $type }}</div></div>
-                    <div class="text-right"><div class="size-h6">BUSIEST DAY</div><div class="color-highlight size-h3">{{ $day }}</div></div>
+                    <div><div class="size-h6">I'm a</div><div class="color-highlight size-h3">{{ $type }}</div></div>
+                    <div class="text-right"><div class="size-h6">Busiest day</div><div class="color-highlight size-h3">{{ $day }}</div></div>
                   </div>
                   {{- if gt $total 0.0 -}}
                   <ul class="list list-gap-10">
-                    <li><div class="flex justify-between size-h6"><span>MORNING 6-12</span><span>{{ printf "%.0f" (div (mul $morn 100.0) $total) }}%</span></div><div style="height:6px; border-radius:3px; background:var(--color-primary); width:{{ printf "%.1f" (div (mul $morn 100.0) $total) }}%;"></div></li>
-                    <li><div class="flex justify-between size-h6"><span>AFTERNOON 12-18</span><span>{{ printf "%.0f" (div (mul $aft 100.0) $total) }}%</span></div><div style="height:6px; border-radius:3px; background:var(--color-primary); width:{{ printf "%.1f" (div (mul $aft 100.0) $total) }}%;"></div></li>
-                    <li><div class="flex justify-between size-h6"><span>EVENING 18-24</span><span>{{ printf "%.0f" (div (mul $eve 100.0) $total) }}%</span></div><div style="height:6px; border-radius:3px; background:var(--color-primary); width:{{ printf "%.1f" (div (mul $eve 100.0) $total) }}%;"></div></li>
-                    <li><div class="flex justify-between size-h6"><span>NIGHT 0-6</span><span>{{ printf "%.0f" (div (mul $night 100.0) $total) }}%</span></div><div style="height:6px; border-radius:3px; background:var(--color-primary); width:{{ printf "%.1f" (div (mul $night 100.0) $total) }}%;"></div></li>
+                    <li><div class="flex justify-between size-h6"><span>Morning 6–12</span><span>{{ printf "%.0f" (div (mul $morn 100.0) $total) }}%</span></div><div style="height:6px; border-radius:3px; background:var(--color-primary); width:{{ printf "%.1f" (div (mul $morn 100.0) $total) }}%;"></div></li>
+                    <li><div class="flex justify-between size-h6"><span>Afternoon 12–18</span><span>{{ printf "%.0f" (div (mul $aft 100.0) $total) }}%</span></div><div style="height:6px; border-radius:3px; background:var(--color-primary); width:{{ printf "%.1f" (div (mul $aft 100.0) $total) }}%;"></div></li>
+                    <li><div class="flex justify-between size-h6"><span>Evening 18–24</span><span>{{ printf "%.0f" (div (mul $eve 100.0) $total) }}%</span></div><div style="height:6px; border-radius:3px; background:var(--color-primary); width:{{ printf "%.1f" (div (mul $eve 100.0) $total) }}%;"></div></li>
+                    <li><div class="flex justify-between size-h6"><span>Night 0–6</span><span>{{ printf "%.0f" (div (mul $night 100.0) $total) }}%</span></div><div style="height:6px; border-radius:3px; background:var(--color-primary); width:{{ printf "%.1f" (div (mul $night 100.0) $total) }}%;"></div></li>
                   </ul>
                   {{- end -}}
                   </div>

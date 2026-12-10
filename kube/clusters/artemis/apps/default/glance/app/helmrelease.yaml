@@ -75,6 +75,8 @@ spec:
             subPath: avatar.png
           - path: /app/assets/favicon.svg
             subPath: favicon.svg
+          - path: /app/assets/JetBrainsMono-SemiBold-num.woff2
+            subPath: JetBrainsMono-SemiBold-num.woff2
           - path: /app/assets/VT323-Regular.woff2
             subPath: VT323-Regular.woff2
           - path: /app/config/glance.yml

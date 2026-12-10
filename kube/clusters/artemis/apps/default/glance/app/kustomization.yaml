@@ -11,6 +11,7 @@ configMapGenerator:
       - avatar.png=./resources/avatar.bin
       - favicon.svg=./resources/favicon.svg
       - glance.yml=./resources/glance.yml
+      - JetBrainsMono-SemiBold-num.woff2=./resources/JetBrainsMono-SemiBold-num.woff2
       - VT323-Regular.woff2=./resources/VT323-Regular.woff2
 generatorOptions:
   disableNameSuffixHash: true
