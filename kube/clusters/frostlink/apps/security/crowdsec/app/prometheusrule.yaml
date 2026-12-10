@@ -21,9 +21,12 @@ spec:
           annotations:
             summary: >-
               CrowdSec checks only {{ $value | humanizePercentage }} of public HTTPS
-              requests on external-gateway. The WASM filter has likely died on some
-              Envoy worker threads and they pass traffic unchecked. Restart with
-              kubectl --context frostlink -n network rollout restart deploy/external-gateway
-              (frostlink#513)
+              requests on external-gateway. The WASM filter has likely stopped on some
+              Envoy worker threads, which now pass traffic unchecked. Before restarting,
+              save the error: kubectl --context frostlink -n network logs
+              deploy/external-gateway -c envoy | grep -iE
+              'wasm.*(error|panic|unreachable|abort|trap)'. Then restart: kubectl
+              --context frostlink -n network rollout restart deploy/external-gateway.
+              Add what you saved to home-infra#3576.
           labels:
             severity: critical
