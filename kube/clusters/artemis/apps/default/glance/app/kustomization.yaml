@@ -7,8 +7,11 @@ resources:
 configMapGenerator:
   - name: glance-configmap
     files:
+      - avatar-og.png=./resources/avatar-og.bin
+      - avatar.png=./resources/avatar.bin
       - favicon.svg=./resources/favicon.svg
       - glance.yml=./resources/glance.yml
+      - VT323-Regular.woff2=./resources/VT323-Regular.woff2
 generatorOptions:
   disableNameSuffixHash: true
   annotations:

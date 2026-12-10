@@ -69,12 +69,23 @@ spec:
         type: configMap
         name: glance-configmap
         globalMounts:
+          - path: /app/assets/avatar-og.png
+            subPath: avatar-og.png
+          - path: /app/assets/avatar.png
+            subPath: avatar.png
           - path: /app/assets/favicon.svg
             subPath: favicon.svg
+          - path: /app/assets/VT323-Regular.woff2
+            subPath: VT323-Regular.woff2
           - path: /app/config/glance.yml
             subPath: glance.yml
     route:
       app:
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            path: /api/pages/home/content/
+            interval: 4m
+            conditions: ["[STATUS] == 200"]
         hostnames:
           - exikle.dcunha.io
         parentRefs:
@@ -84,6 +95,18 @@ spec:
           - backendRefs:
               - identifier: app
                 port: *port
+            filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: Referrer-Policy
+                      value: strict-origin-when-cross-origin
+                    - name: Permissions-Policy
+                      value: camera=(), microphone=(), geolocation=()
+                    - name: X-Frame-Options
+                      value: DENY
+                    - name: Content-Security-Policy
+                      value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://avatars.githubusercontent.com; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'"
     service:
       app:
         ports:

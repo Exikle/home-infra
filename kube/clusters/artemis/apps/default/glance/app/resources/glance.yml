@@ -6,24 +6,52 @@ server:
 document:
   head: |
     <meta name="description" content="Dixon D'Cunha: DevOps enthusiast in Mississauga, ON. Live homelab status and what I'm building.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=VT323&display=swap">
+    <link rel="canonical" href="https://exikle.dcunha.io/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Dixon D’Cunha | DevOps Enthusiast">
+    <meta property="og:description" content="Dixon D'Cunha: DevOps enthusiast in Mississauga, ON. Live homelab status and what I'm building.">
+    <meta property="og:url" content="https://exikle.dcunha.io/">
+    <meta property="og:image" content="https://exikle.dcunha.io/assets/avatar-og.png">
+    <meta property="og:image:alt" content="Dixon D’Cunha">
+    <meta name="twitter:card" content="summary">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Dixon D’Cunha","jobTitle":"DevOps Enthusiast","url":"https://exikle.dcunha.io/","sameAs":["https://git.dcunha.io/Exikle","https://www.linkedin.com/in/dixon-dcunha-69590074/"],"address":{"@type":"PostalAddress","addressLocality":"Mississauga","addressRegion":"ON","addressCountry":"CA"}}</script>
+    <link rel="preload" href="/assets/VT323-Regular.woff2" as="font" type="font/woff2" crossorigin>
     <style>
+      @font-face { font-family: "VT323"; src: url("/assets/VT323-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+      :root { --color-text-subdue: hsl(220 20% 54%); --tile-border: hsl(220 20% 43%); }
       body, .widget, .page { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
-      .name { font-family: "VT323", "JetBrains Mono", monospace; font-size: 2.8rem; line-height: 1; }
+      body, .nav-item-text { font-size: 13px; }
+      .size-h3 { font-size: 15px; }
+      .size-h5, .size-h6 { font-size: 12px; }
+      .widget-header { font-size: 13px; }
+      .name { font-size: 28px; }
+      .widget-header h2 { text-transform: none; }
+      .page-content { min-height: 70vh; }
+      body:has(main[aria-busy="true"]) .footer { visibility: hidden; }
+      .name { font-family: "VT323", "JetBrains Mono", monospace; line-height: 1; }
+      .handle { color: var(--color-primary); }
+      .tagline { color: var(--color-text-base); }
+      .profile-nav { display: flex; gap: 20px; }
+      .profile-nav a { text-decoration: underline; text-underline-offset: 3px; display: inline-block; padding: 4px 0; }
+      .footer a { text-decoration: underline; text-underline-offset: 3px; }
       .mobile-navigation, .mobile-navigation-offset { display: none !important; }
-      .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; }
+      .masonry { align-items: stretch; gap: 15px; }
+      .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
       .tiles-2 { grid-template-columns: 1fr 1fr; }
-      .tile { padding: 15px 20px; }
-      .masonry { align-items: stretch; }
+      .tile { padding: 15px 20px; box-shadow: none; border-color: var(--tile-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tile-num { font-variant-numeric: tabular-nums; }
+      .clamp2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
       .widget.activity { flex: 1; display: flex; flex-direction: column; }
       .widget.activity .widget-content { flex: 1; }
+      @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, 1fr); } .tile { padding: 12px 10px; } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
     </style>
 
 branding:
-  app-name: Dixon D'Cunha
+  app-name: Dixon D’Cunha
   favicon-url: /assets/favicon.svg
+  custom-footer: |
+    <p>© Dixon D’Cunha · <a href="mailto:dixon@dcunha.io">dixon@dcunha.io</a></p>
 
 theme:
   background-color: 220 20 8
@@ -49,14 +77,14 @@ pages:
             template: |
               <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:16px;">
                 <div style="display:flex; align-items:center; gap:16px;">
-                  <img src="{{ .JSON.String "avatar_url" }}" alt="" width="64" height="64" style="border-radius:50%;">
+                  <img src="/assets/avatar.png" width="64" height="64" alt="" style="border-radius:50%;">
                   <div>
-                    <h1 class="name color-highlight">Dixon D'Cunha <span class="color-subdue">|</span> <span class="color-primary" style="opacity:.75;">Exikle</span></h1>
-                    <p class="color-subdue">DevOps Enthusiast · Mississauga, ON</p>
-                    <p class="color-primary">I learn by running into walls. I've learned a lot.</p>
+                    <div class="name color-highlight">Dixon D'Cunha <span class="color-subdue" aria-hidden="true">|</span> <span class="handle">Exikle</span></div>
+                    <p class="color-subdue">DevOps Enthusiast <span aria-hidden="true">·</span> Mississauga, ON</p>
+                    <p class="tagline">I learn by running into walls. I've learned a lot.</p>
                   </div>
                 </div>
-                <nav style="display:flex; gap:20px;">
+                <nav class="profile-nav">
                   <a class="color-highlight" href="mailto:dixon@dcunha.io">Email</a>
                   <a class="color-highlight" href="https://git.dcunha.io/exikle">Code</a>
                   <a class="color-highlight" href="https://www.linkedin.com/in/dixon-dcunha-69590074/">LinkedIn</a>
@@ -72,19 +100,37 @@ pages:
             title: Homelab Status
             frameless: true
             cache: 1m
-            url: http://kromgo.observability.svc.cluster.local:8080/badges/cluster_alert_count?format=json
             template: |
               {{ $base := "http://kromgo.observability.svc.cluster.local:8080/badges/" }}
+              {{ $al := newRequest (concat $base "cluster_alert_count?format=json") | getResponse }}
               {{ $net := newRequest (concat $base "core_ping?format=json") | getResponse }}
               {{ $pve := newRequest (concat $base "internal_pve?format=json") | getResponse }}
               {{ $nas := newRequest (concat $base "internal_truenas?format=json") | getResponse }}
-              {{ $alerts := .JSON.Int "result" }}
+              {{ $alerts := $al.JSON.Int "result" }}
               <div class="tiles">
-                <div class="tile widget-content-frame"><div class="size-h6">CLUSTER</div>{{ if not (.JSON.Exists "result") }}<div class="size-h3 color-subdue">● Unknown</div>{{ else if eq $alerts 0 }}<div class="size-h3 color-positive">● Healthy</div>{{ else }}<div class="size-h3 color-negative">● {{ $alerts }} alerts</div>{{ end }}</div>
-                <div class="tile widget-content-frame"><div class="size-h6">INTERNET</div>{{ if eq ($net.JSON.String "value") "Up" }}<div class="size-h3 color-positive">● Up</div>{{ else }}<div class="size-h3 color-negative">● Down</div>{{ end }}</div>
-                <div class="tile widget-content-frame"><div class="size-h6">PROXMOX</div>{{ if eq ($pve.JSON.String "value") "Up" }}<div class="size-h3 color-positive">● Up</div>{{ else }}<div class="size-h3 color-negative">● Down</div>{{ end }}</div>
-                <div class="tile widget-content-frame"><div class="size-h6">TRUENAS</div>{{ if eq ($nas.JSON.String "value") "Up" }}<div class="size-h3 color-positive">● Up</div>{{ else }}<div class="size-h3 color-negative">● Down</div>{{ end }}</div>
+                <div class="tile widget-content-frame"><div class="size-h6">Cluster</div>{{ if not ($al.JSON.Exists "result") }}<div class="size-h3 color-subdue"><span aria-hidden="true">●</span> Unknown</div>{{ else if eq $alerts 0 }}<div class="size-h3 color-positive"><span aria-hidden="true">●</span> Healthy</div>{{ else }}<div class="size-h3 color-negative"><span aria-hidden="true">●</span> {{ $alerts }} alerts</div>{{ end }}</div>
+                <div class="tile widget-content-frame"><div class="size-h6">Internet</div>{{ $v := $net.JSON.String "value" }}{{ if eq $v "Up" }}<div class="size-h3 color-positive"><span aria-hidden="true">●</span> Up</div>{{ else if eq $v "Down" }}<div class="size-h3 color-negative"><span aria-hidden="true">●</span> Down</div>{{ else }}<div class="size-h3 color-subdue"><span aria-hidden="true">●</span> Unknown</div>{{ end }}</div>
+                <div class="tile widget-content-frame"><div class="size-h6">Proxmox</div>{{ $v := $pve.JSON.String "value" }}{{ if eq $v "Up" }}<div class="size-h3 color-positive"><span aria-hidden="true">●</span> Up</div>{{ else if eq $v "Down" }}<div class="size-h3 color-negative"><span aria-hidden="true">●</span> Down</div>{{ else }}<div class="size-h3 color-subdue"><span aria-hidden="true">●</span> Unknown</div>{{ end }}</div>
+                <div class="tile widget-content-frame"><div class="size-h6">TrueNAS</div>{{ $v := $nas.JSON.String "value" }}{{ if eq $v "Up" }}<div class="size-h3 color-positive"><span aria-hidden="true">●</span> Up</div>{{ else if eq $v "Down" }}<div class="size-h3 color-negative"><span aria-hidden="true">●</span> Down</div>{{ else }}<div class="size-h3 color-subdue"><span aria-hidden="true">●</span> Unknown</div>{{ end }}</div>
               </div>
+
+          - type: custom-api
+            title: Projects
+            css-class: projects
+            cache: 1h
+            template: |
+              {{- $r := newRequest "https://git.dcunha.io/api/v1/repos/search" | withParameter "uid" "2" | withParameter "exclusive" "true" | withParameter "mode" "source" | withParameter "sort" "updated" | withParameter "order" "desc" | withParameter "limit" "8" | getResponse -}}
+              {{- $p := "none" -}}{{- if eq $r.Response.StatusCode 200 -}}{{- $p = "data" -}}{{- end -}}
+              {{- $n := 0.0 -}}
+              <ul class="list list-gap-10">
+              {{- range $r.JSON.Array $p -}}
+                {{- if and (lt $n 4.0) (not (.Bool "fork")) (not (.Bool "mirror")) -}}
+                  <li><a class="color-primary-if-not-visited" href="{{ .String "html_url" }}"><div class="size-h5">{{ .String "name" }}</div>{{ if ne (.String "description") "" }}<div class="color-subdue size-h5 clamp2" title="{{ .String "description" }}">{{ .String "description" }}</div>{{ end }}</a></li>
+                  {{- $n = add $n 1.0 -}}
+                {{- end -}}
+              {{- end -}}
+              {{- if eq $n 0.0 -}}<li class="color-subdue">Live data unavailable.</li>{{- end -}}
+              </ul>
 
           - type: split-column
             max-columns: 2
@@ -93,27 +139,79 @@ pages:
                 title: Recent Activity
                 css-class: activity
                 cache: 5m
-                url: https://git.dcunha.io/api/v1/users/Exikle/activities/feeds?limit=20
                 template: |
-                  {{ define "fj" }}{{ $op := .String "op_type" }}{{ $c := .String "content" }}{{ $repo := .String "repo.full_name" }}{{ $url := .String "repo.html_url" }}{{ $detail := "" }}{{ $more := "" }}{{ if eq $op "commit_repo" }}{{ $detail = replaceAll `\u0026` `&` (replaceAll `\u003e` `>` (replaceAll `\u003c` `<` (replaceAll `\"` `"` (findSubmatch `"HeadCommit":\{"Sha1":"[0-9a-f]+","Message":"((?:[^"\\]|\\[^n])*)` $c)))) }}{{ $len := findSubmatch `"Len":(\d+)` $c }}{{ if and (ne $len "") (ne $len "1") }}{{ $more = concat $len " commits" }}{{ end }}{{ else if ne (findMatch "pull" $op) "" }}{{ $num := findSubmatch `^\["(\d+)"` $c }}{{ $pr := newRequest (concat "https://git.dcunha.io/api/v1/repos/" $repo "/pulls/" $num) | getResponse }}{{ $detail = concat "#" $num " " ($pr.JSON.String "title") }}{{ $url = concat $url "/pulls/" $num }}{{ end }}<li><a class="color-primary-if-not-visited" href="{{ $url }}">{{ if eq $op "commit_repo" }}pushed to {{ trimPrefix "refs/heads/" (.String "ref_name") }} at{{ else if eq $op "comment_pull" }}commented on a PR in{{ else if eq $op "create_pull_request" }}opened a PR in{{ else if eq $op "merge_pull_request" }}merged a PR in{{ else if eq $op "create_repo" }}created{{ else if eq $op "create_issue" }}opened an issue in{{ else }}{{ replaceAll "_" " " $op }} in{{ end }} {{ $repo }}</a>{{ if ne $detail "" }}<div class="color-highlight size-h5" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ $detail }}</div>{{ end }}<div class="size-h6 color-subdue">forgejo · <span {{ .String "created" | parseTime "rfc3339" | toRelativeTime }}></span>{{ if ne $more "" }} · {{ $more }}{{ end }}</div></li>{{ end }}
-                  {{ define "gh" }}{{ $ty := .String "type" }}{{ $repo := .String "repo.name" }}{{ $detail := "" }}{{ if eq $ty "PushEvent" }}{{ $cm := newRequest (concat "https://api.github.com/repos/" $repo "/commits/" (.String "payload.head")) | withHeader "Accept" "application/vnd.github+json" | withHeader "Authorization" "Bearer ${GITHUB_TOKEN}" | getResponse }}{{ $detail = findMatch `^[^\n]*` ($cm.JSON.String "commit.message") }}{{ else if eq $ty "PullRequestEvent" }}{{ $detail = concat "#" (printf "%d" (.Int "payload.number")) " " (.String "payload.pull_request.title") }}{{ end }}<li><a class="color-primary-if-not-visited" href="https://github.com/{{ $repo }}">{{ if eq $ty "PushEvent" }}pushed to {{ trimPrefix "refs/heads/" (.String "payload.ref") }} at{{ else if eq $ty "PullRequestEvent" }}{{ .String "payload.action" }} a PR in{{ else if eq $ty "IssuesEvent" }}{{ .String "payload.action" }} an issue in{{ else if eq $ty "IssueCommentEvent" }}commented on an issue in{{ else if eq $ty "ReleaseEvent" }}released {{ .String "payload.release.tag_name" }} in{{ end }} {{ $repo }}</a>{{ if ne $detail "" }}<div class="color-highlight size-h5" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ $detail }}</div>{{ end }}<div class="size-h6 color-subdue">github · <span {{ .String "created_at" | parseTime "rfc3339" | toRelativeTime }}></span></div></li>{{ end }}
+                  {{ define "fj" -}}
+                  {{- $op := .String "op_type" -}}{{- $c := .String "content" -}}{{- $name := .String "repo.name" -}}{{- $repo := .String "repo.full_name" -}}{{- $rurl := .String "repo.html_url" -}}
+                  {{- $url := $rurl -}}{{- $detail := "" -}}{{- $more := "" -}}{{- $lead := "" -}}
+                  {{- if eq $op "commit_repo" -}}
+                    {{- $lead = trimPrefix "refs/heads/" (.String "ref_name") -}}
+                    {{- $sha := findSubmatch `"HeadCommit":\{"Sha1":"([0-9a-f]+)"` $c -}}
+                    {{- if ne $sha "" -}}{{- $url = concat $rurl "/commit/" $sha -}}{{- end -}}
+                    {{- $detail = replaceAll `\u0026` `&` (replaceAll `\u003e` `>` (replaceAll `\u003c` `<` (replaceAll `\"` `"` (findSubmatch `"HeadCommit":\{"Sha1":"[0-9a-f]+","Message":"((?:[^"\\]|\\[^n])*)` $c)))) -}}
+                    {{- $len := findSubmatch `"Len":(\d+)` $c -}}
+                    {{- if and (ne $len "") (ne $len "1") -}}{{- $more = concat $len " commits" -}}{{- end -}}
+                  {{- else -}}
+                    {{- if eq $op "comment_pull" -}}{{- $lead = "PR comment" -}}{{- else if eq $op "create_pull_request" -}}{{- $lead = "PR opened" -}}{{- else if eq $op "merge_pull_request" -}}{{- $lead = "PR merged" -}}{{- else if eq $op "create_repo" -}}{{- $lead = "created" -}}{{- else if eq $op "create_issue" -}}{{- $lead = "issue opened" -}}{{- else -}}{{- $lead = replaceAll "_" " " $op -}}{{- end -}}
+                    {{- if ne (findMatch "pull" $op) "" -}}
+                      {{- $num := findSubmatch `^\["(\d+)"` $c -}}
+                      {{- if ne $num "" -}}
+                        {{- $url = concat $rurl "/pulls/" $num -}}{{- $detail = concat "#" $num -}}
+                        {{- $pr := newRequest (concat "https://git.dcunha.io/api/v1/repos/" $repo "/pulls/" $num) | getResponse -}}
+                        {{- if eq $pr.Response.StatusCode 200 -}}{{- $detail = concat "#" $num " " ($pr.JSON.String "title") -}}{{- end -}}
+                      {{- end -}}
+                    {{- end -}}
+                  {{- end -}}
+                  <li><a class="color-primary-if-not-visited" href="{{ $url }}"><div class="size-h5">{{ $lead }} <span aria-hidden="true">·</span> {{ $name }}</div>{{ if ne $detail "" }}<div class="color-highlight size-h5 clamp2" title="{{ $detail }}">{{ $detail }}</div>{{ end }}</a><div class="size-h6 color-subdue">forgejo <span aria-hidden="true">·</span> <span {{ .String "created" | parseTime "rfc3339" | toRelativeTime }}></span>{{ if ne $more "" }} <span aria-hidden="true">·</span> {{ $more }}{{ end }}</div></li>
+                  {{- end }}
+                  {{ define "gh" -}}
+                  {{- $ty := .String "type" -}}{{- $repo := .String "repo.name" -}}{{- $short := replaceMatches `^[^/]*/` "" $repo -}}{{- $url := concat "https://github.com/" $repo -}}{{- $detail := "" -}}{{- $lead := "" -}}
+                  {{- if eq $ty "PushEvent" -}}
+                    {{- $lead = trimPrefix "refs/heads/" (.String "payload.ref") -}}
+                    {{- $sha := .String "payload.head" -}}
+                    {{- if ne $sha "" -}}
+                      {{- $url = concat $url "/commit/" $sha -}}
+                      {{- $cm := newRequest (concat "https://api.github.com/repos/" $repo "/commits/" $sha) | withHeader "Accept" "application/vnd.github+json" | withHeader "Authorization" "Bearer ${GITHUB_TOKEN}" | getResponse -}}
+                      {{- if eq $cm.Response.StatusCode 200 -}}{{- $detail = findMatch `^[^\n]*` ($cm.JSON.String "commit.message") -}}{{- end -}}
+                    {{- end -}}
+                  {{- else if eq $ty "PullRequestEvent" -}}
+                    {{- $lead = concat "PR " (.String "payload.action") -}}
+                    {{- $detail = concat "#" (printf "%d" (.Int "payload.number")) " " (.String "payload.pull_request.title") -}}
+                    {{- $url = concat $url "/pull/" (printf "%d" (.Int "payload.number")) -}}
+                  {{- else if eq $ty "IssuesEvent" -}}{{- $lead = concat "issue " (.String "payload.action") -}}
+                  {{- else if eq $ty "IssueCommentEvent" -}}{{- $lead = "issue comment" -}}
+                  {{- else if eq $ty "ReleaseEvent" -}}{{- $lead = concat "released " (.String "payload.release.tag_name") -}}
+                  {{- end -}}
+                  <li><a class="color-primary-if-not-visited" href="{{ $url }}"><div class="size-h5">{{ $lead }} <span aria-hidden="true">·</span> {{ $short }}</div>{{ if ne $detail "" }}<div class="color-highlight size-h5 clamp2" title="{{ $detail }}">{{ $detail }}</div>{{ end }}</a><div class="size-h6 color-subdue">github <span aria-hidden="true">·</span> <span {{ .String "created_at" | parseTime "rfc3339" | toRelativeTime }}></span></div></li>
+                  {{- end }}
+                  {{- $feedr := newRequest "https://git.dcunha.io/api/v1/users/Exikle/activities/feeds?limit=50" | getResponse -}}
                   {{- $gh := newRequest "https://api.github.com/users/Exikle/events/public?per_page=30" | withHeader "Accept" "application/vnd.github+json" | withHeader "Authorization" "Bearer ${GITHUB_TOKEN}" | getResponse -}}
                   {{- $repos := newRequest "https://git.dcunha.io/api/v1/users/Exikle/repos?limit=50" | getResponse -}}
                   {{- $repos2 := newRequest "https://git.dcunha.io/api/v1/users/Exikle/repos?limit=50&page=2" | getResponse -}}
                   {{- $names := "|" -}}{{- range $repos.JSON.Array "" -}}{{- $names = concat $names (.String "name") "|" -}}{{- end -}}{{- range $repos2.JSON.Array "" -}}{{- $names = concat $names (.String "name") "|" -}}{{- end -}}
-                  {{- $n := 0.0 -}}{{- $prev := "9999" -}}
+                  {{- $fp := "none" -}}{{- if eq $feedr.Response.StatusCode 200 -}}{{- $fp = "" -}}{{- end -}}
+                  {{- $gp := "none" -}}{{- if and (eq $gh.Response.StatusCode 200) (eq $repos.Response.StatusCode 200) -}}{{- $gp = "" -}}{{- end -}}
+                  {{- $n := 0.0 -}}{{- $prev := "9999" -}}{{- $once := "" -}}{{- $twice := "" -}}
                   <ul class="list list-gap-10">
-                  {{- range $f := .JSON.Array "" -}}
+                  {{- range $f := $feedr.JSON.Array $fp -}}
                     {{- $t := $f.String "created" -}}
-                    {{- range $g := $gh.JSON.Array "" -}}
+                    {{- range $g := $gh.JSON.Array $gp -}}
                       {{- $gt := $g.String "created_at" -}}{{- $rn := $g.String "repo.name" -}}{{- $ty := $g.String "type" -}}
                       {{- $keep := or (eq $ty "PushEvent") (eq $ty "PullRequestEvent") (eq $ty "IssuesEvent") (eq $ty "IssueCommentEvent") (eq $ty "ReleaseEvent") -}}
                       {{- $dup := and (ne (findMatch "(?i)^exikle/" $rn) "") (ne (findMatch (concat "(?i)\\|" (trimPrefix "Exikle/" $rn) "\\|") $names) "") -}}
-                      {{- if and $keep (not $dup) (gt $gt $t) (le $gt $prev) (lt $n 6.0) -}}{{- template "gh" $g -}}{{- $n = add $n 1.0 -}}{{- end -}}
+                      {{- $pat := concat "\\|" $rn "\\|" -}}
+                      {{- if and $keep (not $dup) (gt $gt $t) (le $gt $prev) (lt $n 6.0) (eq (findMatch $pat $twice) "") -}}
+                        {{- if ne (findMatch $pat $once) "" -}}{{- $twice = concat $twice "|" $rn "|" -}}{{- else -}}{{- $once = concat $once "|" $rn "|" -}}{{- end -}}
+                        {{- template "gh" $g -}}{{- $n = add $n 1.0 -}}
+                      {{- end -}}
                     {{- end -}}
-                    {{- if lt $n 6.0 -}}{{- template "fj" $f -}}{{- $n = add $n 1.0 -}}{{- end -}}
+                    {{- $fpat := concat "\\|" ($f.String "repo.full_name") "\\|" -}}
+                    {{- if and (lt $n 6.0) (eq (findMatch $fpat $twice) "") -}}
+                      {{- if ne (findMatch $fpat $once) "" -}}{{- $twice = concat $twice "|" ($f.String "repo.full_name") "|" -}}{{- else -}}{{- $once = concat $once "|" ($f.String "repo.full_name") "|" -}}{{- end -}}
+                      {{- template "fj" $f -}}{{- $n = add $n 1.0 -}}
+                    {{- end -}}
                     {{- $prev = $t -}}
                   {{- end -}}
+                  {{- if eq $n 0.0 -}}<li class="color-subdue">Live data unavailable.</li>{{- end -}}
                   </ul>
 
               - type: custom-api
@@ -129,11 +227,15 @@ pages:
                   {{- $expT := now -}}{{- $streak := 0.0 -}}{{- $done := false -}}{{- $last := "" -}}
                   {{- if gt (len $hm) 0 -}}{{- $latest := (parseTime "unix" (printf "%d" ((index $hm 0).Int "timestamp"))).Format "2006-01-02" -}}{{- if ne $latest ((now).Format "2006-01-02") -}}{{- $expT = (now).Add (duration "-24h") -}}{{- end -}}{{- end -}}
                   {{- range $hm -}}{{- if not $done -}}{{- $d := (parseTime "unix" (printf "%d" (.Int "timestamp"))).Format "2006-01-02" -}}{{- if ne $d $last -}}{{- if eq $d ($expT.Format "2006-01-02") -}}{{- $streak = add $streak 1.0 -}}{{- $last = $d -}}{{- $expT = $expT.Add (duration "-24h") -}}{{- else -}}{{- $done = true -}}{{- end -}}{{- end -}}{{- end -}}{{- end -}}
+                  {{- $commits := "–" -}}{{- if gt (len $hm) 0 -}}{{- $commits = formatNumber (toInt $sum) -}}{{- end -}}
+                  {{- $prn := "–" -}}{{- if $prs.JSON.Exists "total_count" -}}{{- $prn = printf "%d" ($prs.JSON.Int "total_count") -}}{{- end -}}
+                  {{- $rn := $repos.Response.Header.Get "X-Total-Count" -}}{{- if eq $rn "" -}}{{- $rn = "–" -}}{{- end -}}
+                  {{- $st := "–" -}}{{- if gt (len $hm) 0 -}}{{- $st = concat (printf "%d" (toInt $streak)) "d" -}}{{- end -}}
                   <div class="tiles tiles-2">
-                    <div class="tile widget-content-frame"><div class="size-h6">$ git log --since=1y</div><div class="color-highlight size-h3">{{ formatNumber (toInt $sum) }}</div></div>
-                    <div class="tile widget-content-frame"><div class="size-h6">$ gh pr list</div><div class="color-highlight size-h3">{{ $prs.JSON.Int "total_count" }}</div></div>
-                    <div class="tile widget-content-frame"><div class="size-h6">$ ls ~/repos</div><div class="color-highlight size-h3">{{ $repos.Response.Header.Get "X-Total-Count" }}</div></div>
-                    <div class="tile widget-content-frame"><div class="size-h6">$ uptime --streak</div><div class="color-highlight size-h3">{{ toInt $streak }}d</div></div>
+                    <div class="tile widget-content-frame"><div class="size-h6">Commits, 12 months</div><div class="color-highlight size-h3 tile-num">{{ $commits }}</div></div>
+                    <div class="tile widget-content-frame"><div class="size-h6">Pull requests</div><div class="color-highlight size-h3 tile-num">{{ $prn }}</div></div>
+                    <div class="tile widget-content-frame"><div class="size-h6">Repositories</div><div class="color-highlight size-h3 tile-num">{{ $rn }}</div></div>
+                    <div class="tile widget-content-frame"><div class="size-h6">Commit streak</div><div class="color-highlight size-h3 tile-num">{{ $st }}</div></div>
                   </div>
                   {{- $night := 0.0 -}}{{- $morn := 0.0 -}}{{- $aft := 0.0 -}}{{- $eve := 0.0 -}}
                   {{- $d0 := 0.0 -}}{{- $d1 := 0.0 -}}{{- $d2 := 0.0 -}}{{- $d3 := 0.0 -}}{{- $d4 := 0.0 -}}{{- $d5 := 0.0 -}}{{- $d6 := 0.0 -}}
