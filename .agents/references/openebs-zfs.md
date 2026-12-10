@@ -237,7 +237,9 @@ danger was never "no resolution". It was a resolution pinned to `NoSnapshot`.
 For a populator `Restore`, the controller writes these fields under `status.claims.<pvc>.resolved`,
 not under `status.resolved`. The `restore-pvc` task reads them there. It also compares
 `resolved.kopiaSnapshotID` with the Succeeded `Snapshot` at the requested offset, and it fails if
-an offset above 0 used the latest snapshot.
+an offset above 0 used the latest snapshot. The offset is pinned when the PVC first claims the
+`Restore`, so the task creates the `Restore` and the PVC itself while the Kustomization is suspended
+for an offset above 0.
 
 You cannot see the pin in `phase`, which reads `Completed` in both cases. To audit the whole fleet,
 run one command:

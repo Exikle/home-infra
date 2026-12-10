@@ -293,6 +293,11 @@ run = '''
 #    before the app's first snapshot pins resolution=NoSnapshot forever and
 #    then silently populates an EMPTY volume while reporting Completed. So it
 #    is deleted and recreated here, and the resolution is asserted at the end.
+#  - The snapshot offset is pinned when the PVC first claims the Restore. A
+#    later patch is ignored, and Flux recreates the Restore with offset 0. For
+#    offset > 0 the Kustomization is suspended, this task creates the Restore
+#    with the offset and the PVC itself, waits for the pin, checks it, and only
+#    then resumes the Kustomization.
 #  - openebs-zfs is WaitForFirstConsumer, so nothing is provisioned or
 #    populated until a pod claims the PVC. The workload must be scaled back
 #    UP to drive the restore - it cannot run with the app at zero.
@@ -314,6 +319,26 @@ WORKLOADS=$(kc -n "$NS" get deploy,sts -o json \
 
 if [[ -z "$WORKLOADS" ]]; then
     mise run //:log warn "no workload mounts this claim; one is required to drive the populator" claim "$PVC"
+fi
+
+SUSPENDED=0
+resume_ks() {
+    if [[ "$SUSPENDED" == "1" ]]; then
+        if flux --context "$KUBE_CONTEXT" -n "$NS" resume kustomization "$usage_ks"; then
+            SUSPENDED=0
+        else
+            mise run //:log error "could not resume the Kustomization - resume it by hand" ks "$usage_ks"
+        fi
+    fi
+}
+if [[ "$usage_offset" != "0" ]]; then
+    RESTORE_JSON=$(kc -n "$NS" get restore "$PVC" -o json) \
+        || mise run //:log fatal "no Restore CR to copy the spec from" restore "$PVC"
+    PVC_JSON=$(kc -n "$NS" get pvc "$PVC" -o json)
+    trap resume_ks EXIT
+    # Flux must not recreate the Restore or the PVC with offset 0 while this task does it.
+    SUSPENDED=1
+    flux --context "$KUBE_CONTEXT" -n "$NS" suspend kustomization "$usage_ks"
 fi
 
 PV=$(kc -n "$NS" get pvc "$PVC" -o jsonpath='{.spec.volumeName}')
@@ -339,16 +364,57 @@ mise run //:log info "deleting PVC and stale Restore CR" claim "$PVC"
 kc -n "$NS" delete pvc "$PVC" --timeout=5m
 kc -n "$NS" delete restore "$PVC" --ignore-not-found --timeout=5m
 
-# The component carries no ssa annotation, so Flux recreates both normally.
-flux --context "$KUBE_CONTEXT" -n "$NS" reconcile kustomization "$usage_ks"
+if [[ "$usage_offset" != "0" ]]; then
+    # Offset above 0: create the Restore and the PVC here while Flux is suspended, and wait for the pin.
+    NEW_RESTORE=$(jq -c --argjson o "$usage_offset" '
+        del(.status, .metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp,
+            .metadata.generation, .metadata.managedFields)
+        | .spec.source.fromPolicy.offset = $o' <<<"$RESTORE_JSON")
+    NEW_PVC=$(jq -c '
+        del(.status, .metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp,
+            .metadata.managedFields, .metadata.finalizers, .metadata.deletionTimestamp,
+            .metadata.deletionGracePeriodSeconds, .spec.volumeName)
+        | .metadata.annotations |= (with_entries(select(.key
+            | (startswith("pv.kubernetes.io/") or startswith("volume.kubernetes.io/")
+               or startswith("volume.beta.kubernetes.io/")) | not)) | if . == {} then null else . end)
+        | del(.. | nulls)' <<<"$PVC_JSON")
+    mise run //:log info "creating the Restore with the older snapshot offset" offset "$usage_offset"
+    kc -n "$NS" create -f - <<<"$NEW_RESTORE"
+    mise run //:log info "creating the PVC while the Kustomization is suspended" claim "$PVC"
+    kc -n "$NS" create -f - <<<"$NEW_PVC"
+
+    # Kopiur pins the snapshot when the PVC first claims the Restore. Wait for it with Flux still suspended.
+    PINNED_AT=""
+    for _ in $(seq 1 60); do
+        PINNED_AT=$(kc -n "$NS" get restore "$PVC" -o json \
+            | jq -r --arg c "$PVC" '.status.claims[$c].resolved.pinnedAt // empty')
+        [[ -n "$PINNED_AT" ]] && break
+        sleep 5
+    done
+    if [[ -z "$PINNED_AT" ]]; then
+        mise run //:log fatal "the Restore did not pin within 5m of the PVC claim, Flux is resumed on exit" restore "$PVC"
+    fi
+    mise run //:log info "pinned before any pod was scheduled" pinnedAt "$PINNED_AT"
+    PIN_POLICY=$(jq -r '.spec.source.fromPolicy.name' <<<"$NEW_RESTORE")
+    PIN_WANTED=$(kc -n "$NS" get snapshot -o json \
+        | jq -r --arg p "$PIN_POLICY" --argjson o "$usage_offset" '[.items[]
+            | select(.spec.policyRef.name == $p and .status.phase == "Succeeded")]
+            | sort_by(.metadata.creationTimestamp) | reverse
+            | .[$o].status.snapshot.kopiaSnapshotID // empty')
+    PIN_GOT=$(kc -n "$NS" get restore "$PVC" -o json \
+        | jq -r --arg c "$PVC" '.status.claims[$c].resolved.kopiaSnapshotID // empty')
+    if [[ -z "$PIN_WANTED" || "$PIN_GOT" != "$PIN_WANTED" ]]; then
+        mise run //:log error "pinned snapshot is not the one at this offset" pinned "$PIN_GOT" wanted "$PIN_WANTED"
+        mise run //:log fatal "old data is still on the retained PV" pv "$PV"
+    fi
+    mise run //:log info "pinned snapshot matches the offset" snapshot "$PIN_GOT"
+    resume_ks
+else
+    # The component carries no ssa annotation, so Flux recreates both normally.
+    flux --context "$KUBE_CONTEXT" -n "$NS" reconcile kustomization "$usage_ks"
+fi
 kc -n "$NS" wait restore "$PVC" --for=create --timeout=5m
 kc -n "$NS" wait pvc "$PVC" --for=create --timeout=5m
-
-if [[ "$usage_offset" != "0" ]]; then
-    mise run //:log info "restoring an older snapshot" offset "$usage_offset"
-    kc -n "$NS" patch restore "$PVC" --type=merge \
-        -p "{\"spec\":{\"source\":{\"fromPolicy\":{\"offset\":$usage_offset}}}}"
-fi
 
 # WaitForFirstConsumer: scaling back up is what actually starts the restore.
 for w in $WORKLOADS; do
