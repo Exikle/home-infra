@@ -18,6 +18,7 @@ spec:
   values:
     defaultPodOptions:
       securityContext:
+        fsGroupChangePolicy: OnRootMismatch
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
@@ -25,12 +26,16 @@ spec:
       glance:
         annotations:
           reloader.stakater.com/auto: "true"
+        replicas: 1
         strategy: RollingUpdate
         containers:
           app:
             image:
               repository: docker.io/glanceapp/glance
               tag: v0.8.8@sha256:4d7445bc7971836858ffddee5d7501f1efbabb6e694a45b1dde1a789bb1943bb
+            envFrom:
+              - externalSecretRef:
+                  identifier: env
             probes:
               liveness: &probes
                 enabled: true
@@ -39,10 +44,6 @@ spec:
                   httpGet:
                     path: /api/healthz
                     port: &port 8080
-                  initialDelaySeconds: 0
-                  periodSeconds: 10
-                  timeoutSeconds: 1
-                  failureThreshold: 3
               readiness: *probes
             resources:
               requests:
@@ -53,6 +54,16 @@ spec:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
+    externalSecrets:
+      env:
+        data:
+          - secretKey: GITHUB_TOKEN
+            remoteRef:
+              key: github
+              property: GITHUB_PAT
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
     persistence:
       config-file:
         type: configMap
