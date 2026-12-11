@@ -36,6 +36,18 @@ Incus stores VM disks in the `default` btrfs pool. VMs use the host bridges, not
 bridge. Leave `boot.autostart` unset to restore the last VM state after a host reboot. The host
 firewall allows the Incus UI on TCP `8443` from LAB only.
 
+## Incus web UI
+
+Open [incus.dcunha.io](https://incus.dcunha.io) on the LAN. This address uses Artemis
+`internal-gateway` and is not public.
+
+The gateway verifies the connection to hestia with the self-signed certificate in ConfigMap
+`incus-ca-cert`. If Incus regenerates `server.crt`, replace the certificate in that ConfigMap.
+
+The UI uses Zitadel OIDC for sign-in. Only members of `app-admin` can sign in through the `incus`
+client. Everyone who signs in gets full Incus access. You can still connect directly with a client
+certificate at `10.10.99.204:8443`.
+
 ## Home Assistant OS
 
 The VM is `haos`. To import its disk and create the VM, follow [HAOS VM](../../nix/README.md#haos-vm).
