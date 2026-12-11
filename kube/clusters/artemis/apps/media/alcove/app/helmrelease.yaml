@@ -32,7 +32,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/exikle/alcove
-              tag: 0.6.1@sha256:735445c274616b07f7ad1c96817bfdd3dca2137fea6d8c666641bc25656fb533
+              tag: 0.6.2@sha256:b8826ba42972e5e12e2039d1d14f6915c287eb459564e31a42de4bfbceb64cbb
             env:
               ALCOVE_BOOKLORE_USER: exikle
               ALCOVE_DB_DRIVER: postgres
@@ -49,6 +49,7 @@ spec:
               ALCOVE_METRICS_PORT: &metricsPort 8081
               ALCOVE_OIDC_ISSUER: "https://sso.dcunha.io"
               ALCOVE_SHELFMARK_URL: http://shelfmark.media.svc.cluster.local:8084
+              GOMEMLIMIT: "450MiB"
             envFrom:
               - externalSecretRef:
                   identifier: env
