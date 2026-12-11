@@ -80,7 +80,6 @@ CI builds one Flux artifact per cluster from the repo root. So Flux on a cluster
 | 3× Lenovo M710q (`talos-cp-01/02/03`)         | 256GB NVMe MZVLW256HEHP (miroir nvme pool) + boot SATA SSD (cp-02/03 860 EVO 500GB, cp-01 860 QVO 1TB) | 16GB       | Kubernetes control plane                                |
 | 2× Proxmox VM on `pantheon` (`talos-w-01/02`) | Virtualized                                                                                            | 32GB       | Kubernetes worker                                       |
 | 1× Proxmox VM on `pantheon` (`talos-gpu-01`)  | Virtualized                                                                                            | 32GB       | Kubernetes GPU worker (ASRock Arc A380 6GB passthrough) |
-| 1× Gigabyte C246N-WU2 (`ymir`)                | 128GB SATA M.2 SSD                                                                                     | 16GB       | Kubernetes worker (Xeon E-2124G, UHD P630 iGPU)         |
 | 1× HPE ML150 G9 (`pantheon`)                  | T-FORCE 1TB SSD                                                                                        | 192GB      | Proxmox virtualization host                             |
 | 1× Supermicro (`atlas`)                       | 3× RAIDZ2 6-wide (~41TB usable)                                                                        | 94.3GB ECC | TrueNAS SCALE, NAS and media storage                    |
 

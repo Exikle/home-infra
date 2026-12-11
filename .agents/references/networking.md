@@ -268,7 +268,7 @@ advertises itself:
 - Every Talos node uses the `lldpd` DaemonSet in `kube-system`.
 
 The CRS309 lists pantheon, atlas and the three pantheon VMs (`/ip neighbor print`). It sees the VMs
-because `group_fwd_mask` of vmbr0 passes LLDP through. The US48 lists ymir and the control-plane
+because `group_fwd_mask` of vmbr0 passes LLDP through. The US48 lists the control-plane
 nodes. UniFi draws the topology only from the LLDP tables of its own devices, and port 3 of the UCG
 sees only the CRS309. So everything behind the switch shows as a client on UCG port 3, not under the
 switch.
@@ -534,14 +534,15 @@ A `vtysh -c "configure terminal" -c "router bgp 64533" -c "neighbor ..."` change
 survives an FRR restart. But the controller overwrites it on the next provision. Use vtysh only to
 get a peer up for the moment. The upload is the edit that lasts.
 
-To add a node, add two neighbour lines and one line in `address-family ipv4 unicast`:
+To add a node, add two neighbour lines and one line in `address-family ipv4 unicast`.
+Replace `<node-ip>` and `<node>` with the IP address and name of the new node:
 
 ```
- neighbor 10.10.99.204 remote-as 64512
- neighbor 10.10.99.204 description ymir
+ neighbor <node-ip> remote-as 64512
+ neighbor <node-ip> description <node>
  !
  address-family ipv4 unicast
-  neighbor 10.10.99.204 soft-reconfiguration inbound
+  neighbor <node-ip> soft-reconfiguration inbound
  exit-address-family
 ```
 

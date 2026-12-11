@@ -110,7 +110,7 @@ directory.
 - `crowdsec.md`: a ban, a bot challenge or an exemption on any public site.
 - `database.md`: Frostlink shared Postgres, pgbouncer, CNPG PKI, primary restarts.
 - `flux-patterns.md`: a stuck reconcile, or `dependsOn` across namespaces.
-- `gpu.md`: Artemis, anything on the Arc A380 or ymir's iGPU.
+- `gpu.md`: GPUs on Artemis, including the Arc A380.
 - `hardware.md`: Artemis, workload sizing, node pinning, parts, or an unexplained stall.
 - `hermes.md`: the retired hermes-agent; only its model cost measurements still apply.
 - `identity-stack.md`: adding SSO with Zitadel, and the removal of the old chain.

@@ -102,8 +102,6 @@ Rows marked (Artemis) do not hold on Frostlink (`frostlink.md` § Common mistake
 
 The allocation mechanism follows the card, not the app. DRA claims serve the Arc A380 and the HD
 530 iGPUs of the control-plane nodes (for example Frigate gets an HD 530 through the
-`frigate-igpu` `ResourceClaimTemplate`). `generic-device-plugin` still runs on ymir and offers
-its iGPU for sharing across namespaces, because a `ResourceClaim` cannot span namespaces. No pod
-uses that lane today. Affinity keys on `node.kubernetes.io/gpu-tier`, not
+`frigate-igpu` `ResourceClaimTemplate`). Affinity keys on `node.kubernetes.io/gpu-tier`, not
 `extensions.talos.dev/i915`. `gpu.md` has the CEL selector rules and the `ResourceClaimTemplate`
 immutability trap.

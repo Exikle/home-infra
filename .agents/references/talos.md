@@ -59,31 +59,20 @@ lives in `kube/clusters/artemis/talos/mise.toml` § `schematic-type`:
 | ----------------- | -------------- |
 | `*-cp-*`          | `controlplane` |
 | `*-gpu-*`         | `gpu`          |
-| `ymir`            | `metal`        |
 | anything else     | `worker`       |
 
-### `metal` and `controlplane` resolve to the SAME factory ID
+### Bare-metal worker schematics
 
-`kube/clusters/artemis/talos/schematics/metal.yaml` and
-`kube/clusters/artemis/talos/schematics/controlplane.yaml` have identical content today. They have
-the same seven extensions and the same kernel args, so the Image Factory returns one ID for both.
-The control planes and `ymir` show the same ID in the node annotation
-`extensions.talos.dev/schematic`. The command in § Extension Changes prints the annotation of
-every node.
+The Image Factory returns the same ID for schematic files with identical content. The ID alone
+cannot tell you whether a node tracks `metal.yaml` or `controlplane.yaml`. To find the file, run
+`mise run //kube/clusters/artemis/talos:schematic-type <node>`.
 
 Never copy an ID from a node into a manifest. Resolve it with
-`mise run //kube/clusters/artemis/talos:schematic-id <type>`. That task POSTs the schematic file to
+`mise run //kube/clusters/artemis/talos:schematic-id <type>`. That task sends the schematic file to
 the Image Factory.
 
-This has two consequences that are not obvious:
-
-- You cannot tell `ymir` from a control plane by its annotation. Do not use the schematic ID that a
-  node reports to find which schematic _file_ the node tracks. Use
-  `mise run //kube/clusters/artemis/talos:schematic-type <node>`. It is the only authority.
-- A change to `controlplane.yaml` alone silently changes `ymir` too. The reverse is also true. Both
-  files hash to one ID until their contents differ. When one file gets an extension that the other
-  does not have, the IDs split, and `ymir` starts to track its own image. That is intended. Expect a
-  "control-plane-only" schematic edit to reboot the bare-metal worker as well.
+No current worker uses `metal.yaml`. If you add a bare-metal worker, map it to `metal` in
+`schematic-type` before you render its configuration.
 
 `metal` is `worker` minus `siderolabs/qemu-guest-agent`. On bare metal, that service can never
 come up. Talos blocks its boot sequence while it waits for the service. When the phase times out,
@@ -386,6 +375,5 @@ git. The next reconcile reverts the CR, and tuppr downgrades the cluster.
 ## Node Reference
 
 Node files are the ground truth: `ls kube/clusters/artemis/talos/nodes/`. Anything that counts
-nodes, such as a tuppr blast-radius argument or a drain plan, must count from that list. `ymir` is
-a bare-metal worker and the only node on the `metal` schematic. The IPs are in
-`kubectl get nodes -o wide`. The hardware is in `hardware.md`.
+nodes, such as a tuppr blast-radius argument or a drain plan, must count from that list. The IPs
+are in `kubectl get nodes -o wide`. The hardware is in `hardware.md`.

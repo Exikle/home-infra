@@ -213,8 +213,8 @@ purpose, so the exporter can still burst through a probe sweep without throttlin
 CPU limit back.
 
 The `icmp` Probe lists the Talos nodes by IP: `talos-cp-01` to `03` (`10.10.99.101` to `.103`),
-`talos-w-01`, `talos-w-02` and `talos-gpu-01` (`.201` to `.203`), and `ymir` (`.204`). The `tcp`
-Probe checks the TrueNAS NFS port.
+and `talos-w-01`, `talos-w-02` and `talos-gpu-01` (`.201` to `.203`). The `tcp` Probe checks the
+TrueNAS NFS port.
 
 ## Other observability workloads worth knowing exist
 

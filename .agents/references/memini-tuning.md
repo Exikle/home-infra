@@ -63,10 +63,11 @@ drop to, and no fallback in another provider. `minimax-m3` is already the low-co
   the ranking. Salience controls short-term cap eviction, briefing order, and which memory
   survives dedup. The docs say to benchmark it first, so the team did not change it.
   [#2754](https://git.dcunha.io/Exikle/home-infra/issues/2754)
-- `MAX_DOC_CHARS` stays at 1800 because the CPU of the reranker is the limit, not batch size. On
-  ymir, a 25-doc pool took 54s at 4000 chars, against a 20s `MEMINI_RERANK_TIMEOUT`. Do not raise
-  `MAX_DOC_CHARS` or `RERANK_POOL` until the reranker has free CPU. Before that, time a pool by
-  hand: POST 25 docs to `/v1/rerank` through a port-forward.
+- `MAX_DOC_CHARS` stays at 1800 because the CPU of the reranker is the limit, not batch size. In
+  an earlier test, a 25-doc pool took 54s at 4000 chars, against a 20s `MEMINI_RERANK_TIMEOUT`.
+  The reranker no longer has a fixed node. Do not raise `MAX_DOC_CHARS` or `RERANK_POOL` until
+  the reranker has free CPU. Before that, time a pool by hand: POST 25 docs to `/v1/rerank`
+  through a port-forward.
 
 ### The client side is the bigger lever on "memory feels unused"
 

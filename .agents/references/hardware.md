@@ -43,7 +43,9 @@ fully. This is why nobody saw the mismatch for months.
 
 ## Workers (metal)
 
-ymir: Gigabyte C246N-WU2 | Xeon E-2124G (4C/4T) | 16GB, 2 slots free | 128GB SATA M.2.
+`ymir` left Artemis to become the standalone host `hestia`. See [#3772](https://git.dcunha.io/exikle/home-infra/issues/3772).
+
+`hestia`: Gigabyte C246N-WU2 | Xeon E-2124G (4C/4T) | 16GB, 2 slots free | 128GB SATA M.2.
 
 - It has a 1U chassis. A discrete card needs a riser and must lie flat. Before you order one,
   make sure that the cooling clearance is sufficient and that an 8-pin PCIe connector is

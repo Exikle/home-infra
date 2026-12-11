@@ -66,7 +66,7 @@ noise.
 ## Layers (check in order)
 
 1. Flux: kustomizations and helmreleases that are not Ready, and any resource that is Suspended.
-2. Nodes: NotReady nodes. `kubectl get nodes` lists every node (ymir included).
+2. Nodes: NotReady nodes. `kubectl get nodes` lists every node.
 3. Pods: pods that are not Running, and Running pods with a container that is not ready. Skip
    Completed (Succeeded) job pods.
 4. Events: the 20 most recent Warning events. The command sorts by time. It does not filter by
