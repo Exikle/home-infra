@@ -313,6 +313,147 @@ Keep both files until two weeks after the switch.
 The script took 88 s in total on 2026-12-11 with Forgejo running. The part that matters during the outage is 50 s: snapshot, export, migrate, load, sequences and checks. The two `doctor` runs take 38 s more. A snapshot of a database that Forgejo is not writing to takes about 3 s.
 Plan an outage of five minutes for the conversion, plus the time to apply the new Nix generation and to run the checks.
 
+### Switch Forgejo to PostgreSQL
+
+The Nix change is not on `main`. Keep it off `main` until the switch works, because comin applies anything that reaches `main`.
+It is a patch on Arcana: `/tmp/opencode/hestia-forgejo-postgres.patch`. The patch applies to `nix/hosts/hestia/configuration.nix`.
+If `main` changes under `nix/`, apply the patch again, rebuild, and replace the pin before the switch.
+
+The patch makes four changes:
+
+- `services.forgejo.database` becomes `type = "postgres"`, `createDatabase = false`, `name = "forgejo"`, `user = "forgejo"` and `socket = "/run/postgresql"`. `createDatabase = false` stops the module from creating the database, so the socket must be set by hand. The old `database.path` is gone from the configuration. The SQLite file stays on disk.
+- `systemd.services.forgejo.requires = [ "postgresql.target" ]`. The module sets `After=postgresql.target` but sets `Requires=` only when `createDatabase` is true.
+- `services.postgresql.identMap = "forgejo git forgejo"` maps the Unix user `git` to the role `forgejo`.
+- `services.postgresql.authentication = lib.mkBefore "local forgejo forgejo peer map=forgejo"`. This is the only new rule. It applies to database `forgejo`, role `forgejo` and the socket. `mkBefore` puts it above the default rules in `pg_hba.conf`.
+
+The build is pinned on hestia as `/var/lib/forgejo-source-reference/postgres-system`, and the running system as `pre-postgres-system`.
+To rebuild, use the Nix container on Arcana (`docker.io/nixos/nix:latest`, a Podman volume for `/nix`), build `nixosConfigurations.hestia.config.system.build.toplevel` from `nix/`, then `nix-store --export` the closure and `sudo nix-store --import` it on hestia.
+Compare the build with the running system before the switch. Only `forgejo.service` and `postgresql.service` may differ. `switch-to-configuration dry-activate` must list only those two units.
+
+Make sure that the pinned store path is the one you expect:
+
+```sh
+sudo readlink -f /var/lib/forgejo-source-reference/postgres-system
+sudo readlink -f /var/lib/forgejo-source-reference/pre-postgres-system
+readlink -f /run/current-system
+```
+
+The switch restarts PostgreSQL once. This does not change any data. The restart loads the new `pg_hba.conf` and `pg_ident.conf`.
+`switch-to-configuration dry-activate` lists `forgejo.service` and `postgresql.service` as the units that it stops and starts. It lists Forgejo only because Forgejo is running now. In the sequence below, Forgejo is already stopped when the switch runs.
+
+#### The sequence
+
+1. The lead notifies all active Paseo sessions. Wait for the go.
+2. On hestia, stop comin first. The switch must not race with a deploy.
+   Then stop Git SSH and Forgejo, and make sure that both are inactive:
+
+    ```sh
+    sudo systemctl stop comin.service
+    sudo systemctl stop sshd-git.service forgejo.service
+    systemctl is-active sshd-git.service forgejo.service
+    ```
+
+3. Run `to-postgres.sh final` as in [Move the database to PostgreSQL](#move-the-database-to-postgresql).
+   The output must contain `CONVERSION COMPLETE` and `unexpected differences: 0`. If it does not, go to step 9 now. The old system still has SQLite and nothing else changed.
+   The script keeps its two private copies in `/var/lib/forgejo-source-reference/`. Record the sha256 sums that it prints.
+4. Switch to the pinned build. Use the same pattern as the cutover, in a transient unit:
+
+    ```sh
+    set -euo pipefail
+    new=$(sudo readlink -f /var/lib/forgejo-source-reference/postgres-system)
+    test -x "$new/bin/switch-to-configuration"
+    sudo nix-env --profile /nix/var/nix/profiles/system --set "$new"
+    sudo systemd-run --wait --unit=hestia-forgejo-postgres-switch "$new/bin/switch-to-configuration" switch
+    ```
+
+    `switch-to-configuration` restarts PostgreSQL. It does not start Forgejo or Git SSH, because both are stopped and `forgejo.service` is not wanted by `multi-user.target`. Check this:
+
+    ```sh
+    systemctl is-active postgresql.service forgejo.service sshd-git.service
+    ip -br -4 address show br-lab
+    ss -ltn
+    ```
+
+    `postgresql.service` must be active, and `br-lab` must hold both addresses. Only the admin SSH may listen on port 22.
+
+5. Start Forgejo, wait for health, then start Git SSH:
+
+    ```sh
+    sudo systemctl start forgejo.service
+    curl --fail --retry 12 --retry-connrefused --retry-delay 2 --max-time 5 http://10.10.99.24:3000/api/healthz
+    curl --fail --retry 12 --retry-delay 2 --max-time 5 https://git.dcunha.io/api/healthz
+    sudo systemctl start sshd-git.service
+    ```
+
+    If Forgejo does not start, read `journalctl -u forgejo.service -n 50`. A `Peer authentication failed` line means that `pg_hba.conf` did not load. Go to step 9.
+
+6. Run the checks. Stop at the first failure and go to step 9:
+    - The rendered configuration has `DB_TYPE=postgres`, `HOST=/run/postgresql`, `NAME=forgejo`, `USER=forgejo` and no password:
+
+        ```sh
+        sudo awk '/^\[database\]/{f=1;print;next} /^\[/{f=0} f' /var/lib/forgejo/custom/conf/app.ini
+        ```
+
+    - Forgejo uses PostgreSQL. This must print `forgejo` and a number above zero:
+
+        ```sh
+        sudo -u postgres psql -h /run/postgresql -d forgejo -Atc "select current_database(), count(*) from pg_stat_activity where datname = 'forgejo'"
+        ```
+
+    - SSH and HTTPS reads, from Arcana:
+
+        ```sh
+        GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes' git ls-remote ssh://git@git.dcunha.io/Exikle/home-infra.git HEAD
+        git ls-remote https://git.dcunha.io/Exikle/home-infra.git HEAD
+        ```
+
+    - A registry manifest pull. Use an image that the clusters already pull, for example `git.dcunha.io/exikle/alcove`:
+
+        ```sh
+        crane manifest git.dcunha.io/exikle/alcove:latest >/dev/null && echo manifest ok
+        ```
+
+        Use a tag that exists. If `latest` is missing, use `crane ls git.dcunha.io/exikle/alcove`.
+
+    - The login page returns 200: `curl -s -o /dev/null -w '%{http_code}\n' https://git.dcunha.io/user/login`.
+    - A write. Push to a test repository, and make sure that the push shows in the UI.
+    - Open the two repaired runs in the UI: runs #85 and #86 of `Exikle/home-infra`. They are runs 95 and 96 in the database. Each run shows one job fewer than before. This is expected.
+7. Land the Nix change. Apply the patch in a worktree, commit it signed, and push to `main` by fast-forward only:
+
+    ```sh
+    git apply /tmp/opencode/hestia-forgejo-postgres.patch
+    ```
+
+    Use `chore` or `feat` with the scope `hestia`. On hestia, start comin and make sure that it reports the same store path as the pin:
+
+    ```sh
+    sudo systemctl start comin.service
+    sudo comin fetch
+    sudo comin status
+    sudo readlink -f /var/lib/forgejo-source-reference/postgres-system
+    ```
+
+    `comin status` must show the new commit with an `Outpath` that is equal to the pin. If it differs, comin builds another system and may restart Forgejo. Stop and compare the two builds with `nix store diff-closures` before you accept it.
+
+8. Resume the runners and Renovate. The lead notifies the active Paseo sessions to re-push. Keep the SQLite file and both private copies for two weeks.
+9. Roll back. This works at any point after the stop. SQLite has not been changed, and the old build still points at it.
+
+    ```sh
+    set -euo pipefail
+    sudo systemctl stop comin.service sshd-git.service forgejo.service
+    previous=$(sudo readlink -f /var/lib/forgejo-source-reference/pre-postgres-system)
+    test -x "$previous/bin/switch-to-configuration"
+    sudo nix-env --profile /nix/var/nix/profiles/system --set "$previous"
+    sudo systemd-run --wait --unit=hestia-forgejo-postgres-rollback "$previous/bin/switch-to-configuration" switch
+    sudo systemctl start forgejo.service
+    curl --fail --retry 12 --retry-connrefused --retry-delay 2 --max-time 5 http://10.10.99.24:3000/api/healthz
+    sudo systemctl start sshd-git.service
+    ```
+
+    If you pushed the Nix commit already, revert it on `main` before you start comin. Repeat the health and Git checks. Then start comin.
+    The `forgejo` PostgreSQL database keeps the converted data. To convert again, drop and recreate it first: `to-postgres.sh final` refuses to run on a database that has tables.
+    Writes that reached PostgreSQL after step 5 are not in SQLite. If Forgejo ran on PostgreSQL for a while, do not roll back silently. Tell the lead first.
+
 ## Test and land a network change
 
 Before a network test, arm a reboot timer on hestia:
