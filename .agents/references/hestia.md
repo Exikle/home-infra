@@ -82,40 +82,187 @@ This procedure moves Forgejo from container 105 on pantheon to hestia. It keeps 
 8. The lead notifies all active Paseo sessions before and after the move. Ask them to re-push after service resumes.
 9. Pause Forgejo runners and Renovate. Wait for running jobs and Git writes to finish.
 
+### Prepare the activation and copy
+
+On hestia, find the built configuration with `sudo readlink -f /var/lib/forgejo-source-reference/cutover-system`.
+The link keeps the build in the Nix store. Do not activate it before the outage.
+The patch is `/tmp/opencode/hestia-forgejo-cutover.patch` on Arcana. Keep it off `main` until hestia serves Forgejo.
+If `main` changes under `nix/`, rebuild the patch against the new revision and replace the store link before cutover.
+The offline check script is on hestia at `/var/lib/forgejo-source-reference/cutover-rehearsal.sh`.
+
+From Arcana, make sure that this command prints `forgejo`. `-S none` opens a fresh SSH connection.
+`-A` forwards the SSH agent. `sudo` preserves its socket so root on hestia can use it.
+
+```sh
+ssh -A -S none -o BatchMode=yes -o StrictHostKeyChecking=yes exikle@10.10.99.204 \
+  'sudo -n --preserve-env=SSH_AUTH_SOCK ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/ssh_known_hosts root@10.10.99.24 hostname'
+```
+
 ### Move the service
 
-1. Stop Forgejo on container 105. Keep container 105 reachable for the final copy.
-2. Copy the final data with `rsync -aHAX --numeric-ids`. Copy packages to the mounted atlas share.
-   Skip old backups, the archive cache, the rendered configuration, and the seed files.
-   Copy the Git user's `.ssh` and refresh the staged host keys. Keep the LXC configuration as a reference only.
-3. Take a final SQLite backup with `sqlite3 .backup` after the source stops. Do not copy a live WAL file.
-   Run `PRAGMA quick_check` on the backup. Replace the staged database only if the result is `ok`.
-4. Shut down container 105 on pantheon. Set `link_down=1` on `net0` and keep its other network values.
-   Make sure that container 105 is stopped and cannot reclaim `.24` at boot.
-5. Apply the prepared configuration on hestia. Put `10.10.99.24/24` on `br-lab` only after container 105 is isolated.
-   Allow HTTP port `3000` from the gateway on LAB. Keep the admin SSH listener at `.204`.
-6. Run the offline checks on the final copy. The first start regenerates repository hooks and SSH key commands.
-   The copied key commands use LXC paths. Do not open Git SSH until hestia regenerates them.
-7. Create `/var/lib/forgejo-cutover-approved` on hestia. Start `forgejo.service` on hestia.
-8. Make sure that `http://10.10.99.24:3000/api/healthz` and `https://git.dcunha.io/api/healthz` return success.
-9. Make sure that the regenerated SSH key commands point to the Nix binary and new configuration.
-   Start the Git-only OpenSSH service. Compare the served host-key fingerprints with the staged public keys.
-10. Test `git ls-remote` with strict host-key checking, over LAN and through `git.dcunha.io`.
-    Test a push to a test repository. Check instance signing, OIDC login, and package downloads.
-11. Run `comin fetch` on hestia. Make sure that it can fetch from `.24` as `git`.
-    Comin and the external-endpoints Forgejo EndpointSlice keep `.24`. The SSH ListenerSet keeps port `22`.
-    No route or URL changes are needed.
-12. Resume the runners and Renovate after the checks pass. Notify the active Paseo sessions to re-push.
+From Arcana, stop Forgejo on container 105. Keep the container reachable for the copy.
+
+```sh
+ssh root@10.10.99.24 'systemctl stop forgejo.service && test "$(systemctl show forgejo.service -p ActiveState --value)" = inactive'
+```
+
+From Arcana, use the same SSH transport for the final copy. Stop if any command fails.
+This leaves the seed files, managed styles, and generated configuration on hestia intact.
+The SQLite backup API copies committed data into a separate file without copying the WAL.
+
+```bash
+ssh -A -S none -o BatchMode=yes -o StrictHostKeyChecking=yes exikle@10.10.99.204 \
+  'sudo -n --preserve-env=SSH_AUTH_SOCK bash -se' <<'BASH'
+set -euo pipefail
+umask 077
+for unit in forgejo forgejo-secrets sshd-git; do
+  test "$(systemctl show "$unit" -p ActiveState --value)" = inactive
+done
+test ! -e /var/lib/forgejo-cutover-approved
+state=/var/lib/forgejo
+reference=/var/lib/forgejo-source-reference
+packages=$state/data/packages
+stat "$packages/." >/dev/null
+test "$(findmnt -n -t nfs,nfs4 -M "$packages" -o SOURCE)" = 10.10.99.100:/mnt/atlas/forgejo-packages
+src=root@10.10.99.24
+transport=(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/ssh_known_hosts)
+rs=(rsync -aHAX --numeric-ids -e "${transport[*]}")
+"${transport[@]}" "$src" 'test "$(systemctl show forgejo.service -p ActiveState --value)" = inactive'
+"${rs[@]}" --delete --exclude=/backups --exclude=/data/repo-archive \
+  --exclude=/data/forgejo.db --exclude='/data/forgejo.db-*' --exclude=/data/packages \
+  --exclude=/custom/conf --exclude=/.ssh \
+  --exclude='/custom/public/assets/css/theme-anthracite*.css' \
+  --exclude='/custom/public/assets/css/theme-solarized*.css' \
+  "$src:/var/lib/forgejo/" "$state/"
+"${rs[@]}" --delete "$src:/var/lib/forgejo/data/packages/" "$packages/"
+"${rs[@]}" --delete "$src:/home/git/.ssh/" "$state/.ssh/"
+"${rs[@]}" --chown=root:root --chmod=F600 "$src:/etc/forgejo/app.ini" "$reference/app.ini"
+"${rs[@]}" "$src:/etc/ssh/ssh_host_*" /var/lib/forgejo-hostkeys/
+snapshot=$(mktemp "$state/data/.forgejo.db.XXXXXXXX")
+trap 'rm -f -- "$snapshot"' EXIT
+"${transport[@]}" "$src" 'python3 -c '\''import sqlite3,sys; src=sqlite3.connect("file:/var/lib/forgejo/data/forgejo.db?mode=ro",uri=True,timeout=30); dst=sqlite3.connect(":memory:"); src.backup(dst); sys.stdout.buffer.write(dst.serialize())'\''' > "$snapshot"
+nix shell --offline nixpkgs#python3 -c python3 - "$snapshot" <<'PY'
+import sqlite3, sys
+with sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True) as db:
+    if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+        raise SystemExit("SQLite quick_check failed")
+PY
+chown 103:112 "$snapshot"
+chmod 0600 "$snapshot"
+rm -f -- "$state/data/forgejo.db-wal" "$state/data/forgejo.db-shm"
+mv -T "$snapshot" "$state/data/forgejo.db"
+BASH
+```
+
+On hestia, run the offline check on the final copy. Read the output before you continue.
+The copied `authorized_keys` paths are the only expected error.
+
+```sh
+sudo bash /var/lib/forgejo-source-reference/cutover-rehearsal.sh \
+  /var/lib/forgejo-source-reference/cutover-system
+```
+
+On pantheon, shut down container 105. Disable boot and disconnect `net0` without changing its other values.
+Do not proceed until `pct status 105` reports `stopped` and `pct config 105` shows `link_down=1`.
+
+```bash
+set -euo pipefail
+pct shutdown 105 --timeout 60
+test "$(pct status 105)" = 'status: stopped'
+net0=$(pct config 105 | sed -n 's/^net0: //p')
+test -n "$net0"
+pct set 105 --onboot 0 --net0 "${net0},link_down=1"
+pct config 105 | grep -E '^net0: .*link_down=1([, ]|$)'
+```
+
+On hestia, keep a console or a second admin session open. Stop comin until you push the cutover commit.
+Keep the previous build for rollback. Switch to the prepared build before you create the marker.
+
+```bash
+set -euo pipefail
+cutover=$(sudo readlink -f /var/lib/forgejo-source-reference/cutover-system)
+test -x "$cutover/bin/switch-to-configuration"
+sudo systemctl stop comin.service
+sudo nix-store --realise --add-root /var/lib/forgejo-source-reference/pre-cutover-system "$(readlink -f /run/current-system)"
+sudo nix-env --profile /nix/var/nix/profiles/system --set "$cutover"
+sudo systemd-run --wait --unit=hestia-forgejo-switch "$cutover/bin/switch-to-configuration" switch
+ip -br -4 address show br-lab
+ss -ltn
+```
+
+From Arcana, make sure that a fresh admin connection to `.204` works.
+On hestia, make sure that `br-lab` holds both addresses and only admin SSH listens on port `22`.
+Then start Forgejo. Wait for the local and public health checks before you start Git SSH.
+
+```sh
+sudo install -m 0600 /dev/null /var/lib/forgejo-cutover-approved
+sudo systemctl start forgejo.service
+curl --fail --retry 12 --retry-connrefused --retry-delay 2 --max-time 5 http://10.10.99.24:3000/api/healthz
+curl --fail --retry 12 --retry-delay 2 --max-time 5 https://git.dcunha.io/api/healthz
+```
+
+On hestia, make sure that every key uses the new Forgejo command. The first start regenerates the commands.
+
+```bash
+set -euo pipefail
+forgejo=$(systemctl cat forgejo.service | sed -n 's/^ExecStart=\([^ ]*\) web .*/\1/p')
+test -n "$forgejo"
+sudo awk -v cmd="command=\"$forgejo --config=/var/lib/forgejo/custom/conf/app.ini serv key-" '
+  /^[[:space:]]*(#|$)/ { next }
+  { count++; if (index($0, cmd) != 1) bad++ }
+  END { exit (count == 0 || bad != 0) }
+' /var/lib/forgejo/.ssh/authorized_keys
+sudo systemctl start sshd-git.service
+ss -ltn
+sudo ssh-keygen -lf /var/lib/forgejo-hostkeys/ssh_host_ed25519_key.pub
+ssh-keyscan -T 5 -t ed25519 10.10.99.24 2>/dev/null | ssh-keygen -lf -
+```
+
+Make sure that both fingerprints match. From Arcana, test both SSH paths with the existing known host keys.
+
+```sh
+GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes' git ls-remote ssh://git@10.10.99.24/Exikle/home-infra.git HEAD
+GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes' git ls-remote ssh://git@git.dcunha.io/Exikle/home-infra.git HEAD
+```
+
+Test a push to a test repository. Make sure that instance signing, OIDC login, and package downloads work.
+Commit the cutover patch with a good signature. Push it to `main` by fast-forward only.
+On hestia, run `sudo systemctl start comin.service`, `sudo comin fetch`, and `sudo comin status`.
+Make sure that comin fetches from `.24` and reports the cutover commit with the prepared store path.
+Resume the runners and Renovate. Notify the active Paseo sessions to re-push.
 
 ### Roll back
 
 1. If hestia accepts writes, stop and preserve its data. Do not silently discard changes by booting the old copy.
    Reconcile any new writes before returning to container 105.
-2. Stop Forgejo and the Git-only OpenSSH service on hestia. Remove the cutover marker.
-3. Remove `.24` from hestia and its boot configuration. Make sure that hestia no longer owns the address.
-4. Clear `link_down` on container 105. Start the container and Forgejo on pantheon.
-5. Repeat the health, host-key, Git, and comin checks. Resume the runners and Renovate only after those checks pass.
-6. Keep the Ansible role and container 105 as the rollback path until two weeks after cutover.
+2. If you already pushed the cutover commit, revert it on `main` before you resume comin.
+3. On hestia, restore the previous build. Keep comin stopped until the old service works again.
+
+    ```bash
+    set -euo pipefail
+    sudo systemctl stop comin.service sshd-git.service forgejo.service forgejo-secrets.service
+    sudo rm -f /var/lib/forgejo-cutover-approved
+    previous=$(sudo readlink -f /var/lib/forgejo-source-reference/pre-cutover-system)
+    test -x "$previous/bin/switch-to-configuration"
+    sudo nix-env --profile /nix/var/nix/profiles/system --set "$previous"
+    sudo systemd-run --wait --unit=hestia-forgejo-rollback "$previous/bin/switch-to-configuration" switch
+    ip -br -4 address show br-lab
+    ```
+
+4. If hestia no longer holds `.24`, clear `link_down` on container 105. Restore its boot setting.
+
+    ```bash
+    set -euo pipefail
+    net0=$(pct config 105 | sed -n 's/^net0: //p')
+    [[ $net0 == *,link_down=1* ]]
+    pct set 105 --onboot 1 --net0 "${net0/,link_down=1/}"
+    pct start 105
+    pct exec 105 -- systemctl start forgejo.service
+    ```
+
+5. Repeat the health, SSH host key, and Git checks against container 105. Start comin after the checks pass.
+6. Resume the runners and Renovate after comin fetches from container 105.
+7. Keep the Ansible role and container 105 as the rollback path until two weeks after cutover.
 
 ## Test and land a network change
 
