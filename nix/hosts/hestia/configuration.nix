@@ -1,3 +1,4 @@
+{ lib, pkgs, ... }:
 {
   imports = [
     ./disk-config.nix
@@ -115,6 +116,22 @@
       KbdInteractiveAuthentication = false;
       PermitRootLogin = "no";
     };
+  };
+
+  services.postgresql = {
+    enable = true;
+    package = pkgs.postgresql_19;
+    settings.listen_addresses = lib.mkForce "";
+    ensureDatabases = [ "forgejo" ];
+    ensureUsers = [{
+      name = "forgejo";
+      ensureDBOwnership = true;
+    }];
+  };
+
+  services.postgresqlBackup = {
+    enable = true;
+    compression = "zstd";
   };
 
   services.btrfs.autoScrub.enable = true;
