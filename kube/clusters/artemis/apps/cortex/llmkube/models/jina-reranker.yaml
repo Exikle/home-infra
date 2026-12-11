@@ -17,15 +17,6 @@ kind: InferenceService
 metadata:
   name: jina-reranker
 spec:
-  affinity:
-    nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: kubernetes.io/hostname
-                operator: In
-                values:
-                  - ymir
   batchSize: 4096
   contextSize: 4096
   endpoint:
@@ -40,8 +31,6 @@ spec:
   modelCache:
     persistence: Ephemeral
   modelRef: jina-reranker
-  nodeSelector:
-    kubernetes.io/hostname: ymir
   parallelSlots: 2
   probeOverrides:
     startup:

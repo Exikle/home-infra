@@ -17,15 +17,6 @@ kind: InferenceService
 metadata:
   name: qwen3-embedding
 spec:
-  affinity:
-    nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: kubernetes.io/hostname
-                operator: In
-                values:
-                  - ymir
   batchSize: 2048
   contextSize: 8192
   endpoint:
@@ -46,10 +37,8 @@ spec:
   image: ghcr.io/ggml-org/llama.cpp:server-b13119@sha256:e8da32ac2b1806db0afa27c50874d474cd8576437e452da17173991540b4dd41
   mode: embedding
   modelCache:
-    persistence: Cached
+    persistence: Ephemeral
   modelRef: qwen3-embedding
-  nodeSelector:
-    kubernetes.io/hostname: ymir
   parallelSlots: 2
   probeOverrides:
     startup:
