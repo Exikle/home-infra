@@ -56,19 +56,43 @@ certificate at `10.10.99.204:8443`.
 
 The VM is `haos`. To import its disk and create the VM, follow [HAOS VM](../../nix/README.md#haos-vm).
 
-- `eth0` (`enp5s0` in HAOS) uses `br-lab` with MAC `02:48:41:4f:53:01`. It gets its LAB IPv4
-  address and default route from DHCP. IPv6 is off on this card.
+- `eth0` (`enp5s0` in HAOS) uses `br-lab` with MAC `02:48:41:4f:53:01`. Its static LAB address is
+  `10.10.99.25/24`, with gateway and DNS server `10.10.99.1`. IPv6 is automatic.
 - `eth1` (`enp6s0` in HAOS) uses `br-iot` with MAC `02:48:41:4f:53:02`. Its address is
   `10.10.152.30/24`, with no IPv4 gateway. The cluster pod owns `10.10.152.10`. IPv6 is automatic:
   the UCG supplies the IPv6 default route in its router advertisements.
 
-The fresh HAOS installation still uses DHCP on LAB. Its reserved static address is
-`10.10.99.25/24`, with gateway and DNS server `10.10.99.1`.
+This is a fresh Home Assistant installation. It runs next to the old Home Assistant in the Artemis
+cluster, which still serves `hass.dcunha.io` and `home-assistant.dcunha.io`. The new one serves
+`ha.dcunha.io` through `edge-gateway`, and its Gatus check reads `/manifest.json`.
 
 Hestia provides the `homeassistant` database for the recorder on `10.10.99.204:5432`.
 PostgreSQL allows only the VM's static LAB address to connect to this database over TCP.
 The VM and host share `br-lab`, so the database connection does not use TLS.
 The root-owned password file on hestia is `/var/lib/postgresql-secrets/homeassistant` with mode `0600`.
+The VM reads the same password from `recorder_db_url` in its `secrets.yaml`.
+
+Home Assistant trusts `X-Forwarded-For` only from `10.10.99.201` and `10.10.99.202`. These are the
+worker nodes that carried `edge-gateway` traffic when the trust was set. The gateway pods are not
+pinned to nodes. If a pod moves to another node, Home Assistant logs
+`A request from a reverse proxy was received from <ip>` and answers 400. Add that node address in
+Settings, System, Network.
+
+### Staged migration
+
+The old Home Assistant moves to the new one in stages. Each stage adds integrations to the new
+one and keeps the old one running.
+
+- Stage 0, done: HAOS with a static address, PostgreSQL recorder, `ha.dcunha.io`.
+- Stage 1, done: cloud and read-only integrations that need no pairing on a screen.
+- Stage 2, done: the three ESPHome devices. ESPHome allows more than one client, so both Home
+  Assistants connect to each device.
+- Later stages: MQTT, Matter, Thread, Zigbee, HomeKit, Frigate and the mobile app. The IoT address
+  `10.10.152.10`, Mosquitto, zigbee2mqtt and matter-server stay with the old Home Assistant until
+  those stages.
+
+Entity IDs in the new Home Assistant match the old ones for the same device. Keep them equal, so
+that the automations of the old one can move over without edits.
 
 ## Forgejo
 
