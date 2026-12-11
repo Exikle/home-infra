@@ -678,6 +678,8 @@ defaultPodOptions:
 
 Next free: `.16` / `::16`
 
+Outside Multus, the [HAOS VM on hestia](hestia.md#home-assistant-os) uses `10.10.152.30`.
+
 ### Thread / Matter context
 
 The IoT VLAN hosts the Thread mesh through three border routers:

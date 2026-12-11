@@ -113,6 +113,7 @@ directory.
 - `gpu.md`: GPUs on Artemis, including the Arc A380.
 - `hardware.md`: Artemis, workload sizing, node pinning, parts, or an unexplained stall.
 - `hermes.md`: the retired hermes-agent; only its model cost measurements still apply.
+- `hestia.md`: the standalone NixOS host, comin updates, Incus and the Home Assistant OS VM.
 - `identity-stack.md`: adding SSO with Zitadel, and the removal of the old chain.
 - `issue-tracking.md`: filing the Forgejo issue that parked work becomes.
 - `kopiur.md`: backups and restores.

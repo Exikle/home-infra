@@ -18,7 +18,7 @@ in BIOS or absent. Host management, all three Talos VMs and the Forgejo LXC shar
 cable.
 
 #2160 measured the blast radius. A single cable or port fault cuts off `talos-w-01`,
-`talos-w-02` and `talos-gpu-01` at the same time, while bare-metal `ymir` is not affected.
+`talos-w-02` and `talos-gpu-01` at the same time. Hosts outside pantheon do not use that cable.
 Software cannot fix this. Two real options exist:
 
 1. Enable the onboard NICs again in BIOS and build an `active-backup` bond. The bond drops hard
@@ -199,13 +199,14 @@ rules and no per-guest rules. So the `fwbr`/`fwpr`/`fwln` triple bridge hop give
 ## Re-running the harness
 
 A human runs this harness, with the go-ahead of the user. It is not for agents. It creates pods
-outside git (`AGENTS.md` rules 1 and 2).
+outside git (`AGENTS.md` rules 1 and 2). Replace `<bare-metal-artemis-node>` with an Artemis node
+outside pantheon. The original client ran on `ymir`, which left Artemis.
 
 ```bash
 kubectl run iperf-server-2204 --context artemis --image=docker.io/networkstatic/iperf3:latest \
   --restart=Never --overrides='{"spec":{"nodeName":"talos-gpu-01"}}' -- -s
 kubectl run iperf-client-2204 --context artemis --image=docker.io/networkstatic/iperf3:latest \
-  --restart=Never --command --overrides='{"spec":{"nodeName":"ymir"}}' -- sleep 7200
+  --restart=Never --command --overrides='{"spec":{"nodeName":"<bare-metal-artemis-node>"}}' -- sleep 7200
 kubectl exec iperf-client-2204 --context artemis -- iperf3 -c <server-pod-ip> -u -l 200 -b 522M -t 20
 kubectl delete pod iperf-server-2204 iperf-client-2204 --context artemis
 ```
