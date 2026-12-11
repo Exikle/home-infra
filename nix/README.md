@@ -10,6 +10,8 @@ To add a host, create a folder in `hosts/` and list its configuration in `flake.
 Import `modules/common` for an installed host. To share a service, add a module in `modules/services/`.
 Import it in each host that needs it. Set addresses and other host values in the host's configuration.
 
+The Forgejo module installs the GitHub theme, its page templates, and its wording. See the [theme update notes](../.agents/references/hestia.md#forgejo-theme).
+
 ## Boot the USB installer
 
 1. Write `hestia-installer.iso` to a USB stick as a disk image. This erases the stick.

@@ -58,6 +58,12 @@ The VM is `haos`. To import its disk and create the VM, follow [HAOS VM](../../n
   `10.10.152.30/24`, with no IPv4 gateway. The cluster pod owns `10.10.152.10`. IPv6 is automatic:
   the UCG supplies the IPv6 default route in its router advertisements.
 
+## Forgejo theme
+
+Forgejo uses the [GitHub theme](https://github.com/whereareiam/forgejo-github-theme) with its templates and wording.
+Update the theme when you update Forgejo. Make sure that the theme release notes name the Forgejo major version.
+Set the release version and its three hashes together in `homelab.forgejo.githubTheme`.
+
 ## Forgejo
 
 The cutover from container 105 on pantheon to hestia finished on 2026-12-11. The steps below record that move.

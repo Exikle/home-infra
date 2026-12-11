@@ -1,7 +1,11 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.homelab.forgejo;
-  forgejoThemes = import ./forgejo-themes.nix { inherit lib pkgs; };
+  customDir = config.services.forgejo.customDir;
+  githubTheme = import ./github-theme.nix {
+    inherit lib pkgs customDir;
+    release = cfg.githubTheme;
+  };
   gitSshdConfig = pkgs.writeText "sshd-git.conf" ''
     AddressFamily inet
     ListenAddress ${cfg.address}:22
@@ -39,6 +43,23 @@ in
     packageShare = lib.mkOption {
       type = lib.types.str;
       description = "NFS source for Forgejo packages.";
+    };
+    githubTheme = lib.mkOption {
+      type = lib.types.submodule {
+        options = {
+          version = lib.mkOption { type = lib.types.str; };
+          hashes = lib.mkOption { type = lib.types.attrsOf lib.types.str; };
+        };
+      };
+      default = {
+        version = "1.8.0";
+        hashes = {
+          base = "sha256-EYgoZf9nodtIvWYxbxMAZpC1nZRfMSEekmXxuaSJBqw=";
+          templates = "sha256-pPPyNojFY2xFGIU2ufcw6OPUnPlud54ZlmdXqmpsGzI=";
+          wording = "sha256-7X6wkTp5CaQiAOhl/Axm3yKwltcSGmCGwZDZqzY2v0I=";
+        };
+      };
+      description = "Pinned GitHub theme release and hashes for its three archives.";
     };
   };
 
@@ -173,8 +194,8 @@ in
           PROVIDER = "file";
         };
         ui = {
-          DEFAULT_THEME = "solarized";
-          THEMES = lib.concatStringsSep "," forgejoThemes.names;
+          DEFAULT_THEME = "github-auto";
+          THEMES = "github-auto,github-light,github-dark,github-soft-dark";
         };
         metrics.ENABLED = true;
         packages.ENABLED = true;
@@ -185,9 +206,8 @@ in
       };
     };
 
-    systemd.tmpfiles.rules = lib.mapAttrsToList (name: file:
-      "L+ /var/lib/forgejo/custom/public/assets/css/theme-${name}.css - - - - ${file}"
-    ) forgejoThemes.assets;
+    environment.etc."forgejo-github-theme".source = githubTheme;
+    systemd.tmpfiles.packages = [ githubTheme ];
 
     systemd.services = {
       forgejo-announce-address = {
@@ -201,6 +221,7 @@ in
         };
       };
       forgejo = {
+        restartTriggers = [ githubTheme ];
         requires = [ "postgresql.target" ];
         wants = [ "network-online.target" ];
         after = [ "network-online.target" ];
