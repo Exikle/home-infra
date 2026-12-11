@@ -174,8 +174,13 @@ in
     group = "git";
     stateDir = "/var/lib/forgejo";
     repositoryRoot = "/var/lib/forgejo/data/forgejo-repositories";
-    database.type = "sqlite3";
-    database.path = "/var/lib/forgejo/data/forgejo.db";
+    database = {
+      type = "postgres";
+      createDatabase = false;
+      name = "forgejo";
+      user = "forgejo";
+      socket = "/run/postgresql";
+    };
     lfs.enable = true;
     lfs.contentDir = "/var/lib/forgejo/data/lfs";
     settings = {
@@ -318,6 +323,7 @@ in
     };
     forgejo = {
       wantedBy = lib.mkForce [ ];
+      requires = [ "postgresql.target" ];
       unitConfig.ConditionPathExists = forgejoApproval;
     };
     forgejo-secrets.unitConfig.ConditionPathExists = forgejoApproval;
@@ -340,6 +346,8 @@ in
       name = "forgejo";
       ensureDBOwnership = true;
     }];
+    identMap = "forgejo git forgejo";
+    authentication = lib.mkBefore "local forgejo forgejo peer map=forgejo";
   };
 
   services.postgresqlBackup = {
