@@ -77,6 +77,7 @@
       name = "origin";
       url = "ssh://git@10.10.99.24/Exikle/home-infra.git";
       branches.main.name = "main";
+      auth.username = "git";
       auth.ssh_deploy_key_path = "/var/lib/comin/deploy-key";
       auth.ssh_known_hosts_path = "/etc/ssh/ssh_known_hosts";
     }];
