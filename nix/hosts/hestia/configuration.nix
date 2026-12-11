@@ -1,4 +1,31 @@
 { lib, pkgs, ... }:
+let
+  forgejoApproval = "/var/lib/forgejo-cutover-approved";
+  forgejoThemes = import ./forgejo-themes.nix { inherit lib pkgs; };
+  gitSshdConfig = pkgs.writeText "sshd-git.conf" ''
+    AddressFamily inet
+    ListenAddress 10.10.99.24:22
+    HostKey /var/lib/forgejo-hostkeys/ssh_host_ed25519_key
+    HostKey /var/lib/forgejo-hostkeys/ssh_host_ecdsa_key
+    HostKey /var/lib/forgejo-hostkeys/ssh_host_rsa_key
+    PidFile /run/sshd-git.pid
+    AllowUsers git
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    PermitRootLogin no
+    UsePAM yes
+    AllowTcpForwarding no
+    X11Forwarding no
+    AllowAgentForwarding no
+    AllowStreamLocalForwarding no
+    PermitTunnel no
+    PermitTTY no
+    AcceptEnv GIT_PROTOCOL
+    AuthorizedKeysFile /var/lib/forgejo/.ssh/authorized_keys
+    SetEnv PATH=${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.coreutils ]}:/run/current-system/sw/bin
+  '';
+in
 {
   imports = [
     ./disk-config.nix
@@ -44,7 +71,12 @@
       interface = "br-lab";
     };
     nameservers = [ "10.10.99.1" ];
-    firewall.interfaces."br-lab".allowedTCPPorts = [ 8443 ];
+    firewall = {
+      interfaces."br-lab".allowedTCPPorts = [ 8443 ];
+      extraInputRules = ''
+        iifname "br-lab" ip daddr 10.10.99.24 ip saddr { 10.10.99.101, 10.10.99.102, 10.10.99.103, 10.10.99.201, 10.10.99.202, 10.10.99.203 } tcp dport 3000 accept
+      '';
+    };
   };
   boot.kernel.sysctl = {
     "net.bridge.bridge-nf-call-iptables" = 0;
@@ -145,8 +177,84 @@
     lfs.enable = true;
     lfs.contentDir = "/var/lib/forgejo/data/lfs";
     settings = {
-      database.SQLITE_JOURNAL_MODE = "WAL";
+      DEFAULT = {
+        APP_NAME = "Forgejo";
+        APP_SLOGAN = "Beyond coding. We Forge.";
+      };
+      actions.LOG_RETENTION_DAYS = 90;
+      authorized_integration.ALLOWED_DOMAINS = "kritika.dcunha.io";
+      cache = {
+        ADAPTER = "twoqueue";
+        INTERVAL = 60;
+        ITEM_TTL = "16h";
+      };
+      "cron.cleanup_offline_runners".ENABLED = true;
+      "cron.delete_old_actions" = {
+        ENABLED = true;
+        OLDER_THAN = "8760h";
+      };
+      "cron.gc_lfs".ENABLED = true;
+      "cron.git_gc_repos" = {
+        ENABLED = true;
+        SCHEDULE = "@every 168h";
+        TIMEOUT = "10m";
+      };
+      "cron.update_checker".ENABLED = true;
+      database = {
+        LOG_SQL = false;
+        SQLITE_JOURNAL_MODE = "WAL";
+      };
+      federation.ENABLED = true;
+      "git.config" = {
+        "user.email" = "admin@dcunha.io";
+        "user.name" = "Forgejo";
+      };
+      indexer = {
+        ISSUE_INDEXER_TYPE = "bleve";
+        REPO_INDEXER_ENABLED = true;
+        REPO_INDEXER_TYPE = "bleve";
+      };
+      log.MODE = "console";
+      mailer.ENABLED = false;
+      "markup.sanitizer.align_div" = {
+        ELEMENT = "div";
+        ALLOW_ATTR = "align";
+        REGEXP = "^(left|right|center|justify)$";
+      };
+      "markup.sanitizer.align_p" = {
+        ELEMENT = "p";
+        ALLOW_ATTR = "align";
+        REGEXP = "^(left|right|center|justify)$";
+      };
+      oauth2_client = {
+        ENABLE_AUTO_REGISTRATION = true;
+        USERNAME = "nickname";
+      };
+      openid = {
+        ENABLE_OPENID_SIGNIN = false;
+        ENABLE_OPENID_SIGNUP = false;
+      };
+      picture = {
+        DISABLE_GRAVATAR = true;
+        ENABLE_FEDERATED_AVATAR = false;
+      };
       repository.ENABLE_PUSH_CREATE_USER = true;
+      "repository.pull-request".DEFAULT_MERGE_STYLE = "merge";
+      "repository.signing" = {
+        SIGNING_KEY = "/var/lib/forgejo/.ssh/forgejo_signing.pub";
+        SIGNING_NAME = "git.dcunha.io Instance";
+        SIGNING_EMAIL = "noreply@git.dcunha.io";
+        FORMAT = "ssh";
+        INITIAL_COMMIT = "always";
+        CRUD_ACTIONS = "pubkey, parentsigned";
+        MERGES = "always";
+        DEFAULT_TRUST_MODEL = "committer";
+      };
+      security = {
+        LOGIN_REMEMBER_DAYS = 365;
+        REVERSE_PROXY_LIMIT = 1;
+        REVERSE_PROXY_TRUSTED_PROXIES = "10.10.99.0/24";
+      };
       server = {
         APP_DATA_PATH = "/var/lib/forgejo/data";
         DISABLE_SSH = false;
@@ -158,6 +266,28 @@
         SSH_PORT = 22;
         START_SSH_SERVER = false;
       };
+      service = {
+        ALLOW_ONLY_EXTERNAL_REGISTRATION = true;
+        DEFAULT_ALLOW_CREATE_ORGANIZATION = true;
+        DEFAULT_ENABLE_TIMETRACKING = true;
+        DEFAULT_KEEP_EMAIL_PRIVATE = false;
+        DISABLE_REGISTRATION = false;
+        ENABLE_CAPTCHA = false;
+        ENABLE_NOTIFY_MAIL = false;
+        NO_REPLY_ADDRESS = "noreply.dcunha.io";
+        REGISTER_EMAIL_CONFIRM = false;
+        REQUIRE_SIGNIN_VIEW = false;
+        USERNAME_COOLDOWN_PERIOD = 7;
+      };
+      session = {
+        COOKIE_SECURE = true;
+        PROVIDER = "file";
+      };
+      ui = {
+        DEFAULT_THEME = "solarized";
+        THEMES = lib.concatStringsSep "," forgejoThemes.names;
+      };
+      webhook.ALLOWED_HOST_LIST = "external,10.10.99.0/24";
       metrics.ENABLED = true;
       packages.ENABLED = true;
     };
@@ -167,9 +297,24 @@
     };
   };
 
-  systemd.services.forgejo = {
-    wantedBy = lib.mkForce [ ];
-    unitConfig.ConditionPathExists = "/var/lib/forgejo-cutover-approved";
+  systemd.tmpfiles.rules = lib.mapAttrsToList (name: file:
+    "L+ /var/lib/forgejo/custom/public/assets/css/theme-${name}.css - - - - ${file}"
+  ) forgejoThemes.assets;
+
+  systemd.services = {
+    forgejo = {
+      wantedBy = lib.mkForce [ ];
+      unitConfig.ConditionPathExists = forgejoApproval;
+    };
+    forgejo-secrets.unitConfig.ConditionPathExists = forgejoApproval;
+    sshd-git = {
+      description = "Git-only OpenSSH for Forgejo";
+      unitConfig.ConditionPathExists = forgejoApproval;
+      serviceConfig = {
+        ExecStartPre = "${pkgs.openssh}/bin/sshd -t -f ${gitSshdConfig}";
+        ExecStart = "${pkgs.openssh}/bin/sshd -D -e -f ${gitSshdConfig}";
+      };
+    };
   };
 
   services.postgresql = {
