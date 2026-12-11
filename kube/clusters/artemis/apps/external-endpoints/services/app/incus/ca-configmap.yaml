@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/core/configmap_v1.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: incus-ca-cert
+data:
+  ca.crt: |-
+    -----BEGIN CERTIFICATE-----
+    MIIB/jCCAYOgAwIBAgIQAV1smAH3ooN5NESLTod+nzAKBggqhkjOPQQDAzAxMRkw
+    FwYDVQQKExBMaW51eCBDb250YWluZXJzMRQwEgYDVQQDDAtyb290QGhlc3RpYTAe
+    Fw0yNjEyMTEwNDU5NDhaFw0zNjEyMDgwNDU5NDhaMDExGTAXBgNVBAoTEExpbnV4
+    IENvbnRhaW5lcnMxFDASBgNVBAMMC3Jvb3RAaGVzdGlhMHYwEAYHKoZIzj0CAQYF
+    K4EEACIDYgAEDqNhT2xnO2It1e25mjNXz5l5yy44MAc6zFSBMV+Y/dca+YseCxF4
+    DsStVZJbuw9hA0W571/JayPF7psepTbDZxuM7CAYZJYu+yUm1VCoCj008Jr7S3vF
+    TJyBqdSMYt9go2AwXjAOBgNVHQ8BAf8EBAMCBaAwEwYDVR0lBAwwCgYIKwYBBQUH
+    AwEwDAYDVR0TAQH/BAIwADApBgNVHREEIjAgggZoZXN0aWGHBH8AAAGHEAAAAAAA
+    AAAAAAAAAAAAAAEwCgYIKoZIzj0EAwMDaQAwZgIxAMyNmFw4e0gf7LK29pEb6gfA
+    KDh9RjvUc5WlWjwJqfO4NQVMg7CTeb+XA9c9GMx5/AIxAOIqgUAklLumWwrprNj/
+    Llu3VeqwyUujQBEG2BGfiPHFlecyJ+Zi4IebuYv3pknARA==
+    -----END CERTIFICATE-----

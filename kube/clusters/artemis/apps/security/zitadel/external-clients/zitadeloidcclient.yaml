@@ -21,6 +21,25 @@ spec:
 apiVersion: zitadel.internal/v1alpha1
 kind: ZitadelOIDCClient
 metadata:
+  name: incus
+spec:
+  allowedUserGroups:
+    - name: app-admin
+  callbackUrls:
+    - "https://incus.dcunha.io/oidc/callback"
+  instanceRef:
+    name: zitadel
+  isPublic: true
+  logoutCallbackUrls:
+    - "https://incus.dcunha.io"
+  name: incus
+  secret:
+    name: incus-zitadel-oidc
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadeloidcclient_v1alpha1.json
+apiVersion: zitadel.internal/v1alpha1
+kind: ZitadelOIDCClient
+metadata:
   name: continuwuity
 spec:
   allowedUserGroups:

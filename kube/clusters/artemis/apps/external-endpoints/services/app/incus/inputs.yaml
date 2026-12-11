@@ -1,0 +1,18 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: incus
+  labels:
+    external-endpoint.dcunha.io/template: https
+spec:
+  type: Static
+  defaultValues:
+    name: incus
+    ip: 10.10.99.204
+    port: 8443
+    hostname: incus.dcunha.io
+    caHostname: hestia
+    caConfigMap: incus-ca-cert
+    useClientProtocol: false
