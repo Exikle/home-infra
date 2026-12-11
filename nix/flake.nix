@@ -14,16 +14,18 @@
   };
 
   outputs = { nixpkgs, comin, disko, ... }: {
-    nixosConfigurations.hestia = nixpkgs.lib.nixosSystem {
-      modules = [
-        comin.nixosModules.default
-        disko.nixosModules.disko
-        ./hosts/hestia/configuration.nix
-      ];
-    };
+    nixosConfigurations = {
+      hestia = nixpkgs.lib.nixosSystem {
+        modules = [
+          comin.nixosModules.default
+          disko.nixosModules.disko
+          ./hosts/hestia/configuration.nix
+        ];
+      };
 
-    nixosConfigurations.hestia-installer = nixpkgs.lib.nixosSystem {
-      modules = [ ./hosts/hestia-installer/configuration.nix ];
+      hestia-installer = nixpkgs.lib.nixosSystem {
+        modules = [ ./hosts/hestia-installer/configuration.nix ];
+      };
     };
   };
 }

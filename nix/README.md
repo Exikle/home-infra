@@ -2,6 +2,14 @@
 
 This flake pins the inputs to the NixOS build for hestia. The host runs no apps. Comin pulls and applies system updates from Git.
 
+## Layout
+
+`modules/` holds settings that hosts can share. `hosts/` holds each host's settings, hardware, and disks.
+
+To add a host, create a folder in `hosts/` and list its configuration in `flake.nix`.
+Import `modules/common` for an installed host. To share a service, add a module in `modules/services/`.
+Import it in each host that needs it. Set addresses and other host values in the host's configuration.
+
 ## Boot the USB installer
 
 1. Write `hestia-installer.iso` to a USB stick as a disk image. This erases the stick.
