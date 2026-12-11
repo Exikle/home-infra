@@ -234,7 +234,7 @@ run = "git worktree list"
 
 [tools]
 actionlint = "1.7.12"
-talos = "1.14.7"
+talos = "1.14.8"
 "github:home-operations/kopiur" = "0.11.5"
 opentofu = "1.13.11"
 "pypi:ansible-core" = "2.22.1"
