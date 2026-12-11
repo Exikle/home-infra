@@ -133,6 +133,45 @@
     useDefaultShell = true;
   };
 
+  services.forgejo = {
+    enable = true;
+    package = pkgs.forgejo;
+    user = "git";
+    group = "git";
+    stateDir = "/var/lib/forgejo";
+    repositoryRoot = "/var/lib/forgejo/data/forgejo-repositories";
+    database.type = "sqlite3";
+    database.path = "/var/lib/forgejo/data/forgejo.db";
+    lfs.enable = true;
+    lfs.contentDir = "/var/lib/forgejo/data/lfs";
+    settings = {
+      database.SQLITE_JOURNAL_MODE = "WAL";
+      repository.ENABLE_PUSH_CREATE_USER = true;
+      server = {
+        APP_DATA_PATH = "/var/lib/forgejo/data";
+        DISABLE_SSH = false;
+        DOMAIN = "git.dcunha.io";
+        HTTP_PORT = 3000;
+        OFFLINE_MODE = false;
+        ROOT_URL = "https://git.dcunha.io/";
+        SSH_DOMAIN = "git.dcunha.io";
+        SSH_PORT = 22;
+        START_SSH_SERVER = false;
+      };
+      metrics.ENABLED = true;
+      packages.ENABLED = true;
+    };
+    secrets = {
+      metrics.TOKEN = "/var/lib/forgejo-secrets/metrics_token";
+      security.PASSWORD_HASH_ALGO = "/var/lib/forgejo-secrets/password_hash_algo";
+    };
+  };
+
+  systemd.services.forgejo = {
+    wantedBy = lib.mkForce [ ];
+    unitConfig.ConditionPathExists = "/var/lib/forgejo-cutover-approved";
+  };
+
   services.postgresql = {
     enable = true;
     package = pkgs.postgresql_19;
