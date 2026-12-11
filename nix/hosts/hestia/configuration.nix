@@ -118,6 +118,21 @@
     };
   };
 
+  fileSystems."/var/lib/forgejo/data/packages" = {
+    device = "10.10.99.100:/mnt/atlas/forgejo-packages";
+    fsType = "nfs";
+    options = [ "nfsvers=4.2" "x-systemd.automount" "noauto" "_netdev" ];
+  };
+
+  users.groups.git.gid = 112;
+  users.users.git = {
+    isSystemUser = true;
+    uid = 103;
+    group = "git";
+    home = "/var/lib/forgejo";
+    useDefaultShell = true;
+  };
+
   services.postgresql = {
     enable = true;
     package = pkgs.postgresql_19;
