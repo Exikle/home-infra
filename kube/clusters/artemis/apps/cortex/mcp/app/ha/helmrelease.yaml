@@ -29,7 +29,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/exikle/home-assistant-mcp
-              tag: 0.3.0@sha256:3141784a7c2f4b50c86baf8d0cba139cf6be6d329b9365800c8828f7bf311f4a
+              tag: 0.3.1@sha256:d3a942bd70a8db04d346f8f18bc21679a851ccf36f90bb2c5dacf5baed0b1af9
             command:
               - ha-mcp-web
             env:
