@@ -38,12 +38,16 @@ its own folder under `kube/clusters/`. The host configuration (Ansible) and the 
 sit beside them.
 
 Artemis is the homelab cluster. It runs [Talos Linux](https://www.talos.dev/) on three
-bare-metal control planes and four workers (one with a discrete GPU). [Flux CD](https://fluxcd.io/)
+bare-metal control planes and three workers (one with a discrete GPU). [Flux CD](https://fluxcd.io/)
 reconciles it. When you push to main, the change appears in the cluster.
 
 Frostlink is one Talos node on Oracle Cloud (Ampere A1, 4 OCPU, 24 GB, ca-toronto-1). It is the
 public front door for [frostlink.dev](https://frostlink.dev) and the always-on host. Flux
 reconciles it the same way. Its rebuild runbook is `.agents/references/oci-rebuild.md`.
+
+Hestia is a NixOS host outside Kubernetes. It will run the home-automation stack, but today it
+runs no apps. Its configuration is the flake in [`nix/`](nix/README.md). Comin (a tool that
+applies a flake from Git) runs on the host and pulls that flake from `main`.
 
 ---
 
@@ -64,12 +68,14 @@ reconciles it the same way. Its rebuild runbook is `.agents/references/oci-rebui
     └── 📁 frostlink       # Same folders: apps, components, talos (one node), bootstrap
 
 📁 ansible                 # Host config for what is not in Kubernetes (see ansible/README.md)
+📁 nix                     # NixOS flake for hosts outside Kubernetes (see nix/README.md)
 📁 terraform               # OpenTofu stacks (see terraform/README.md)
 ```
 
 CI builds one Flux artifact per cluster from the repo root. So Flux on a cluster sees only
-`kube/base/`, `kube/components/` and the `apps/` and `components/` of its own cluster. You run
-`talos/`, `ansible/` and `terraform/` by hand through mise tasks.
+`kube/base/`, `kube/components/` and the `apps/` and `components/` of its own cluster. Hestia
+pulls `nix/` itself through comin. You run `talos/`, `ansible/` and `terraform/` by hand through
+mise tasks.
 
 ---
 
@@ -82,6 +88,7 @@ CI builds one Flux artifact per cluster from the repo root. So Flux on a cluster
 | 1× Proxmox VM on `pantheon` (`talos-gpu-01`)  | Virtualized                                                                                            | 32GB       | Kubernetes GPU worker (ASRock Arc A380 6GB passthrough) |
 | 1× HPE ML150 G9 (`pantheon`)                  | T-FORCE 1TB SSD                                                                                        | 192GB      | Proxmox virtualization host                             |
 | 1× Supermicro (`atlas`)                       | 3× RAIDZ2 6-wide (~41TB usable)                                                                        | 94.3GB ECC | TrueNAS SCALE, NAS and media storage                    |
+| 1× Gigabyte C246N-WU2 (`hestia`)              | 128GB SATA M.2 (btrfs)                                                                                 | 16GB       | NixOS host outside Kubernetes                           |
 
 Every Kubernetes node runs Talos Linux. The details are in `.agents/references/hardware.md`,
 which wins over this table.
