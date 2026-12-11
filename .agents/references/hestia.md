@@ -41,6 +41,10 @@ firewall allows the Incus UI on TCP `8443` from LAB only.
 Open [incus.dcunha.io](https://incus.dcunha.io) on the LAN. This address uses Artemis
 `internal-gateway` and is not public.
 
+Hestia uses [ixui](https://github.com/xlmnxp/ixui), a pre-alpha web UI by xlmnxp, pinned in
+[`nix/modules/services/incus.nix`](../../nix/modules/services/incus.nix). To restore the stock UI,
+remove the `ui.package` assignment from that file.
+
 The gateway verifies the connection to hestia with the self-signed certificate in ConfigMap
 `incus-ca-cert`. If Incus regenerates `server.crt`, replace the certificate in that ConfigMap.
 
