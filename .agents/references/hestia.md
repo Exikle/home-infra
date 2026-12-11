@@ -87,6 +87,9 @@ one and keeps the old one running.
 - Stage 1, done: cloud and read-only integrations that need no pairing on a screen.
 - Stage 2, done: the three ESPHome devices. ESPHome allows more than one client, so both Home
   Assistants connect to each device.
+- ESPHome dashboard: the ESPHome Device Builder add-on on the VM is now the dashboard. It reads
+  `/mnt/data/supervisor/homeassistant/esphome`. The `esphome` app in the cluster stays until the
+  retire stage.
 - Later stages: MQTT, Matter, Thread, Zigbee, HomeKit, Frigate and the mobile app. The IoT address
   `10.10.152.10`, Mosquitto, zigbee2mqtt and matter-server stay with the old Home Assistant until
   those stages.
