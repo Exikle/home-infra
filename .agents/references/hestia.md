@@ -248,6 +248,71 @@ Hestia now runs package cleanup on the midnight schedule, not at startup.
 6. Resume the runners and Renovate after comin fetches from container 105.
 7. Keep the Ansible role and container 105 as the rollback path until two weeks after cutover.
 
+### Move the database to PostgreSQL
+
+Forgejo has no supported SQLite to PostgreSQL path. `forgejo dump --database postgres` only picks the SQL syntax of the dump.
+The script [`to-postgres.sh`](../../nix/hosts/hestia/forgejo-cutover/to-postgres.sh) uses `forgejo migrate` to create the schema and pgloader 3.6.9 to load data only.
+The SQLite file at `/var/lib/forgejo/data/forgejo.db` is never changed. It stays in place as the rollback.
+
+The script takes one argument:
+
+- `rehearsal` writes to the scratch database `forgejo_rehearsal`. It drops and recreates that database. Forgejo must be running and keeps serving.
+- `final` writes to the empty database `forgejo`. Forgejo and Git SSH must be stopped. The script refuses to run otherwise.
+
+Both modes take a consistent snapshot with the SQLite backup API. They run `forgejo migrate` and `doctor check --all` with the temporary configuration `PrivateNetwork=yes`, so neither touches the network.
+The script also checks that the target has 131 tables, the same index and constraint counts after the load, and that every sequence is above the highest id of its table.
+It fails on any row count or id sum difference that is not listed below.
+
+Copy the script to hestia, make sure that the hashes match, then run it as root:
+
+```sh
+sha256sum nix/hosts/hestia/forgejo-cutover/to-postgres.sh
+scp nix/hosts/hestia/forgejo-cutover/to-postgres.sh exikle@10.10.99.204:/tmp/to-postgres.sh
+ssh exikle@10.10.99.204 'sha256sum /tmp/to-postgres.sh'
+```
+
+```sh
+sudo systemd-run --unit=forgejo-pg-convert --collect --quiet -p RuntimeMaxSec=2400 \
+  -p Environment=PATH=/run/current-system/sw/bin:/run/wrappers/bin \
+  -p Environment=EXPECTED_SHA256=<sha256 of the script> \
+  -p StandardOutput=file:/tmp/forgejo-pg-convert.out -p StandardError=file:/tmp/forgejo-pg-convert.out \
+  /run/current-system/sw/bin/nix shell nixpkgs#pgloader nixpkgs#sqlite nixpkgs#python3 nixpkgs#zstd \
+  --command /run/current-system/sw/bin/bash /tmp/to-postgres.sh rehearsal
+```
+
+Replace `rehearsal` with `final` during the outage, after `systemctl stop forgejo.service sshd-git.service`.
+Read `/tmp/forgejo-pg-convert.out`. Stop unless it contains `CONVERSION COMPLETE` and `unexpected differences: 0`.
+The `doctor` step prints errors for `authorized_keys`. They are also present when the same check runs against the SQLite copy, because the temporary work path holds the copied file. Compare against the SQLite baseline that the script prints.
+Do not start Forgejo on PostgreSQL if anything else differs.
+
+pgloader 3.6.9 from nixpkgs has a fixed 1 GiB heap by default, and it hangs when the heap runs out. The script passes `--dynamic-space-size 6144`. Do not remove it.
+
+#### What the script leaves out
+
+- `lost_and_found` is the output of a SQLite `.recover` run on a damaged database. Forgejo never uses it, and the source of 17.0.2 does not mention it. CT 105's backup of 2026-08-30 already holds all 74,523 rows. They are old Actions records (tasks, steps and outputs). The IDs of these records are not in the current tables. The script exports the table with `.dump` and checks that a throwaway restore returns the same row count.
+- `sqlite_stat1` is SQLite's own statistics table. PostgreSQL has no matching table.
+- `action_run_job` rows 292 and 298 are corrupt. They hold bytes that are not valid UTF-8 and nonsense numbers. pgloader stops on them. They are in every backup back to 2026-10-18. No task refers to them. The script deletes exactly these two ids from a copy (`load.db`), after it checks that they still have the expected run and status. It does not change the snapshot. The two jobs belong to runs 95 and 96 of `Exikle/home-infra`. The UI shows these as runs #85 (`flux-local.yaml`) and #86 (`image-pull.yaml`), created on 2026-05-20 for the Renovate update of image `ghcr.io/renovatebot/renovate` from 43.186.7 to 43.186.8. After the switch, open both runs in the UI. Each run shows one job fewer than before.
+
+The row count check allows only one difference: `action_run_job` has two rows fewer, and its id sum is lower by 590.
+Two other `action_run_job` rows (ids 24 and 25) already point at runs that do not exist. This is the same in the SQLite snapshot, and the script expects it.
+
+#### Private copies
+
+The script writes both files to `/var/lib/forgejo-source-reference/` in `final` mode, with a timestamp in the name (root, mode 0600). In `rehearsal` mode it writes them to its temporary folder and deletes them. Record the sha256 sums that it prints.
+
+| File                                              | sha256                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------ |
+| `lost_and_found-2026-12-11T172542Z.sql.zst`       | `94d9870c98aa969244a03795d93d62a3ad3afb51880c2f483423166cecfc074f` |
+| `forgejo-pre-postgres-2026-12-11T172542Z.sqlite3` | `11df240e963dee03d43e9361f092a9be82de2da52f7ee3f7af74f6d6d1740be1` |
+
+These two files come from the first preparation run. The `.sql.zst` sum is the same in every run because the table does not change. The full snapshot differs on each run.
+Keep both files until two weeks after the switch.
+
+#### Duration of the rehearsal
+
+The script took 88 s in total on 2026-12-11 with Forgejo running. The part that matters during the outage is 50 s: snapshot, export, migrate, load, sequences and checks. The two `doctor` runs take 38 s more. A snapshot of a database that Forgejo is not writing to takes about 3 s.
+Plan an outage of five minutes for the conversion, plus the time to apply the new Nix generation and to run the checks.
+
 ## Test and land a network change
 
 Before a network test, arm a reboot timer on hestia:
