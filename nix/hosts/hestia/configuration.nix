@@ -44,6 +44,9 @@
     };
     nameservers = [ "10.10.99.1" ];
     firewall.interfaces."br-lab".allowedTCPPorts = [ 8443 ];
+    firewall.extraReversePathFilterRules = ''
+      iifname { "br-iot", "eno1.1152" } accept
+    '';
   };
   systemd.network.networks."40-eno1".networkConfig = {
     IPv6AcceptRA = false;
