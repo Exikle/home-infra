@@ -25,4 +25,20 @@
   "ansible-galaxy": {
     managerFilePatterns: ["ansible/requirements.yml"],
   },
+  nix: {
+    enabled: true,
+    managerFilePatterns: ["nix/flake.nix"],
+    lockFileMaintenance: {
+      enabled: true,
+      schedule: ["* 0-3 * * 1"],
+      branchTopic: "nix-lock-file-maintenance",
+    },
+  },
+  packageRules: [
+    {
+      matchManagers: ["nix"],
+      automerge: false,
+      prBodyNotes: ["> **Merge by hand.** Comin deploys this update to hestia."],
+    },
+  ],
 }
