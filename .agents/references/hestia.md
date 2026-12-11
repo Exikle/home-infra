@@ -90,7 +90,11 @@ one and keeps the old one running.
 - ESPHome dashboard: the ESPHome Device Builder add-on on the VM is now the dashboard. It reads
   `/mnt/data/supervisor/homeassistant/esphome`. The `esphome` app in the cluster stays until the
   retire stage.
-- Later stages: MQTT, Matter, Thread, Zigbee, HomeKit, Frigate and the mobile app. The IoT address
+- Stage 3, done: MQTT. The new Home Assistant is a second client of the cluster Mosquitto at
+  `10.10.99.96:1883`, with no login. It reads the zigbee2mqtt devices through that broker, and
+  zigbee2mqtt and Mosquitto did not change. Zigbee stays on the cluster Mosquitto until the retire
+  stage.
+- Later stages: Matter, Thread, HomeKit, Frigate and the mobile app. The IoT address
   `10.10.152.10`, Mosquitto, zigbee2mqtt and matter-server stay with the old Home Assistant until
   those stages.
 
