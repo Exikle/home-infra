@@ -189,6 +189,7 @@ in
         ITEM_TTL = "16h";
       };
       "cron.cleanup_offline_runners".ENABLED = true;
+      "cron.cleanup_packages" = { RUN_AT_START = false; };
       "cron.delete_old_actions" = {
         ENABLED = true;
         OLDER_THAN = "8760h";
