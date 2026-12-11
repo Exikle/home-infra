@@ -14,11 +14,6 @@ spec:
       request:
         remove:
           - x-api-key
-    rateLimit:
-      local:
-        - key: apiKey.user_id
-          tokens: 100000000
-          unit: Hours
     retry:
       attempts: 2
       backoff: 1s

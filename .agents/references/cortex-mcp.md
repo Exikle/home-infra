@@ -109,9 +109,9 @@ and the MCP spec permits that.
 
 ### One replica, on purpose
 
-`agentgatewayparameters.yaml` sets one replica. The token rate limit of each key
-(`models/agentgatewaypolicy.yaml`, `rateLimit.local`) is counted in each replica. A second replica
-doubles the limit of every key. Do not scale it, and do not add an HPA.
+`agentgatewayparameters.yaml` sets one replica. The models route has no token rate limit since
+2026-12-11: it froze agents for up to 23 minutes. Each plan's own limit and the lane failover
+handle limits instead.
 
 ### The forgejo allow-list
 
