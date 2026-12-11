@@ -28,6 +28,11 @@
     };
   };
 
+  systemd.services.sshd = {
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
+  };
+
   services.btrfs.autoScrub.enable = true;
   services.tailscale.enable = true;
 }
