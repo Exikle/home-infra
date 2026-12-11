@@ -41,6 +41,7 @@ spec:
         selfScrapeInterval: 10s
       persistentVolume:
         enabled: true
+        size: 50Gi
         storageClassName: miroir
       resources:
         requests:
