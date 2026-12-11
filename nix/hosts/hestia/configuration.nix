@@ -2,8 +2,10 @@ let
   adminAddress = "10.10.99.204";
   forgejoAddress = "10.10.99.24";
   forgejoDomain = "git.dcunha.io";
+  haosSource = "10.10.99.25/32";
   labBridge = "br-lab";
 in
+{ lib, ... }:
 {
   imports = [
     ./disk-config.nix
@@ -49,6 +51,7 @@ in
       interfaces.${labBridge}.allowedTCPPorts = [ 8443 ];
       extraInputRules = ''
         iifname "${labBridge}" ip daddr ${forgejoAddress} ip saddr { 10.10.99.101, 10.10.99.102, 10.10.99.103, 10.10.99.201, 10.10.99.202, 10.10.99.203 } tcp dport 3000 accept
+        iifname "${labBridge}" ip daddr ${adminAddress} ip saddr ${haosSource} tcp dport 5432 accept
       '';
     };
   };
@@ -90,8 +93,14 @@ in
     };
   };
 
-  services.postgresql.enable = true;
-  homelab.postgresql.appDatabases.forgejo = "git";
+  services.postgresql = {
+    enable = true;
+    settings.listen_addresses = lib.mkForce adminAddress;
+  };
+  homelab.postgresql = {
+    appDatabases.forgejo = "git";
+    networkClients.homeassistant = haosSource;
+  };
 
   programs.ssh.knownHosts.${forgejoDomain} = {
     hostNames = [ forgejoDomain forgejoAddress ];

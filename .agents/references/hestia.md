@@ -62,6 +62,14 @@ The VM is `haos`. To import its disk and create the VM, follow [HAOS VM](../../n
   `10.10.152.30/24`, with no IPv4 gateway. The cluster pod owns `10.10.152.10`. IPv6 is automatic:
   the UCG supplies the IPv6 default route in its router advertisements.
 
+The fresh HAOS installation still uses DHCP on LAB. Its reserved static address is
+`10.10.99.25/24`, with gateway and DNS server `10.10.99.1`.
+
+Hestia provides the `homeassistant` database for the recorder on `10.10.99.204:5432`.
+PostgreSQL allows only the VM's static LAB address to connect to this database over TCP.
+The VM and host share `br-lab`, so the database connection does not use TLS.
+The root-owned password file on hestia is `/var/lib/postgresql-secrets/homeassistant` with mode `0600`.
+
 ## Forgejo
 
 ### Current state

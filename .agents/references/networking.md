@@ -188,6 +188,9 @@ an external hostname. `AGENTS.md` rule 5 is the home for that rule, and it wins.
 | 1088 | TST  | 192.168.88.0/24 | none                    | Testing                                                    |
 | 1    | LAN  | 192.168.1.0/24  | none                    | Native/untagged on the UCG and CRS309 uplinks and pantheon |
 
+LAB DHCP uses `.50` to `.70`. Cilium uses `.71` to `.99` for service addresses. The
+[HAOS VM on hestia](hestia.md#home-assistant-os) reserves `10.10.99.25`.
+
 Not a VLAN: the WireGuard server `10.10.2.0/24` on the UCG. Wi-Fi:
 `SGxAP` → HME, `SGxGuest` → GST, `SGxIoT` → IOT.
 
