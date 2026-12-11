@@ -156,7 +156,6 @@ run = '''
 case "$usage_node" in
     *-cp-*) echo "controlplane" ;;
     *-gpu-*) echo "gpu" ;;
-    ymir) echo "metal" ;;
     *) echo "worker" ;;
 esac
 '''
