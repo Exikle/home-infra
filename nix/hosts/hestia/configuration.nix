@@ -44,9 +44,11 @@
     };
     nameservers = [ "10.10.99.1" ];
     firewall.interfaces."br-lab".allowedTCPPorts = [ 8443 ];
-    firewall.extraReversePathFilterRules = ''
-      iifname { "br-iot", "eno1.1152" } accept
-    '';
+  };
+  boot.kernel.sysctl = {
+    "net.bridge.bridge-nf-call-iptables" = 0;
+    "net.bridge.bridge-nf-call-ip6tables" = 0;
+    "net.bridge.bridge-nf-call-arptables" = 0;
   };
   systemd.network.networks."40-eno1".networkConfig = {
     IPv6AcceptRA = false;
