@@ -11,7 +11,7 @@ resource "truenas_dataset" "media" {
 resource "truenas_dataset" "backups" {
   name        = "atlas/backups"
   type        = "filesystem"
-  compression = "lz4"
+  compression = "inherit"
 }
 
 resource "truenas_dataset" "kopiur" {
@@ -22,6 +22,12 @@ resource "truenas_dataset" "kopiur" {
 
 resource "truenas_dataset" "frigate" {
   name        = "atlas/frigate"
+  type        = "filesystem"
+  compression = "inherit"
+}
+
+resource "truenas_dataset" "forgejo_packages" {
+  name        = "atlas/forgejo-packages"
   type        = "filesystem"
   compression = "lz4"
 }

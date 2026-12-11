@@ -1,8 +1,8 @@
-# mapall_user/group is `kubernetes` (uid 1000) on every share — the cluster is the
-# only consumer, and kopiur's mover identity depends on it. Changing it breaks
-# on-disk ownership for every app that mounts these.
+# On cluster shares, mapall_user/group is `kubernetes` (uid 1000).
+# Kopiur's mover identity depends on it. Changing it breaks on-disk ownership
+# for apps that mount these shares.
 #
-# Exports are limited to LAB. Every client is a Talos node mounting from its own LAB
+# Cluster exports are limited to LAB. Each Talos node mounts from its own LAB
 # address (verified 2026-09-23 from atlas's established :2049 connections), and
 # 10.10.0.0/16 also covered the Guest and IoT VLANs.
 
@@ -34,6 +34,17 @@ resource "truenas_nfs_share" "kopiur" {
   networks     = local.nfs_networks
   mapall_user  = "kubernetes"
   mapall_group = "kubernetes"
+}
+
+resource "truenas_nfs_share" "forgejo_packages" {
+  path          = "/mnt/atlas/forgejo-packages"
+  comment       = "Forgejo packages on hestia"
+  enabled       = true
+  networks      = ["10.10.99.204/32"]
+  maproot_user  = "root"
+  maproot_group = "root"
+
+  depends_on = [truenas_dataset.forgejo_packages]
 }
 
 resource "truenas_nfs_share" "renovate_cache" {
