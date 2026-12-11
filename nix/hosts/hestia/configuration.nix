@@ -62,10 +62,10 @@ in
     };
     bridges."br-lab".interfaces = [ "eno1.1099" ];
     bridges."br-iot".interfaces = [ "eno1.1152" ];
-    interfaces."br-lab".ipv4.addresses = [{
-      address = "10.10.99.204";
-      prefixLength = 24;
-    }];
+    interfaces."br-lab".ipv4.addresses = [
+      { address = "10.10.99.204"; prefixLength = 24; }
+      { address = "10.10.99.24"; prefixLength = 24; }
+    ];
     defaultGateway = {
       address = "10.10.99.1";
       interface = "br-lab";
@@ -142,7 +142,9 @@ in
 
   services.openssh = {
     enable = true;
+    listenAddresses = [{ addr = "10.10.99.204"; port = 22; }];
     settings = {
+      DenyUsers = [ "git" ];
       AuthenticationMethods = "publickey";
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
@@ -260,6 +262,7 @@ in
         APP_DATA_PATH = "/var/lib/forgejo/data";
         DISABLE_SSH = false;
         DOMAIN = "git.dcunha.io";
+        HTTP_ADDR = "10.10.99.24";
         HTTP_PORT = 3000;
         OFFLINE_MODE = false;
         ROOT_URL = "https://git.dcunha.io/";
@@ -303,6 +306,16 @@ in
   ) forgejoThemes.assets;
 
   systemd.services = {
+    forgejo-announce-address = {
+      description = "Announce the Forgejo address on the LAB network";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.iputils}/bin/arping -U -c 3 -I br-lab -s 10.10.99.24 10.10.99.24";
+      };
+    };
     forgejo = {
       wantedBy = lib.mkForce [ ];
       unitConfig.ConditionPathExists = forgejoApproval;
