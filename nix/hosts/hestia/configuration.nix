@@ -80,6 +80,8 @@
     ui.enable = true;
     preseed = {
       config."core.https_address" = "[::]:8443";
+      config."oidc.issuer" = "https://sso.dcunha.io";
+      config."oidc.client.id" = "403495345817912128";
       storage_pools = [{
         name = "default";
         driver = "btrfs";
