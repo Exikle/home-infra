@@ -23,28 +23,77 @@
     hostName = "hestia";
     useDHCP = false;
     useNetworkd = true;
+    nftables.enable = true;
     vlans."eno1.1099" = {
       id = 1099;
       interface = "eno1";
     };
-    interfaces."eno1.1099".ipv4.addresses = [{
+    vlans."eno1.1152" = {
+      id = 1152;
+      interface = "eno1";
+    };
+    bridges."br-lab".interfaces = [ "eno1.1099" ];
+    bridges."br-iot".interfaces = [ "eno1.1152" ];
+    interfaces."br-lab".ipv4.addresses = [{
       address = "10.10.99.204";
       prefixLength = 24;
     }];
     defaultGateway = {
       address = "10.10.99.1";
-      interface = "eno1.1099";
+      interface = "br-lab";
     };
     nameservers = [ "10.10.99.1" ];
+    firewall.interfaces."br-lab".allowedTCPPorts = [ 8443 ];
   };
   systemd.network.networks."40-eno1".networkConfig = {
     IPv6AcceptRA = false;
     LinkLocalAddressing = "no";
   };
+  systemd.network.networks."40-br-lab".ipv6AcceptRAConfig.UseDNS = false;
+  systemd.network.networks."40-eno1.1099".networkConfig = {
+    IPv6AcceptRA = false;
+    LinkLocalAddressing = "no";
+  };
+  systemd.network.networks."40-eno1.1152" = {
+    networkConfig = {
+      IPv6AcceptRA = false;
+      LinkLocalAddressing = "no";
+    };
+    linkConfig.RequiredForOnline = "no";
+  };
+  systemd.network.networks."40-br-iot" = {
+    matchConfig.Name = "br-iot";
+    networkConfig = {
+      IPv6AcceptRA = false;
+      LinkLocalAddressing = "no";
+    };
+    linkConfig.RequiredForOnline = "no";
+  };
+
+  virtualisation.incus = {
+    enable = true;
+    ui.enable = true;
+    preseed = {
+      config."core.https_address" = "[::]:8443";
+      storage_pools = [{
+        name = "default";
+        driver = "btrfs";
+        config.source = "/var/lib/incus/storage-pools/default";
+      }];
+      profiles = [{
+        name = "default";
+        devices.root = {
+          path = "/";
+          pool = "default";
+          type = "disk";
+        };
+      }];
+    };
+  };
 
   users.users.exikle = {
     isNormalUser = true;
-    extraGroups = [ "wheel" ];
+    extraGroups = [ "wheel" "incus-admin" ];
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEBUi7VNoe7FM+UZclUnPidc94GKejxzgadCfAbuFDtR"
     ];
