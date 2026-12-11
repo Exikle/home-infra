@@ -72,11 +72,11 @@ The VM and host share `br-lab`, so the database connection does not use TLS.
 The root-owned password file on hestia is `/var/lib/postgresql-secrets/homeassistant` with mode `0600`.
 The VM reads the same password from `recorder_db_url` in its `secrets.yaml`.
 
-Home Assistant trusts `X-Forwarded-For` only from `10.10.99.201` and `10.10.99.202`. These are the
-worker nodes that carried `edge-gateway` traffic when the trust was set. The gateway pods are not
-pinned to nodes. If a pod moves to another node, Home Assistant logs
-`A request from a reverse proxy was received from <ip>` and answers 400. Add that node address in
-Settings, System, Network.
+Home Assistant trusts `X-Forwarded-For` from all six Artemis node addresses, `10.10.99.101`,
+`.102`, `.103`, `.201`, `.202` and `.203`. `edge-gateway` can run on any node, and a request from
+a node that is not on the list gets a 400 answer. Add the address of each new node in Settings,
+System, Network. Home Assistant logs `A request from a reverse proxy was received from <ip>` when
+a node is missing.
 
 ### Staged migration
 
