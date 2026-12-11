@@ -64,7 +64,10 @@
   services.btrfs.autoScrub.enable = true;
   services.tailscale.enable = true;
 
-  programs.ssh.knownHosts."git.dcunha.io".publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIENsylRvLHensFKSdMwiVL5JcyerrLMy/ifvd1J2VHgE";
+  programs.ssh.knownHosts."git.dcunha.io" = {
+    hostNames = [ "git.dcunha.io" "10.10.99.24" ];
+    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIENsylRvLHensFKSdMwiVL5JcyerrLMy/ifvd1J2VHgE";
+  };
 
   services.comin = {
     enable = true;
@@ -72,7 +75,7 @@
     repositorySubdir = "nix";
     remotes = [{
       name = "origin";
-      url = "ssh://git@git.dcunha.io/Exikle/home-infra.git";
+      url = "ssh://git@10.10.99.24/Exikle/home-infra.git";
       branches.main.name = "main";
       auth.ssh_deploy_key_path = "/var/lib/comin/deploy-key";
       auth.ssh_known_hosts_path = "/etc/ssh/ssh_known_hosts";
