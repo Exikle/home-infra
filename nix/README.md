@@ -45,3 +45,60 @@ Make sure that `main` contains the final disk, hardware and boot configuration b
 5. Run `sudo journalctl -u comin -b` on hestia. Make sure that comin can fetch `main` from Forgejo.
 
 Keep the private key off Git and out of the installer image. Comin verifies the pinned Forgejo host key and reads the `hestia` configuration from `nix/`. It applies updates from `main`. Its default branch for tests is `testing-hestia`.
+
+## HAOS VM
+
+Hestia runs Incus with two host bridges. The bridge `br-lab` joins VLAN 1099 and holds the address of hestia. The bridge `br-iot` joins VLAN 1152 and has no address, so the host does not answer on the IoT network. The VM attaches to both bridges. Run these commands on hestia as `exikle`.
+
+1. Download the Home Assistant OS image for x86-64 VMs and its checksum file. Replace `18.4` with the release that you want.
+
+    ```sh
+    mkdir -p /var/tmp/haos && cd /var/tmp/haos
+    curl -fLO https://github.com/home-assistant/operating-system/releases/download/18.4/haos_ova-18.4.qcow2.xz
+    curl -fLO https://github.com/home-assistant/operating-system/releases/download/18.4/SHA256SUMS
+    sha256sum -c --ignore-missing SHA256SUMS
+    xz -dk haos_ova-18.4.qcow2.xz
+    ```
+
+2. Import the qcow2 file as an Incus VM image. Incus reads a split image: a metadata tarball and a qcow2 root disk.
+
+    ```sh
+    printf 'architecture: x86_64\ncreation_date: %s\nproperties:\n  os: HAOS\n  release: "18.4"\n' "$(date +%s)" > metadata.yaml
+    tar -cJf metadata.tar.xz metadata.yaml
+    incus image import metadata.tar.xz haos_ova-18.4.qcow2 --alias haos-18.4
+    ```
+
+3. Create the VM with 2 vCPUs, 4 GiB of memory, a 32 GiB root disk and Secure Boot off.
+
+    ```sh
+    incus init haos-18.4 haos --vm -c limits.cpu=2 -c limits.memory=4GiB -c security.secureboot=false -d root,size=32GiB
+    ```
+
+4. Add the two network cards with fixed MAC addresses.
+
+    ```sh
+    incus config device add haos eth0 nic nictype=bridged parent=br-lab hwaddr=02:48:41:4f:53:01 name=eth0
+    incus config device add haos eth1 nic nictype=bridged parent=br-iot hwaddr=02:48:41:4f:53:02 name=eth1
+    ```
+
+5. Start the VM and delete the large files.
+
+    ```sh
+    incus start haos
+    rm /var/tmp/haos/haos_ova-18.4.qcow2
+    ```
+
+6. Find the LAB address. The VM answers with its MAC address `02:48:41:4f:53:01` on `br-lab`. Run `sudo tcpdump -i br-lab -n -e -c 5 ether host 02:48:41:4f:53:01` on hestia and read the `10.10.99.x` address.
+
+7. Open `http://<lab-address>:8123/` from another host on the LAB network. The server redirects to the onboarding page. Do not finish onboarding until you move the data that you want to keep.
+
+Set the VM networks in the HAOS CLI. Run `incus console haos`, log in as `root`, and run these commands. Press `ctrl+a` then `q` to leave the console.
+
+```sh
+ha network update enp5s0 --ipv4-method auto --ipv6-method disabled
+ha network update enp6s0 --ipv4-method static --ipv4-address 10.10.152.30/24 --ipv6-method auto
+```
+
+The card `enp5s0` is `eth0` on `br-lab`. It gets its address from DHCP and holds the default route. The card `enp6s0` is `eth1` on `br-iot`. It has a fixed address and no gateway.
+
+Hestia does not answer on the IoT network, so a ping from hestia to the IoT address of the VM fails by design. Test it from another host that can reach VLAN 1152.
