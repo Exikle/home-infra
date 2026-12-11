@@ -1,7 +1,6 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.homelab.forgejo;
-  forgejoApproval = "/var/lib/forgejo-cutover-approved";
   forgejoThemes = import ./forgejo-themes.nix { inherit lib pkgs; };
   gitSshdConfig = pkgs.writeText "sshd-git.conf" ''
     AddressFamily inet
@@ -100,10 +99,7 @@ in
           TIMEOUT = "10m";
         };
         "cron.update_checker".ENABLED = true;
-        database = {
-          LOG_SQL = false;
-          SQLITE_JOURNAL_MODE = "WAL";
-        };
+        database.LOG_SQL = false;
         federation.ENABLED = true;
         "git.config" = {
           "user.name" = "Forgejo";
@@ -205,17 +201,20 @@ in
         };
       };
       forgejo = {
-        wantedBy = lib.mkForce [ ];
         requires = [ "postgresql.target" ];
-        unitConfig.ConditionPathExists = forgejoApproval;
+        wants = [ "network-online.target" ];
+        after = [ "network-online.target" ];
       };
-      forgejo-secrets.unitConfig.ConditionPathExists = forgejoApproval;
       sshd-git = {
         description = "Git-only OpenSSH for Forgejo";
-        unitConfig.ConditionPathExists = forgejoApproval;
+        wantedBy = [ "multi-user.target" ];
+        wants = [ "network-online.target" ];
+        after = [ "network-online.target" ];
         serviceConfig = {
           ExecStartPre = "${pkgs.openssh}/bin/sshd -t -f ${gitSshdConfig}";
           ExecStart = "${pkgs.openssh}/bin/sshd -D -e -f ${gitSshdConfig}";
+          Restart = "on-failure";
+          RestartSec = "5s";
         };
       };
     };

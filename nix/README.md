@@ -1,6 +1,6 @@
 # NixOS on hestia
 
-This flake pins the inputs to the NixOS build for hestia. The host runs no apps. Comin pulls and applies system updates from Git.
+This flake pins the inputs to the NixOS build for hestia. Hestia runs Forgejo on PostgreSQL and hosts the Home Assistant OS VM in Incus. See the [operations guide](../.agents/references/hestia.md). Comin pulls and applies system updates from Git.
 
 ## Layout
 

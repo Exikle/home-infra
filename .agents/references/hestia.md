@@ -60,8 +60,8 @@ The VM is `haos`. To import its disk and create the VM, follow [HAOS VM](../../n
 
 ## Forgejo
 
-This procedure moves Forgejo from container 105 on pantheon to hestia. It keeps the address, URLs,
-`git` user, and SSH host keys. Do not run these steps during preparation.
+The cutover from container 105 on pantheon to hestia finished on 2026-12-11. The steps below record that move.
+The boot fix removed the approval marker requirement. Forgejo and Git SSH now start at boot without the marker.
 
 ### Before the outage
 
@@ -366,7 +366,7 @@ The switch restarts PostgreSQL once. This does not change any data. The restart 
     sudo systemd-run --wait --unit=hestia-forgejo-postgres-switch "$new/bin/switch-to-configuration" switch
     ```
 
-    `switch-to-configuration` restarts PostgreSQL. It does not start Forgejo or Git SSH, because both are stopped and `forgejo.service` is not wanted by `multi-user.target`. Check this:
+    During the cutover, `switch-to-configuration` restarted PostgreSQL but did not start Forgejo or Git SSH. The boot fix now enables both services in `multi-user.target`. This was the cutover check:
 
     ```sh
     systemctl is-active postgresql.service forgejo.service sshd-git.service
