@@ -430,6 +430,7 @@ forgejo_packages:
   - git
   - openssh-server
   - python3
+  - rsync
   - sqlite3
 
 # The updater copies the database here before swapping the binary, and keeps the newest few.
