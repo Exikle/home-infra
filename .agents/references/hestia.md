@@ -79,8 +79,7 @@ This procedure moves Forgejo from container 105 on pantheon to hestia. It keeps 
    Comin cannot fetch from `.24` while both Forgejo instances are offline.
    Compare the rendered configuration with the source reference. Carry over login, registration, and signing settings.
    Set the instance signing key path to the copied key under `/var/lib/forgejo/.ssh`.
-8. The lead notifies all active Paseo sessions before and after the move. Ask them to re-push after service resumes.
-9. Pause Forgejo runners and Renovate. Wait for running jobs and Git writes to finish.
+8. Pause Forgejo runners and Renovate. Wait for running jobs and Git writes to finish.
 
 ### Prepare the activation and copy
 
@@ -98,7 +97,17 @@ ssh -A -S none -o BatchMode=yes -o StrictHostKeyChecking=yes exikle@10.10.99.204
   'sudo -n --preserve-env=SSH_AUTH_SOCK ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/ssh_known_hosts root@10.10.99.24 hostname'
 ```
 
+Install `copy.sh` and `verify.sh` from [`nix/hosts/hestia/forgejo-cutover/`](../../nix/hosts/hestia/forgejo-cutover/)
+under `/var/lib/forgejo-source-reference/` on hestia. Set owner `root` and mode `0700`.
+Rehearse from Arcana with the same commands as below, with `--rehearsal` on both scripts.
+Keep container 105 live. Keep Forgejo and Git SSH inactive on hestia.
+The rehearsal copies repos and packages but writes SQLite to `forgejo.db-rehearsal`.
+If a live push changes refs during the rehearsal, review the diff and repeat the copy and verification.
+The rehearsal reports differences in database row counts. The final copy requires those counts to match.
+
 ### Move the service
+
+The lead notifies all active Paseo sessions before you stop Forgejo.
 
 From Arcana, stop Forgejo on container 105. Keep the container reachable for the copy.
 
@@ -106,52 +115,20 @@ From Arcana, stop Forgejo on container 105. Keep the container reachable for the
 ssh root@10.10.99.24 'systemctl stop forgejo.service && test "$(systemctl show forgejo.service -p ActiveState --value)" = inactive'
 ```
 
-From Arcana, use the same SSH transport for the final copy. Stop if any command fails.
-This leaves the seed files, managed styles, and generated configuration on hestia intact.
-The SQLite backup API copies committed data into a separate file without copying the WAL.
+From Arcana, run the installed copy script. Stop unless it exits zero and ends with `COPY COMPLETE`.
+The script logs the commands and transfer totals on hestia in `cutover-copy-*.log` under the source reference directory.
 
-```bash
-ssh -A -S none -o BatchMode=yes -o StrictHostKeyChecking=yes exikle@10.10.99.204 \
-  'sudo -n --preserve-env=SSH_AUTH_SOCK bash -se' <<'BASH'
-set -euo pipefail
-umask 077
-for unit in forgejo forgejo-secrets sshd-git; do
-  test "$(systemctl show "$unit" -p ActiveState --value)" = inactive
-done
-test ! -e /var/lib/forgejo-cutover-approved
-state=/var/lib/forgejo
-reference=/var/lib/forgejo-source-reference
-packages=$state/data/packages
-stat "$packages/." >/dev/null
-test "$(findmnt -n -t nfs,nfs4 -M "$packages" -o SOURCE)" = 10.10.99.100:/mnt/atlas/forgejo-packages
-src=root@10.10.99.24
-transport=(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/ssh_known_hosts)
-rs=(rsync -aHAX --numeric-ids -e "${transport[*]}")
-"${transport[@]}" "$src" 'test "$(systemctl show forgejo.service -p ActiveState --value)" = inactive'
-"${rs[@]}" --delete --exclude=/backups --exclude=/data/repo-archive \
-  --exclude=/data/forgejo.db --exclude='/data/forgejo.db-*' --exclude=/data/packages \
-  --exclude=/custom/conf --exclude=/.ssh \
-  --exclude='/custom/public/assets/css/theme-anthracite*.css' \
-  --exclude='/custom/public/assets/css/theme-solarized*.css' \
-  "$src:/var/lib/forgejo/" "$state/"
-"${rs[@]}" --delete "$src:/var/lib/forgejo/data/packages/" "$packages/"
-"${rs[@]}" --delete "$src:/home/git/.ssh/" "$state/.ssh/"
-"${rs[@]}" --chown=root:root --chmod=F600 "$src:/etc/forgejo/app.ini" "$reference/app.ini"
-"${rs[@]}" "$src:/etc/ssh/ssh_host_*" /var/lib/forgejo-hostkeys/
-snapshot=$(mktemp "$state/data/.forgejo.db.XXXXXXXX")
-trap 'rm -f -- "$snapshot"' EXIT
-"${transport[@]}" "$src" 'python3 -c '\''import sqlite3,sys; src=sqlite3.connect("file:/var/lib/forgejo/data/forgejo.db?mode=ro",uri=True,timeout=30); dst=sqlite3.connect(":memory:"); src.backup(dst); sys.stdout.buffer.write(dst.serialize())'\''' > "$snapshot"
-nix shell --offline nixpkgs#python3 -c python3 - "$snapshot" <<'PY'
-import sqlite3, sys
-with sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True) as db:
-    if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-        raise SystemExit("SQLite quick_check failed")
-PY
-chown 103:112 "$snapshot"
-chmod 0600 "$snapshot"
-rm -f -- "$state/data/forgejo.db-wal" "$state/data/forgejo.db-shm"
-mv -T "$snapshot" "$state/data/forgejo.db"
-BASH
+```sh
+ssh -n -A -S none -o BatchMode=yes -o StrictHostKeyChecking=yes exikle@10.10.99.204 \
+  'sudo -n --preserve-env=SSH_AUTH_SOCK /var/lib/forgejo-source-reference/copy.sh'
+```
+
+From Arcana, run the installed verification script. Stop unless it exits zero and ends with `VERIFY OK`.
+It compares repository refs, package file paths and sizes, and database row counts. It also runs SQLite `quick_check`.
+
+```sh
+ssh -n -A -S none -o BatchMode=yes -o StrictHostKeyChecking=yes exikle@10.10.99.204 \
+  'sudo -n --preserve-env=SSH_AUTH_SOCK /var/lib/forgejo-source-reference/verify.sh'
 ```
 
 On hestia, run the offline check on the final copy. Read the output before you continue.
@@ -162,7 +139,7 @@ sudo bash /var/lib/forgejo-source-reference/cutover-rehearsal.sh \
   /var/lib/forgejo-source-reference/cutover-system
 ```
 
-On pantheon, shut down container 105. Disable boot and disconnect `net0` without changing its other values.
+After both scripts and the offline check pass, shut down container 105 on pantheon. Disable boot and disconnect `net0` without changing its other values.
 Do not proceed until `pct status 105` reports `stopped` and `pct config 105` shows `link_down=1`.
 
 ```bash
@@ -229,7 +206,14 @@ Test a push to a test repository. Make sure that instance signing, OIDC login, a
 Commit the cutover patch with a good signature. Push it to `main` by fast-forward only.
 On hestia, run `sudo systemctl start comin.service`, `sudo comin fetch`, and `sudo comin status`.
 Make sure that comin fetches from `.24` and reports the cutover commit with the prepared store path.
-Resume the runners and Renovate. Notify the active Paseo sessions to re-push.
+Resume the runners and Renovate. The lead notifies the active Paseo sessions to re-push.
+
+### What went wrong on 2026-12-11
+
+The first SSH command inside the copy heredoc read the rest of the script from standard input.
+It exited zero, but no copy ran. Hestia served stale repositories.
+Forgejo also removed unreferenced package blobs from the Atlas copy at startup.
+Hestia now runs package cleanup on the midnight schedule, not at startup.
 
 ### Roll back
 
