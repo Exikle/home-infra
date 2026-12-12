@@ -120,6 +120,10 @@ one and keeps the old one running.
 - Stage 6, partial: the helpers, groups, switch wrappers, template, themes and blueprints moved.
   All four phones registered. Cass's tracker still reports `unknown`. `/home-minimal` is the
   system default and the only storage dashboard. The built-in Overview is hidden and admin-only.
+  Seven Google Cast devices match the old names, entity IDs, areas, and labels. The Basement Guest
+  TV uses a known host on the new server. The Living Room speaker is still missing. All three Wi-Fi
+  temperature sensors need one Tuya cloud account link on the new server. See
+  [#3802](https://git.dcunha.io/exikle/home-infra/issues/3802).
 - Later stages: HomeKit and Frigate. The IoT address
   `10.10.152.10`, Mosquitto, zigbee2mqtt and matter-server stay with the old Home Assistant until
   those stages.
