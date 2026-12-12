@@ -39,6 +39,7 @@ spec:
         type: statefulset
         annotations:
           reloader.stakater.com/auto: "true"
+        replicas: 0
         statefulset:
           podManagementPolicy: Parallel
           volumeClaimTemplates:
