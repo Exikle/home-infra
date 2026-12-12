@@ -150,9 +150,10 @@ one and keeps the old one running.
 - Frigate stays in the cluster. It publishes to the new broker with its own login.
 - The names `hass.dcunha.io` and `home-assistant.dcunha.io` go to the VM. The IoT address
   `10.10.152.10` is a second address on `enp6s0`, next to `10.10.152.30`.
-- Homebridge still points at the old broker `mosquitto:1883`. It has no supported way to change
-  its MQTT block from the repo. Until someone changes it in the Homebridge web page, keep the old
-  Mosquitto running.
+- Homebridge uses the new broker. Its MQTT block in `config.json` points at
+  `mosquitto.external-endpoints.svc.cluster.local:1883`. The cluster Mosquitto is at zero replicas.
+  Its volume, its `SnapshotSchedule` and its LoadBalancer address `10.10.99.96` stay, and its
+  Gatus check is off.
 - The cluster ESPHome is at zero replicas. The add-on Device Builder on the VM is the dashboard.
   The three devices use the native API, not MQTT. Removing the app from Flux would also delete its
   kopiur `SnapshotSchedule` and the old backups that it owns, so the app stays at zero replicas.
@@ -175,8 +176,12 @@ Do these in order. Each one assumes the earlier steps are done.
    `sts/zigbee` to 1, and check that its log shows `started (resumed)`. Only then turn the
    watchdog back on. Copy `database.db`, `state.json` and `coordinator_backup.json` back from the
    add-on folder first, because the add-on has newer state than the cluster volume.
-3. Frigate and the HA MQTT entry: revert `feat(frigate): publish to the hestia broker with a login`.
-   Reconfigure the MQTT entry on the VM to `10.10.99.96:1883`.
+3. Frigate and the HA MQTT entry: first revert `chore(mosquitto): stop the cluster broker` and
+   make sure that `sts/mosquitto` runs one pod. Then revert
+   `feat(frigate): publish to the hestia broker with a login`. Reconfigure the MQTT entry on the VM
+   to `10.10.99.96:1883`. Homebridge needs the old broker address `mosquitto:1883` in its
+   `zigbee2mqtt` block as well. The file `config.json.pre-haos-mqtt` on its volume holds the old
+   block.
 4. Matter: the old fabric is removed from each device in this cutover. A volume restore does not put
    it back. To use the old server again, open a commissioning window on each device from the new
    Home Assistant and add the device to the old server with a new code.
