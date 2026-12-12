@@ -78,6 +78,15 @@ a node that is not on the list gets a 400 answer. Add the address of each new no
 System, Network. Home Assistant logs `A request from a reverse proxy was received from <ip>` when
 a node is missing.
 
+The HAOS kernel is built without `CONFIG_IPV6_ROUTE_INFO`, so it ignores route information in router
+advertisements, and the `accept_ra_rt_info_*` sysctls do not exist on the VM. NetworkManager installs
+the Thread routes from the same advertisements instead. The VM reaches Thread devices on `enp6s0`
+with no sysctl change.
+
+To shut the VM down, run `incus exec haos -- ha host shutdown` on hestia first. `incus stop haos`
+does not work on this VM: it times out because the guest ignores the power-button request. When the
+VM shows `STOPPED`, power off hestia. `boot.autostart` is `true`, so the VM starts again at boot.
+
 ### Staged migration
 
 The old Home Assistant moves to the new one in stages. Each stage adds integrations to the new
@@ -94,7 +103,11 @@ one and keeps the old one running.
   `10.10.99.96:1883`, with no login. It reads the zigbee2mqtt devices through that broker, and
   zigbee2mqtt and Mosquitto did not change. Zigbee stays on the cluster Mosquitto until the retire
   stage.
-- Later stages: Matter, Thread, HomeKit, Frigate and the mobile app. The IoT address
+- Stage 4A, done: the Matter Server add-on runs on its own fabric (`fabric_id 2`), so the old
+  fabric is not touched. Its primary interface is `enp6s0` (IoT), set with
+  `matter_server_args: ["--primary-interface", "enp6s0"]`. The Thread integration holds the
+  preferred dataset copied from the old Home Assistant. No Matter device moved yet (stage 4B).
+- Later stages: Matter devices (stage 4B), HomeKit, Frigate and the mobile app. The IoT address
   `10.10.152.10`, Mosquitto, zigbee2mqtt and matter-server stay with the old Home Assistant until
   those stages.
 

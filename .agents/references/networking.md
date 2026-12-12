@@ -699,10 +699,11 @@ Apple TV blocks third-party Matter commissioning through Thread. Route through a
 
 ### Thread routing rides the default route — do not remove it
 
-The pod does not learn the Thread mesh prefix (`fdf4:6f68:f055:1::/64`) from RA as a specific route.
-`net1` carries `accept_ra_rt_info_max_plen=0`, so the kernel ignores the RFC 4191
-route-information options of the border routers. Matter reaches Thread devices through the IPv6
-default route of the pod. So the Matter fabric depends on `::/0` on `net1`.
+The pod learns the Thread mesh prefix (`fdf4:6f68:f055:1::/64`) from RA as a specific route. The pod
+sets `net.ipv6.conf.net1.accept_ra_rt_info_max_plen` to `128` in its `securityContext.sysctls`
+(`matter-server/app/helmrelease.yaml`), so the kernel accepts the RFC 4191 route-information options
+of the border routers. The default IPv6 route of the pod on `net1` still matters, because Matter uses
+it for link-local peers (see the trap below). So the Matter fabric depends on `::/0` on `net1`.
 
 That default does not come from the NAD. The `iot` NAD declares
 `{"dst": "::/0", "gw": "fe80::58d6:1fff:fe27:c2e3"}`, but `sbr` never applies it. `sbr` copies a
