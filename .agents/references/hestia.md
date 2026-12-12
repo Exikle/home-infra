@@ -117,9 +117,21 @@ one and keeps the old one running.
   stage, and the entity ids in the new Home Assistant match the old ones.
 - At the retire stage, remove the old fabric from each device, with the old server's `remove_node`
   or by removing that fabric from the device.
+- Stage 5, done: the users `cass`, `leo` and `precilla`, the person pictures, the floors, areas
+  and labels, and the minimal dashboard moved to the new Home Assistant. The users keep their old
+  passwords. See the paragraph after this list.
 - Later stages: HomeKit, Frigate and the mobile app. The IoT address
   `10.10.152.10`, Mosquitto, zigbee2mqtt and matter-server stay with the old Home Assistant until
   those stages.
+
+On 2026-12-12, the users moved with their old password hashes. This was one approved, unsupported
+edit of `.storage/auth_provider.homeassistant` with Core stopped. The edit changed only the
+`password` field of each moved user. The owner kept its own password. Create each user through the
+supported API first, then stop Core and copy the hash, as in that one task. Do not repeat it for
+other users without a new approval.
+
+The minimal dashboard deploys from the Forgejo repo `Exikle/ha-minimal-dashboard`. Set `HA_URL` in
+its `.env` to the VM, `http://10.10.99.25:8123`, and run `just deploy`, then `just dashboard`.
 
 Entity IDs in the new Home Assistant match the old ones for the same device. Keep them equal, so
 that the automations of the old one can move over without edits.
