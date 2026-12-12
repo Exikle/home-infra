@@ -94,6 +94,15 @@ spec:
               allowPrivilegeEscalation: true
     externalSecrets:
       env:
+        data:
+          - remoteRef:
+              key: haos-mqtt-frigate
+              property: username
+            secretKey: MQTT_USER
+          - remoteRef:
+              key: haos-mqtt-frigate
+              property: password
+            secretKey: MQTT_PASSWORD
         dataFrom:
           - extract:
               key: frigate
@@ -108,6 +117,8 @@ spec:
             data:
               FRIGATE_RTSP_PASSWORD: "{{ .FRIGATE_RTSP_PASSWORD }}"
               FRIGATE_OWLTRON_RTSP_PASSWORD: "{{ .ONVIF }}"
+              FRIGATE_MQTT_USER: "{{ .MQTT_USER }}"
+              FRIGATE_MQTT_PASSWORD: "{{ .MQTT_PASSWORD }}"
       hestia:
         data:
           - remoteRef:

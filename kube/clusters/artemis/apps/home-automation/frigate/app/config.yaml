@@ -24,8 +24,10 @@ data:
 
     mqtt:
       enabled: true
-      host: mosquitto.home-automation.svc.cluster.local
+      host: mosquitto.external-endpoints.svc.cluster.local
       port: 1883
+      user: "{FRIGATE_MQTT_USER}"
+      password: "{FRIGATE_MQTT_PASSWORD}"
 
     # OpenVINO detector on the Intel Arc (claimed via DRA, see helmrelease).
     detectors:
