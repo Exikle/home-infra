@@ -366,12 +366,15 @@ opts in with `PreferDualStack`/`RequireDualStack`.
 
 With Cilium IPv6 on, a pod on the `iot` NAD gets two IPv6 defaults at the same metric. One is the
 Cilium default on `eth0`. The other is the RA of the UCG on `net1`. The kernel merges them into one
-ECMP route. Thread traffic (`fdf4:6f68:f055:1::/64`) goes only through the default (see _Thread
-routing rides the default route_). So it is hashed across both routes, and the `eth0` half is
-masqueraded out of the node.
+ECMP route. Traffic that no more specific route covers follows this merged default, so its `eth0`
+half is masqueraded out of the node. The on-link `fd00:10:10:152::/64` route is more specific, so
+traffic to the IoT devices does not use the default.
 
 The retired Home Assistant and Matter pods used an init container to remove the `eth0` route.
-The remaining IoT pods reach devices on `fd00:10:10:152::/64` without this change.
+The remaining IoT pods (homebridge, victoria-logs, bambuddy) reach devices on `fd00:10:10:152::/64`
+without this change. They do not set `accept_ra_rt_info_max_plen`, and they do not talk to the
+Thread mesh. A new pod that must reach Thread (`fdf4:6f68:f055:1::/64`) needs its own route to it.
+The HAOS VM has one from the RA (see _Thread routing on the HAOS VM_).
 
 ## External DNS
 
@@ -684,7 +687,7 @@ Thread network: `NEST-PAN-0751`, Channel 22, Extended PAN ID `7fd8ca45c6794b90`
 
 Apple TV blocks third-party Matter commissioning through Thread. Route through a Nest Hub instead.
 
-### Thread routing rides the default route — do not remove it
+### Thread routing on the HAOS VM
 
 The retired Matter pod learned the Thread prefix from router advertisements.
 It also needed the IPv6 default route on `net1` to reach link-local peers.
