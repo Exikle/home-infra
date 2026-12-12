@@ -39,6 +39,7 @@ spec:
         type: statefulset
         annotations:
           reloader.stakater.com/auto: "true"
+        replicas: 0
         statefulset:
           podManagementPolicy: Parallel
           volumeClaimTemplates:
@@ -82,7 +83,7 @@ spec:
       app:
         type: LoadBalancer
         annotations:
-          gatus.home-operations.com/enabled: "true"
+          gatus.home-operations.com/enabled: "false"
           gatus.home-operations.com/endpoint: |-
             url: "tcp://10.10.99.96:1883"
             group: internal
