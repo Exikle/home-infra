@@ -62,6 +62,7 @@ spec:
         cronjob:
           backoffLimit: 0
           schedule: "*/15 * * * *"
+          suspend: true
           ttlSecondsAfterFinished: 3600
         containers:
           app:
