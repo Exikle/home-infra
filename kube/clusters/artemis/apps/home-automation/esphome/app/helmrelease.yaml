@@ -95,6 +95,7 @@ spec:
             subPath: secrets.yaml
       buildcache:
         accessMode: ReadWriteOnce
+        retain: true
         size: 4Gi
         storageClass: miroir
         suffix: buildcache
