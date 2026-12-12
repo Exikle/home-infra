@@ -689,7 +689,32 @@ Apple TV blocks third-party Matter commissioning through Thread. Route through a
 The retired Matter pod learned the Thread prefix from router advertisements.
 It also needed the IPv6 default route on `net1` to reach link-local peers.
 The `sbr` plugin does not copy a link-local gateway into the source-based routing table.
-The Matter server now runs on HAOS. Keep an IPv6 default router on the IoT VLAN for Thread.
+The Matter server now runs on HAOS. The VM does not need the default route for Thread. It has its
+own route to the Thread prefix on `enp6s0`, with several routers as next hops. NetworkManager
+installs that route from the router advertisements. Link-local peers use the connected `fe80::/64`
+route. The default route serves general IPv6 only. See
+[Home Assistant OS](hestia.md#home-assistant-os) for the Thread routing on the VM.
+
+### Changing RA on VLAN 1152
+
+The `iot` NAD declares `{"dst": "::/0", "gw": "fe80::58d6:1fff:fe27:c2e3"}`, but `sbr` never applies
+it. A link-local gateway is not inside `fd00:10:10:152::/64`. The IPv6 default of a pod on `net1`
+comes from the RA. Leave the line alone, because Homebridge, victoria-logs and bambuddy still use
+this NAD.
+
+If the last IPv6 default router leaves VLAN 1152, the pods on `net1` and the `enp6s0` interface of
+the HAOS VM lose their IPv6 default route. General IPv6 traffic from that interface then fails. The
+Thread route and the link-local routes of the VM stay, so Thread does not depend on the default.
+
+Follow this safe sequence:
+
+1. Make sure that another router already advertises a default on the VLAN. Run
+   `ssh exikle@10.10.99.204 'sudo incus exec haos -- ip -6 route show default'`
+2. Demote the router first (`ra-preference=low`). Make sure that clients moved. Only then set
+   `ra-lifetime=0s`
+3. Leave the Talos hosts alone. They already ignore the RA default on 1152 and 1062
+   (`accept_ra_defrtr: "0"` in `kube/clusters/artemis/talos/cluster.yaml.j2`). macvlan children
+   have their own netns and `accept_ra`, so that sysctl does not affect the pods on `net1`
 
 ### CoreDNS plays no part in Matter
 
