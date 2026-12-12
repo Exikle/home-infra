@@ -107,14 +107,11 @@ one and keeps the old one running.
   fabric is not touched. Its primary interface is `enp6s0` (IoT), set with
   `matter_server_args: ["--primary-interface", "enp6s0"]`. The Thread integration holds the
   preferred dataset copied from the old Home Assistant.
-- Stage 4B, mostly done: nine Matter nodes are now on both fabrics. The old server opened a
-  commissioning window on each node, and the new Home Assistant commissioned it with
-  `matter/commission` and `network_only`. The nodes are 11 (the Aqara hub, with its lock), 16, 17,
-  59, 64, 65, 92, 100 and 105. Nodes 101 and 102 (IKEA battery sensors) were asleep and did not
-  move. Wake each one, then run the same steps. If a window fails, use the Apple Home "Turn On
-  Pairing Mode" fallback to get a setup code. Node 17 failed once and worked on the second try.
-  Node 92 now uses its last fabric slot. Each moved device sits on two fabrics until the retire
-  stage, and the entity ids in the new Home Assistant match the old ones.
+- Stage 4B, done: all 11 old Matter nodes are on both Home Assistant fabrics. The old server
+  opened a commissioning window on each node. The new Home Assistant used `matter/commission`
+  with `network_only`. The entity IDs match the old ones. Node 92 uses its last fabric slot.
+  The two IKEA ALPSTUGA sensors are not part of the 11. They still need pairing codes from
+  Apple Home. Use "Turn On Pairing Mode" in Apple Home to get each code.
 - At the retire stage, remove the old fabric from each device, with the old server's `remove_node`
   or by removing that fabric from the device.
 - Stage 5, done: the users `cass`, `leo` and `precilla`, the person pictures, the floors, areas
