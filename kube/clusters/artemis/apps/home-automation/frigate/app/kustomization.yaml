@@ -6,3 +6,4 @@ resources:
   - ./config.yaml
   - ./helmrelease.yaml
   - ./resourceclaimtemplate.yaml
+  - ./securitypolicy.yaml

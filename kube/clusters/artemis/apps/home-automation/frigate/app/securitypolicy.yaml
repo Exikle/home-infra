@@ -1,0 +1,28 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: frigate-hestia
+spec:
+  authorization:
+    defaultAction: Deny
+    rules:
+      - action: Allow
+        operation:
+          methods:
+            - GET
+            - HEAD
+          path:
+            type: RegularExpression
+            value: '^/(api/(version|stats|config|events(/summary|/[^/?]+(/(snapshot\.jpg|thumbnail\.jpg|clip\.mp4))?)?|review|reviews(/[^/?]+)?|go2rtc/streams(/[^/?]+)?|[^/?]+/(latest\.jpg|recordings(/summary)?|start/[0-9.]+/end/[0-9.]+/(clip|preview)\.mp4))|live/mse/api/ws|(vod|clips)/[^?]*)(\?.*)?$'
+        principal:
+          clientCIDRs:
+            - 10.10.99.25/32
+  basicAuth:
+    users:
+      name: frigate-hestia
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: frigate-hestia

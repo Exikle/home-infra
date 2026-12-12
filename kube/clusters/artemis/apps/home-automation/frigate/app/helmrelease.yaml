@@ -99,6 +99,7 @@ spec:
               key: frigate
           - extract:
               key: owltron
+        forceRename: "{{ .Release.Name }}"
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
@@ -107,6 +108,15 @@ spec:
             data:
               FRIGATE_RTSP_PASSWORD: "{{ .FRIGATE_RTSP_PASSWORD }}"
               FRIGATE_OWLTRON_RTSP_PASSWORD: "{{ .ONVIF }}"
+      hestia:
+        data:
+          - remoteRef:
+              key: frigate-hestia
+              property: htpasswd
+            secretKey: .htpasswd
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
     persistence:
       config-file:
         type: configMap
@@ -137,11 +147,25 @@ spec:
       app:
         annotations:
           gatus.home-operations.com/enabled: "false"
+        forceRename: "{{ .Release.Name }}"
         hostnames:
           - "{{ .Release.Name }}.dcunha.io"
         parentRefs:
           - name: internal-gateway
             namespace: network
+      hestia:
+        annotations:
+          gatus.home-operations.com/enabled: "false"
+        hostnames:
+          - frigate-hestia.dcunha.io
+        parentRefs:
+          - name: internal-gateway
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: http
     service:
       app:
         controller: frigate
