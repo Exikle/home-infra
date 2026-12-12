@@ -6,6 +6,7 @@ resources:
   - ./forgejo
   - ./home-assistant
   - ./incus
+  - ./mosquitto
   - ./pve
   - ./templates
   - ./truenas

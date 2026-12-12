@@ -1,0 +1,22 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/core/service_v1.json
+apiVersion: v1
+kind: Service
+metadata:
+  name: mosquitto
+  annotations:
+    gatus.home-operations.com/enabled: "true"
+    gatus.home-operations.com/endpoint: |-
+      url: "tcp://mosquitto.external-endpoints.svc.cluster.local:1883"
+      group: internal
+      interval: 1m
+      ui:
+        hide-hostname: true
+        hide-url: true
+      conditions:
+        - "[CONNECTED] == true"
+spec:
+  clusterIP: None
+  ports:
+    - name: mqtt
+      port: 1883
