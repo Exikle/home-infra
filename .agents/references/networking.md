@@ -190,6 +190,7 @@ an external hostname. `AGENTS.md` rule 5 is the home for that rule, and it wins.
 
 LAB DHCP uses `.50` to `.70`. Cilium uses `.71` to `.99` for service addresses. The
 [HAOS VM on hestia](hestia.md#home-assistant-os) reserves `10.10.99.25`.
+The old Mosquitto address `10.10.99.96` is back in the Cilium pool.
 
 Not a VLAN: the WireGuard server `10.10.2.0/24` on the UCG. Wi-Fi:
 `SGxAP` → HME, `SGxGuest` → GST, `SGxIoT` → IOT.
@@ -369,19 +370,8 @@ ECMP route. Thread traffic (`fdf4:6f68:f055:1::/64`) goes only through the defau
 routing rides the default route_). So it is hashed across both routes, and the `eth0` half is
 masqueraded out of the node.
 
-`home-assistant` and `matter-server` carry an `iot-v6-route` init container. It waits for the `net1`
-RA default, and then deletes only the `eth0` nexthop. Nothing else about the pod changes. The RA
-stays the source of the default, and cluster IPv6 on `eth0` still works through its connected
-routes.
-
-- Delete by `via <gw> dev eth0`, never by `dev eth0` alone. If the RA default is already merged,
-  Busybox `ip` removes the whole multipath route. Then `net1` has no default until the next RA.
-- It works under `hostUsers: false` (matter-server). The netns of the pod belongs to the user
-  namespace of the pod, so `NET_ADMIN` in the init container is enough.
-- homebridge, esphome, victoria-logs and bambuddy do not have the init container. They reach IoT
-  devices through the on-link `fd00:10:10:152::/64`, which is more specific than either default.
-  They do not talk to the Thread mesh. If a new pod talks to the Thread mesh, add the init container
-  to it.
+The retired Home Assistant and Matter pods used an init container to remove the `eth0` route.
+The remaining IoT pods reach devices on `fd00:10:10:152::/64` without this change.
 
 ## External DNS
 
@@ -670,21 +660,15 @@ defaultPodOptions:
 
 ### Assigned addresses
 
-| App            | IPv4            | IPv6                  | MAC               |
-| -------------- | --------------- | --------------------- | ----------------- |
-| home-assistant | 10.10.152.10/24 | fd00:10:10:152::10/64 | 02:4d:60:06:55:be |
-| matter-server  | 10.10.152.11/24 | fd00:10:10:152::11/64 | 02:0c:d8:a2:91:8f |
-| homebridge     | 10.10.152.12/24 | fd00:10:10:152::12/64 | 02:ee:bb:51:b4:dc |
-| esphome        | 10.10.152.13/24 | fd00:10:10:152::13/64 | 02:4d:60:0e:5e:0d |
-| victoria-logs  | 10.10.152.14/24 | fd00:10:10:152::14/64 | 02:1a:c3:7f:9e:44 |
-| bambuddy       | 10.10.152.15/24 | fd00:10:10:152::15/64 | 02:a5:d2:b4:e5:40 |
+| App           | IPv4            | IPv6                  | MAC               |
+| ------------- | --------------- | --------------------- | ----------------- |
+| homebridge    | 10.10.152.12/24 | fd00:10:10:152::12/64 | 02:ee:bb:51:b4:dc |
+| victoria-logs | 10.10.152.14/24 | fd00:10:10:152::14/64 | 02:1a:c3:7f:9e:44 |
+| bambuddy      | 10.10.152.15/24 | fd00:10:10:152::15/64 | 02:a5:d2:b4:e5:40 |
 
-Next free: `.16` / `::16`
-
-Outside Multus, the [HAOS VM on hestia](hestia.md#home-assistant-os) uses `10.10.152.30` and, since
-2026-12-12, also `10.10.152.10`. The `home-assistant` row above is the old cluster pod, which is at
-zero replicas. Do not scale it up while the VM holds `.10`. Release `.10` on the VM first
-(`hestia.md` § Rollback until 2026-12-25).
+The [HAOS VM on hestia](hestia.md#home-assistant-os) uses `10.10.152.30` and `10.10.152.10`.
+The old Matter and ESPHome addresses, `10.10.152.11` and `10.10.152.13`, are free.
+Their former IPv6 addresses, `fd00:10:10:152::11` and `fd00:10:10:152::13`, are also free.
 
 ### Thread / Matter context
 
@@ -702,42 +686,10 @@ Apple TV blocks third-party Matter commissioning through Thread. Route through a
 
 ### Thread routing rides the default route — do not remove it
 
-The pod learns the Thread mesh prefix (`fdf4:6f68:f055:1::/64`) from RA as a specific route. The pod
-sets `net.ipv6.conf.net1.accept_ra_rt_info_max_plen` to `128` in its `securityContext.sysctls`
-(`matter-server/app/helmrelease.yaml`), so the kernel accepts the RFC 4191 route-information options
-of the border routers. The default IPv6 route of the pod on `net1` still matters, because Matter uses
-it for link-local peers (see the trap below). So the Matter fabric depends on `::/0` on `net1`.
-
-That default does not come from the NAD. The `iot` NAD declares
-`{"dst": "::/0", "gw": "fe80::58d6:1fff:fe27:c2e3"}`, but `sbr` never applies it. `sbr` copies a
-route into the sbr table only when the address prefix of the pod contains the gateway. A
-link-local gateway is not inside `fd00:10:10:152::/64`. The only IPv6 default is in `main`:
-`via fe80::58d6:1fff:fe27:c2e3 dev net1 metric 1024 expires 0sec`. It is a Router Advertisement, not
-a CNI route. So the `::/0` line of the NAD does nothing. Leave it alone, because removing it is a
-live change to a NAD that carries Matter, for no gain. No fallback route from the CNI exists behind
-the RA, so the trap below is real.
-
-### The `sbr` link-local trap — read before changing RA on VLAN 1152
-
-The `iot` NAD chains the `sbr` (source-based routing) plugin. The plugin creates
-`ip -6 rule: from fd00:10:10:152::10 lookup 101`, and it puts `fe80::/64 dev net1` in table 101
-only. Matter uses the link-local address of net1 as the source when it talks to link-local peers.
-That address does not match the rule, so the traffic falls through to `main`. There, the default
-route learned from RA is the only net1 entry that catches it.
-
-The result: if you remove the last IPv6 default router from VLAN 1152, Matter breaks. This happens
-even though nothing about the change looks related to DNS or Matter. The symptom is
-`send ENETUNREACH fe80::...%net1:5540`, and devices that go offline and come back in cycles.
-
-If this comes up again, follow this safe sequence:
-
-1. Make sure that another router already advertises a default on the VLAN. Run
-   `kubectl exec -n home-automation deploy/home-assistant -c app -- ip -6 route show | grep default`
-2. Demote the router first (`ra-preference=low`). Make sure that clients moved. Only then set
-   `ra-lifetime=0s`
-3. Leave the Talos hosts alone. They already ignore the RA default on 1152 and 1062
-   (`accept_ra_defrtr: "0"` in `kube/clusters/artemis/talos/cluster.yaml.j2`). macvlan children
-   have their own netns and `accept_ra`, so that sysctl does not affect the Matter pods
+The retired Matter pod learned the Thread prefix from router advertisements.
+It also needed the IPv6 default route on `net1` to reach link-local peers.
+The `sbr` plugin does not copy a link-local gateway into the source-based routing table.
+The Matter server now runs on HAOS. Keep an IPv6 default router on the IoT VLAN for Thread.
 
 ### CoreDNS plays no part in Matter
 
