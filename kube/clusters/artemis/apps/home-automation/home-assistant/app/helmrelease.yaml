@@ -40,6 +40,7 @@ spec:
         type: statefulset
         annotations:
           reloader.stakater.com/auto: "true"
+        replicas: 0
         statefulset:
           podManagementPolicy: Parallel
           volumeClaimTemplates:
@@ -140,22 +141,6 @@ spec:
             app:
               - path: /tmp
                 subPath: tmp
-    route:
-      app:
-        annotations:
-          gatus.home-operations.com/endpoint: |-
-            name: home-assistant
-            conditions: ["[STATUS] == 200"]
-        hostnames:
-          - "{{ .Release.Name }}.dcunha.io"
-          - hass.dcunha.io
-        parentRefs:
-          - name: edge-gateway
-            namespace: network
-        rules:
-          - backendRefs:
-              - name: "{{ .Release.Name }}"
-                port: 8123
     service:
       app:
         ports:
