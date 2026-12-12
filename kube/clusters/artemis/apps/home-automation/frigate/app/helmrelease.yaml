@@ -96,12 +96,12 @@ spec:
       env:
         data:
           - remoteRef:
-              key: haos-mqtt-frigate
-              property: username
+              key: home-assistant
+              property: MQTT_FRIGATE_USERNAME
             secretKey: MQTT_USER
           - remoteRef:
-              key: haos-mqtt-frigate
-              property: password
+              key: home-assistant
+              property: MQTT_FRIGATE_PASSWORD
             secretKey: MQTT_PASSWORD
         dataFrom:
           - extract:
@@ -122,8 +122,8 @@ spec:
       hestia:
         data:
           - remoteRef:
-              key: frigate-hestia
-              property: htpasswd
+              key: frigate
+              property: HESTIA_ROUTE_HTPASSWD
             secretKey: .htpasswd
         secretStoreRef:
           kind: ClusterSecretStore

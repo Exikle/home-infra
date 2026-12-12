@@ -132,9 +132,10 @@ one and keeps the old one running.
 ### Final cutover (2026-12-12)
 
 - Mosquitto runs as the HAOS add-on `core_mosquitto`, port 1883 only. It has three logins:
-  `zigbee2mqtt`, `frigate` and `homebridge`. The passwords are the 1Password items
-  `haos-mqtt-<name>` in the `artemis` vault. Home Assistant uses its own add-on login through
-  Supervisor discovery. The add-on refuses anonymous clients.
+  `zigbee2mqtt`, `frigate` and `homebridge`. Each login is two fields,
+  `MQTT_<NAME>_USERNAME` and `MQTT_<NAME>_PASSWORD`, in the 1Password item `home-assistant` in the
+  `artemis` vault. Home Assistant uses its own add-on login through Supervisor discovery. The
+  add-on refuses anonymous clients.
 - Artemis reaches the broker at `mosquitto.external-endpoints.svc.cluster.local:1883`. This is a
   headless Service and an EndpointSlice for `10.10.99.25:1883`, in
   `kube/clusters/artemis/apps/external-endpoints/services/app/mosquitto/`. Its Gatus name is
