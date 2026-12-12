@@ -67,8 +67,8 @@ This Home Assistant is the live one. It serves `ha.dcunha.io`, `hass.dcunha.io` 
 `home-assistant.dcunha.io` through `edge-gateway`. The first name has the ResourceSet input in
 `kube/clusters/artemis/apps/external-endpoints/services/app/home-assistant/inputs.yaml`. The other
 two names are one HTTPRoute, `aliases.yaml` in the same folder. The Gatus check reads
-`https://ha.dcunha.io/manifest.json`. The cluster Home Assistant is at zero replicas, with its
-volume kept for rollback (§ Rollback until 2026-12-25).
+`https://ha.dcunha.io/manifest.json`. The cluster Home Assistant is removed. Its volumes are kept
+(§ Restore from the kept volumes or backups).
 
 Hestia provides the `homeassistant` database for the recorder on `10.10.99.204:5432`.
 PostgreSQL allows only the VM's static LAB address to connect to this database over TCP.
@@ -101,8 +101,7 @@ one and keeps the old one running.
 - Stage 2, done: the three ESPHome devices. ESPHome allows more than one client, so both Home
   Assistants connect to each device.
 - ESPHome dashboard: the ESPHome Device Builder add-on on the VM is now the dashboard. It reads
-  `/mnt/data/supervisor/homeassistant/esphome`. The `esphome` app in the cluster stays until the
-  retire stage.
+  `/mnt/data/supervisor/homeassistant/esphome`. The `esphome` app in the cluster is removed.
 - Stage 3, done, then replaced by the final cutover (below): the new Home Assistant first read the
   cluster Mosquitto at `10.10.99.96:1883`.
 - Stage 4A, done: the Matter Server add-on runs on its own fabric (`fabric_id 2`), so the old
@@ -116,7 +115,7 @@ one and keeps the old one running.
   Apple Home. Use "Turn On Pairing Mode" in Apple Home to get each code.
 - Stage 4C, done 2026-12-12: the old fabric is gone from all 11 shared devices. Each removal used
   `remove_node` on the old server, one node at a time, and a read of the fabrics on the new server
-  after each one. The cluster Matter server is at zero replicas.
+  after each one. The cluster Matter server is removed.
 - Stage 5, done: the users `cass`, `leo` and `precilla`, the person pictures, the floors, areas
   and labels, and the minimal dashboard moved to the new Home Assistant. The users keep their old
   passwords. See the paragraph after this list.
@@ -145,47 +144,162 @@ one and keeps the old one running.
   `/mnt/data/supervisor/homeassistant/zigbee2mqtt`. It uses the same network as before: IEEE
   `0x00124b002f8e4bd7`, PAN `0x5be9`, extended PAN `0cb4849cabb75d2c`, channel 11, through the
   coordinator at `tcp://10.10.152.90:6638`. The add-on has `boot: auto` and its watchdog on. The
-  coordinator takes one client. Never run the cluster copy and the add-on together. Before you
-  scale the cluster `zigbee` up for a rollback, set `boot` to `manual` and stop the add-on.
+  coordinator takes one client. The cluster copy is removed. Never run it together with the
+  add-on. Before you bring it back, set `boot` to `manual` and stop the add-on.
 - Frigate stays in the cluster. It publishes to the new broker with its own login.
 - The names `hass.dcunha.io` and `home-assistant.dcunha.io` go to the VM. The IoT address
   `10.10.152.10` is a second address on `enp6s0`, next to `10.10.152.30`.
 - Homebridge uses the new broker. Its MQTT block in `config.json` points at
-  `mosquitto.external-endpoints.svc.cluster.local:1883`. The cluster Mosquitto is at zero replicas.
-  Its volume, its `SnapshotSchedule` and its LoadBalancer address `10.10.99.96` stay, and its
-  Gatus check is off.
-- The cluster ESPHome is at zero replicas. The add-on Device Builder on the VM is the dashboard.
-  The three devices use the native API, not MQTT. Removing the app from Flux would also delete its
-  kopiur `SnapshotSchedule` and the old backups that it owns, so the app stays at zero replicas.
+  `mosquitto.external-endpoints.svc.cluster.local:1883`. The cluster Mosquitto is removed, and the
+  LoadBalancer address `10.10.99.96` is free.
+- The cluster ESPHome is removed. The add-on Device Builder on the VM is the dashboard. The three
+  devices use the native API, not MQTT.
 - The two IKEA ALPSTUGA sensors (Matter nodes 12 and 13) are on the new fabric only. They were
   unavailable before and after the cutover.
 
-### Rollback until 2026-12-25
+### Restore from the kept volumes or backups
 
-Do these in order. Each one assumes the earlier steps are done.
+The cluster Home Assistant, Zigbee2MQTT, Mosquitto, Matter server and ESPHome were removed on
+2026-12-12 in commit `79b89aebb`. The live services run on the HAOS VM. Flux removed the workloads,
+Services, routes and Secrets. It kept the volumes and the backups on purpose.
 
-1. Old Home Assistant: on HAOS, run `ha network update enp6s0 --ipv4-method static
-   --ipv4-address 10.10.152.30/24` first, so that `10.10.152.10` is free. Then undo the commit
-   `feat(home-assistant): serve hass and home-assistant names from hestia` with a tested revert, and
-   scale `sts/home-assistant` to 1 with `mise run --yes //kube/clusters/artemis:scale-workload
-   home-automation sts/home-assistant 1`. The old Home Assistant has none of the automations that
-   moved. Do not turn on its HomeKit bridges while the VM advertises the same ones.
-2. Zigbee: set the add-on to manual start with the Supervisor option `boot: manual`, then stop it
-   with `ha apps stop 45df7312_zigbee2mqtt`, and wait until it is stopped.
-   Then revert `chore(zigbee): stop the cluster coordinator client and its watchdog`, scale
-   `sts/zigbee` to 1, and check that its log shows `started (resumed)`. Only then turn the
-   watchdog back on. Copy `database.db`, `state.json` and `coordinator_backup.json` back from the
-   add-on folder first, because the add-on has newer state than the cluster volume.
-3. Frigate and the HA MQTT entry: first revert `chore(mosquitto): stop the cluster broker` and
-   make sure that `sts/mosquitto` runs one pod. Then revert
-   `feat(frigate): publish to the hestia broker with a login`. Reconfigure the MQTT entry on the VM
-   to `10.10.99.96:1883`. Homebridge needs the old broker address `mosquitto:1883` in its
-   `zigbee2mqtt` block as well. The file `config.json.pre-haos-mqtt` on its volume holds the old
-   block.
-4. Matter: the old fabric is removed from each device in this cutover. A volume restore does not put
-   it back. To use the old server again, open a commissioning window on each device from the new
-   Home Assistant and add the device to the old server with a new code.
-5. After 2026-12-25, follow the cleanup issue that the cutover filed.
+The seven kept volumes are all in the `home-automation` namespace. The old files are in the commit
+before the removal: `git show 79b89aebb^:<path>`.
+
+- `config-home-assistant-0` and `home-assistant-cache`
+- `config-zigbee-0`
+- `config-mosquitto-0`
+- `config-matter-server-0`
+- `config-esphome-0` and `esphome-buildcache`
+
+Nothing deletes these volumes. Each protection is in place:
+
+- The five `config-*` volumes belong to no Flux Kustomization and no Helm release. Their
+  StatefulSets are gone. Nothing owns them.
+- `home-assistant-cache` has the annotation `kustomize.toolkit.fluxcd.io/prune: disabled`.
+- `esphome-buildcache` has the annotation `helm.sh/resource-policy: keep`.
+- The StorageClass `miroir` has reclaim policy `Delete`. This acts only if someone deletes the volume.
+  Deleting a volume needs a new explicit decision. [#3811](https://git.dcunha.io/Exikle/home-infra/issues/3811)
+  tracks it.
+
+The kopia backups are in `ClusterRepository/atlas`. The `Snapshot` objects are gone from the cluster.
+Removing the `SnapshotSchedule` made kopiur delete the objects and keep the data (the Retain
+cascade, `kopiur.md` § Retiring an app does not purge its backups). Nothing prunes these snapshots
+now, because no policy owns them. Each lineage is named `<username>@home-automation:<path>`.
+
+| App            | Volume                    | Kopia identity                                                   | Newest snapshot ID at removal      |
+| -------------- | ------------------------- | ---------------------------------------------------------------- | ---------------------------------- |
+| Home Assistant | `config-home-assistant-0` | `home-assistant@home-automation:/pvc/home-assistant`             | `750c3e256cd3f73077e42a97ce1b1f78` |
+| Home Assistant | `home-assistant-cache`    | `home-assistant-cache@home-automation:/pvc/home-assistant-cache` | `479493627c5283c69c70f53efbba55d0` |
+| Zigbee2MQTT    | `config-zigbee-0`         | `zigbee@home-automation:/pvc/zigbee`                             | `e4825914f184e9fbb97f89625fdf8fba` |
+| Mosquitto      | `config-mosquitto-0`      | `mosquitto@home-automation:/pvc/mosquitto`                       | `a7fcfc1b05fef530ffd7fc96c3a0ba20` |
+| Matter server  | `config-matter-server-0`  | `matter-server@home-automation:/pvc/matter-server`               | `cf7fa5fd90c8c09ad99eac3193275965` |
+| ESPHome        | `config-esphome-0`        | `esphome@home-automation:/pvc/esphome`                           | `f9842203c43485c0e595a7243955d0dc` |
+| ESPHome        | `esphome-buildcache`      | `esphome-buildcache@home-automation:/pvc/esphome-buildcache`     | `4a5436b37cbf6cc57f5e3af62fdfe488` |
+
+The snapshot IDs are the newest ones that the cluster listed just before the removal. Older IDs in
+the same lineage still exist. To list them, use a kopia client on the repository, because kopiur
+shows no `Snapshot` objects for them.
+
+The shared Postgres database `home-assistant` and its role `home-assistant` are also kept. They hold
+the old recorder history. The 1Password items stay as they were.
+
+Before you bring any app back, make sure that it does not clash with the VM:
+
+1. Home Assistant: the VM holds `10.10.152.10`. The old pod needs another address, or the VM must
+   release it first with `ha network update enp6s0 --ipv4-method static --ipv4-address
+   10.10.152.30/24`. The old Home Assistant has none of the automations that moved. Do not turn on
+   its HomeKit bridges while the VM advertises the same ones.
+2. Zigbee2MQTT: the coordinator takes one client. Set the add-on to `boot: manual`, run
+   `ha apps stop 45df7312_zigbee2mqtt`, and wait until it is stopped. Copy `database.db`,
+   `state.json` and `coordinator_backup.json` from the add-on folder onto the volume first. The
+   add-on has newer state than the volume.
+3. Mosquitto: the cluster broker is not needed. Frigate and Homebridge use the broker on the VM.
+4. Matter: the old fabric is removed from each device. A volume restore does not put it back. To use
+   a Matter server in the cluster again, open a commissioning window on each device from the new Home
+   Assistant, and add the device with a new code.
+5. Addresses: `10.10.152.11`, `10.10.152.13` and `10.10.99.96` are free. Make sure that nothing took
+   them before you reuse them.
+
+#### Bring a kept volume back into use
+
+Use this when the volume holds the data that you want. The data does not need a restore.
+
+1. Create a worktree: `mise run //:wt:new fix/<slug>`.
+2. Copy the folder of the app from the commit before the removal:
+   `git checkout 79b89aebb^ -- kube/clusters/artemis/apps/home-automation/<app>`. For Zigbee2MQTT,
+   this also restores the `zigbee-watchdog` Kustomization, which lives in the same folder.
+3. Add `- ./<app>/ks.yaml` to `kube/clusters/artemis/apps/home-automation/kustomization.yaml`, in
+   alphabetical position.
+4. Set `replicas` to `1` in the HelmRelease. The old files have `replicas: 0`.
+5. Test it with `mise run //kube/clusters/artemis:test-ks home-automation <app>`. For Zigbee2MQTT,
+   name both `zigbee` and `zigbee-watchdog`.
+6. Make sure that the pod binds the old volume. Run
+   `kubectl get pvc -n home-automation config-<app>-0 -o jsonpath='{.metadata.creationTimestamp}'`.
+   The time must be before 2026-12-12. A StatefulSet binds a claim that already exists under the
+   same name. It does not make a new one.
+7. Commit and run `mise run --yes //:land fix/<slug> artemis:home-automation/<app>`.
+
+The new `Restore` object for a bound claim completes as `TargetAlreadyBound` and writes nothing
+(`kopiur.md` § Backing up an app). The new `SnapshotPolicy` has the same name, so it has the same kopia
+identity. New snapshots continue the old lineage.
+
+`home-assistant-cache` and `esphome-buildcache` are not StatefulSet claims. The old manifests name
+them, so the new Kustomization finds them by name. `esphome-buildcache` still has the Helm
+annotations for the release `esphome` in `home-automation`. Keep that release name.
+
+#### Restore from an orphaned kopia lineage
+
+Use this when the volume is gone or holds bad data. The `Snapshot` objects are gone, so a
+`snapshotRef` has nothing to point at. Use the raw identity from the table above.
+
+1. Make sure that the namespace has the repository secret:
+   `kubectl get secret -n home-automation kopiur-repository-secret --context artemis`. Do not set
+   `credentialProjection` (`kopiur-restore` skill § Credentials).
+2. Create a worktree, then follow `.agents/skills/kopiur-restore/SKILL.md` § Extract-only recovery.
+   It restores into a new claim and never touches a live volume. Use this `Restore` where that
+   skill shows `snapshotRef`:
+
+```yaml
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Restore
+metadata:
+    name: <app>-recovery
+spec:
+    repository:
+        kind: ClusterRepository
+        name: atlas
+    source:
+        identity:
+            username: <username from the table>
+            hostname: home-automation
+            sourcePath: <path from the table>
+            snapshotID: <snapshot ID from the table>
+    target:
+        pvcRef:
+            name: <app>-recovery
+    mover:
+        securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+        podSecurityContext:
+            fsGroup: 1000
+    policy:
+        onMissingSnapshot: Fail
+```
+
+3. Use `pvcRef`, never `pvc`. An owned claim is garbage-collected when the `Restore` completes.
+4. The backups of `home-assistant-cache` ran as uid 0. Set `runAsUser` and `runAsGroup` to `0` for
+   that lineage. Every other lineage used uid 1000.
+5. To pick an older snapshot, replace `snapshotID` with `asOf` (an RFC 3339 time) or `offset`. The
+   identity matches every snapshot of that lineage. Give `sourcePath` so the match stays exact.
+6. Copy out the files that you need, or point the app at the new claim. Do not delete the `Restore`
+   or the recovered claim until the user confirms the data is right.
+
+The purge of these lineages is a separate decision, tracked in
+[#3811](https://git.dcunha.io/Exikle/home-infra/issues/3811). Do not delete a `Snapshot` object or the
+repository data before then.
 
 On 2026-12-12, the users moved with their old password hashes. This was one approved, unsupported
 edit of `.storage/auth_provider.homeassistant` with Core stopped. The edit changed only the

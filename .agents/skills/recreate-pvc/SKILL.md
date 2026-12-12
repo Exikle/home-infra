@@ -163,7 +163,8 @@ When the user confirms that the app works, resume the root first and then the ap
 
 ## A standalone PVC
 
-A few PVCs are not kopiur claims, for example `home-assistant-cache` and `esphome-buildcache`.
+A few PVCs are not kopiur claims. Examples were `home-assistant-cache` and `esphome-buildcache`,
+which are now kept volumes with no app (`hestia.md` § Restore from the kept volumes or backups).
 They are plain files in the app folder, with no restore path. If you delete one, the app starts on
 an empty volume. Do Steps 1 and 2, delete the PVC with the marker, then run `apply-ks` for the app
 to create the PVC again.
