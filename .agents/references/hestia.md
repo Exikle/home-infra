@@ -59,12 +59,16 @@ The VM is `haos`. To import its disk and create the VM, follow [HAOS VM](../../n
 - `eth0` (`enp5s0` in HAOS) uses `br-lab` with MAC `02:48:41:4f:53:01`. Its static LAB address is
   `10.10.99.25/24`, with gateway and DNS server `10.10.99.1`. IPv6 is automatic.
 - `eth1` (`enp6s0` in HAOS) uses `br-iot` with MAC `02:48:41:4f:53:02`. Its address is
-  `10.10.152.30/24`, with no IPv4 gateway. The cluster pod owns `10.10.152.10`. IPv6 is automatic:
-  the UCG supplies the IPv6 default route in its router advertisements.
+  `10.10.152.30/24` and `10.10.152.10/24`, with no IPv4 gateway. Both addresses answer from the same
+  MAC. The old cluster pod used `10.10.152.10` until 2026-12-12. IPv6 is automatic: the UCG supplies
+  the IPv6 default route in its router advertisements.
 
-This is a fresh Home Assistant installation. It runs next to the old Home Assistant in the Artemis
-cluster, which still serves `hass.dcunha.io` and `home-assistant.dcunha.io`. The new one serves
-`ha.dcunha.io` through `edge-gateway`, and its Gatus check reads `/manifest.json`.
+This Home Assistant is the live one. It serves `ha.dcunha.io`, `hass.dcunha.io` and
+`home-assistant.dcunha.io` through `edge-gateway`. The first name has the ResourceSet input in
+`kube/clusters/artemis/apps/external-endpoints/services/app/home-assistant/inputs.yaml`. The other
+two names are one HTTPRoute, `aliases.yaml` in the same folder. The Gatus check reads
+`https://ha.dcunha.io/manifest.json`. The cluster Home Assistant is at zero replicas, with its
+volume kept for rollback (§ Rollback until 2026-12-25).
 
 Hestia provides the `homeassistant` database for the recorder on `10.10.99.204:5432`.
 PostgreSQL allows only the VM's static LAB address to connect to this database over TCP.
@@ -99,10 +103,8 @@ one and keeps the old one running.
 - ESPHome dashboard: the ESPHome Device Builder add-on on the VM is now the dashboard. It reads
   `/mnt/data/supervisor/homeassistant/esphome`. The `esphome` app in the cluster stays until the
   retire stage.
-- Stage 3, done: MQTT. The new Home Assistant is a second client of the cluster Mosquitto at
-  `10.10.99.96:1883`, with no login. It reads the zigbee2mqtt devices through that broker, and
-  zigbee2mqtt and Mosquitto did not change. Zigbee stays on the cluster Mosquitto until the retire
-  stage.
+- Stage 3, done, then replaced by the final cutover (below): the new Home Assistant first read the
+  cluster Mosquitto at `10.10.99.96:1883`.
 - Stage 4A, done: the Matter Server add-on runs on its own fabric (`fabric_id 2`), so the old
   fabric is not touched. Its primary interface is `enp6s0` (IoT), set with
   `matter_server_args: ["--primary-interface", "enp6s0"]`. The Thread integration holds the
@@ -112,8 +114,9 @@ one and keeps the old one running.
   with `network_only`. The entity IDs match the old ones. Node 92 uses its last fabric slot.
   The two IKEA ALPSTUGA sensors are not part of the 11. They still need pairing codes from
   Apple Home. Use "Turn On Pairing Mode" in Apple Home to get each code.
-- At the retire stage, remove the old fabric from each device, with the old server's `remove_node`
-  or by removing that fabric from the device.
+- Stage 4C, done 2026-12-12: the old fabric is gone from all 11 shared devices. Each removal used
+  `remove_node` on the old server, one node at a time, and a read of the fabrics on the new server
+  after each one. The cluster Matter server is at zero replicas.
 - Stage 5, done: the users `cass`, `leo` and `precilla`, the person pictures, the floors, areas
   and labels, and the minimal dashboard moved to the new Home Assistant. The users keep their old
   passwords. See the paragraph after this list.
@@ -124,9 +127,58 @@ one and keeps the old one running.
   TV uses a known host on the new server. The Living Room speaker is still missing. All three Wi-Fi
   temperature sensors need one Tuya cloud account link on the new server. See
   [#3802](https://git.dcunha.io/exikle/home-infra/issues/3802).
-- Later stages: HomeKit and Frigate. The IoT address
-  `10.10.152.10`, Mosquitto, zigbee2mqtt and matter-server stay with the old Home Assistant until
-  those stages.
+- Stage 7, done 2026-12-12: the final cutover, described next.
+
+### Final cutover (2026-12-12)
+
+- Mosquitto runs as the HAOS add-on `core_mosquitto`, port 1883 only. It has three logins:
+  `zigbee2mqtt`, `frigate` and `homebridge`. The passwords are the 1Password items
+  `haos-mqtt-<name>` in the `artemis` vault. Home Assistant uses its own add-on login through
+  Supervisor discovery. The add-on refuses anonymous clients.
+- Artemis reaches the broker at `mosquitto.external-endpoints.svc.cluster.local:1883`. This is a
+  headless Service and an EndpointSlice for `10.10.99.25:1883`, in
+  `kube/clusters/artemis/apps/external-endpoints/services/app/mosquitto/`. Its Gatus name is
+  `mosquitto-hestia`, because Gatus rejects two endpoints with the same name and group.
+- Zigbee2MQTT runs as the add-on `45df7312_zigbee2mqtt` (repository
+  `https://github.com/zigbee2mqtt/hassio-zigbee2mqtt`), with its data in
+  `/mnt/data/supervisor/homeassistant/zigbee2mqtt`. It uses the same network as before: IEEE
+  `0x00124b002f8e4bd7`, PAN `0x5be9`, extended PAN `0cb4849cabb75d2c`, channel 11, through the
+  coordinator at `tcp://10.10.152.90:6638`. The add-on has `boot: manual`, so Home Assistant does
+  not start it by itself. The coordinator takes one client. Never run the cluster copy and the
+  add-on together.
+- Frigate stays in the cluster. It publishes to the new broker with its own login.
+- The names `hass.dcunha.io` and `home-assistant.dcunha.io` go to the VM. The IoT address
+  `10.10.152.10` is a second address on `enp6s0`, next to `10.10.152.30`.
+- Homebridge still points at the old broker `mosquitto:1883`. It has no supported way to change
+  its MQTT block from the repo. Until someone changes it in the Homebridge web page, keep the old
+  Mosquitto running.
+- The cluster ESPHome is at zero replicas. The add-on Device Builder on the VM is the dashboard.
+  The three devices use the native API, not MQTT. Removing the app from Flux would also delete its
+  kopiur `SnapshotSchedule` and the old backups that it owns, so the app stays at zero replicas.
+- The two IKEA ALPSTUGA sensors (Matter nodes 12 and 13) are on the new fabric only. They were
+  unavailable before and after the cutover.
+
+### Rollback until 2026-12-25
+
+Do these in order. Each one assumes the earlier steps are done.
+
+1. Old Home Assistant: on HAOS, run `ha network update enp6s0 --ipv4-method static
+   --ipv4-address 10.10.152.30/24` first, so that `10.10.152.10` is free. Then undo the commit
+   `feat(home-assistant): serve hass and home-assistant names from hestia` with a tested revert, and
+   scale `sts/home-assistant` to 1 with `mise run --yes //kube/clusters/artemis:scale-workload
+   home-automation sts/home-assistant 1`. The old Home Assistant has none of the automations that
+   moved. Do not turn on its HomeKit bridges while the VM advertises the same ones.
+2. Zigbee: stop the add-on with `ha apps stop 45df7312_zigbee2mqtt`, and wait until it is stopped.
+   Then revert `chore(zigbee): stop the cluster coordinator client and its watchdog`, scale
+   `sts/zigbee` to 1, and check that its log shows `started (resumed)`. Only then turn the
+   watchdog back on. Copy `database.db`, `state.json` and `coordinator_backup.json` back from the
+   add-on folder first, because the add-on has newer state than the cluster volume.
+3. Frigate and the HA MQTT entry: revert `feat(frigate): publish to the hestia broker with a login`.
+   Reconfigure the MQTT entry on the VM to `10.10.99.96:1883`.
+4. Matter: the old fabric is removed from each device in this cutover. A volume restore does not put
+   it back. To use the old server again, open a commissioning window on each device from the new
+   Home Assistant and add the device to the old server with a new code.
+5. After 2026-12-25, follow the cleanup issue that the cutover filed.
 
 On 2026-12-12, the users moved with their old password hashes. This was one approved, unsupported
 edit of `.storage/auth_provider.homeassistant` with Core stopped. The edit changed only the

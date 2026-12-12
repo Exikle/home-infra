@@ -681,7 +681,10 @@ defaultPodOptions:
 
 Next free: `.16` / `::16`
 
-Outside Multus, the [HAOS VM on hestia](hestia.md#home-assistant-os) uses `10.10.152.30`.
+Outside Multus, the [HAOS VM on hestia](hestia.md#home-assistant-os) uses `10.10.152.30` and, since
+2026-12-12, also `10.10.152.10`. The `home-assistant` row above is the old cluster pod, which is at
+zero replicas. Do not scale it up while the VM holds `.10`. Release `.10` on the VM first
+(`hestia.md` § Rollback until 2026-12-25).
 
 ### Thread / Matter context
 

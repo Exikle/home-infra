@@ -312,8 +312,11 @@ first use. The shared 300 s timeout (§ The shape of the thing) covers that call
 The probes use `/healthz` and `/readyz`. The server has no auth of its own, so the `ops` key on the
 gateway is its only gate.
 
-Make its `HA_TOKEN` in Home Assistant, under Profile → Long-Lived Access Tokens → Create Token.
-Store it as `HA_TOKEN` on the `home-assistant` 1Password item.
+The server talks to the Home Assistant OS VM on hestia, through the Service
+`home-assistant.external-endpoints.svc.cluster.local:8123`. Make its token on that Home Assistant,
+under Profile → Long-Lived Access Tokens → Create Token. Store it as `ACCESS_TOKEN_HESTIA` on the
+`home-assistant` 1Password item. The ExternalSecret maps that field to `HA_TOKEN` in the pod. The old
+`HA_TOKEN` field belongs to the retired cluster Home Assistant.
 
 ### k8s (`mcp-k8s`, target `k8s`, ops)
 
