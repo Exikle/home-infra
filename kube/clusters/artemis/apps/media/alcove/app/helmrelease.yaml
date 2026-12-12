@@ -125,9 +125,9 @@ spec:
         server: 10.10.99.100
         globalMounts:
           - path: /media/alcove
-            subPath: alcove/library
+            subPath: books/library
           - path: /media/alcove-ingest
-            subPath: alcove/ingest
+            subPath: books/ingest
 
     route:
       app:

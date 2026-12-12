@@ -54,7 +54,7 @@ spec:
               BOOKLORE_USERNAME: exikle
               BOOKS_OUTPUT_MODE: booklore
               CALIBRE_WEB_URL: "https://books.dcunha.io"
-              DESTINATION_AUDIOBOOK: /media/alcove/ingest
+              DESTINATION_AUDIOBOOK: /media/books/ingest
               DOCKERMODE: "true"
               EXT_BYPASSER_TIMEOUT: "120000"
               EXT_BYPASSER_URL: http://trawl.media.svc.cluster.local:8191
