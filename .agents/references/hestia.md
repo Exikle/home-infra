@@ -117,7 +117,10 @@ one and keeps the old one running.
 - Stage 5, done: the users `cass`, `leo` and `precilla`, the person pictures, the floors, areas
   and labels, and the minimal dashboard moved to the new Home Assistant. The users keep their old
   passwords. See the paragraph after this list.
-- Later stages: HomeKit, Frigate and the mobile app. The IoT address
+- Stage 6, partial: the helpers, groups, switch wrappers, template, themes and blueprints moved.
+  All four phones registered. Cass's tracker still reports `unknown`. `/home-minimal` is the
+  system default and the only storage dashboard. The built-in Overview is hidden and admin-only.
+- Later stages: HomeKit and Frigate. The IoT address
   `10.10.152.10`, Mosquitto, zigbee2mqtt and matter-server stay with the old Home Assistant until
   those stages.
 
