@@ -106,8 +106,18 @@ one and keeps the old one running.
 - Stage 4A, done: the Matter Server add-on runs on its own fabric (`fabric_id 2`), so the old
   fabric is not touched. Its primary interface is `enp6s0` (IoT), set with
   `matter_server_args: ["--primary-interface", "enp6s0"]`. The Thread integration holds the
-  preferred dataset copied from the old Home Assistant. No Matter device moved yet (stage 4B).
-- Later stages: Matter devices (stage 4B), HomeKit, Frigate and the mobile app. The IoT address
+  preferred dataset copied from the old Home Assistant.
+- Stage 4B, mostly done: nine Matter nodes are now on both fabrics. The old server opened a
+  commissioning window on each node, and the new Home Assistant commissioned it with
+  `matter/commission` and `network_only`. The nodes are 11 (the Aqara hub, with its lock), 16, 17,
+  59, 64, 65, 92, 100 and 105. Nodes 101 and 102 (IKEA battery sensors) were asleep and did not
+  move. Wake each one, then run the same steps. If a window fails, use the Apple Home "Turn On
+  Pairing Mode" fallback to get a setup code. Node 17 failed once and worked on the second try.
+  Node 92 now uses its last fabric slot. Each moved device sits on two fabrics until the retire
+  stage, and the entity ids in the new Home Assistant match the old ones.
+- At the retire stage, remove the old fabric from each device, with the old server's `remove_node`
+  or by removing that fabric from the device.
+- Later stages: HomeKit, Frigate and the mobile app. The IoT address
   `10.10.152.10`, Mosquitto, zigbee2mqtt and matter-server stay with the old Home Assistant until
   those stages.
 
