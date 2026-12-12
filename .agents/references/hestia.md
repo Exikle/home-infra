@@ -143,9 +143,9 @@ one and keeps the old one running.
   `https://github.com/zigbee2mqtt/hassio-zigbee2mqtt`), with its data in
   `/mnt/data/supervisor/homeassistant/zigbee2mqtt`. It uses the same network as before: IEEE
   `0x00124b002f8e4bd7`, PAN `0x5be9`, extended PAN `0cb4849cabb75d2c`, channel 11, through the
-  coordinator at `tcp://10.10.152.90:6638`. The add-on has `boot: manual`, so Home Assistant does
-  not start it by itself. The coordinator takes one client. Never run the cluster copy and the
-  add-on together.
+  coordinator at `tcp://10.10.152.90:6638`. The add-on has `boot: auto` and its watchdog on. The
+  coordinator takes one client. Never run the cluster copy and the add-on together. Before you
+  scale the cluster `zigbee` up for a rollback, set `boot` to `manual` and stop the add-on.
 - Frigate stays in the cluster. It publishes to the new broker with its own login.
 - The names `hass.dcunha.io` and `home-assistant.dcunha.io` go to the VM. The IoT address
   `10.10.152.10` is a second address on `enp6s0`, next to `10.10.152.30`.
@@ -168,7 +168,8 @@ Do these in order. Each one assumes the earlier steps are done.
    scale `sts/home-assistant` to 1 with `mise run --yes //kube/clusters/artemis:scale-workload
    home-automation sts/home-assistant 1`. The old Home Assistant has none of the automations that
    moved. Do not turn on its HomeKit bridges while the VM advertises the same ones.
-2. Zigbee: stop the add-on with `ha apps stop 45df7312_zigbee2mqtt`, and wait until it is stopped.
+2. Zigbee: set the add-on to manual start with the Supervisor option `boot: manual`, then stop it
+   with `ha apps stop 45df7312_zigbee2mqtt`, and wait until it is stopped.
    Then revert `chore(zigbee): stop the cluster coordinator client and its watchdog`, scale
    `sts/zigbee` to 1, and check that its log shows `started (resumed)`. Only then turn the
    watchdog back on. Copy `database.db`, `state.json` and `coordinator_backup.json` back from the
