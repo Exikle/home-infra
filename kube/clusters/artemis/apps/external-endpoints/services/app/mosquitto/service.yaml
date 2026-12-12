@@ -7,6 +7,7 @@ metadata:
   annotations:
     gatus.home-operations.com/enabled: "true"
     gatus.home-operations.com/endpoint: |-
+      name: mosquitto-hestia
       url: "tcp://mosquitto.external-endpoints.svc.cluster.local:1883"
       group: internal
       interval: 1m
