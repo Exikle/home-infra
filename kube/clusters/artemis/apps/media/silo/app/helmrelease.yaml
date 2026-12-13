@@ -52,7 +52,7 @@ spec:
           app:
             image:
               repository: ghcr.io/silo-server/silo-server
-              tag: build-3456@sha256:54b147955f6776cffbb03f0f9b7446ca81d4ff5455d3d75308cd7897c3c7d060
+              tag: build-3491@sha256:5b5b307479959f36063fda89b6e1874cdca252218f0c9ad9cbd8c0e6af9213f2
             command: ["silo"]
             env:
               DATABASE_URL:
