@@ -41,12 +41,13 @@ deploys it.
 as a native sidecar. Every job is its own pod in `forgejo`. The pod is built from the podspec that
 the label of the job names.
 
-| Label                                      | Podspec            | Use                                                        |
-| ------------------------------------------ | ------------------ | ---------------------------------------------------------- |
-| `ubuntu-latest`, `ubuntu-24.04`, `default` | `podspec-default`  | Everything that needs no special mounts                    |
-| `buildkit`                                 | `podspec-buildkit` | Image builds. It mounts the buildkitd client cert          |
-| `docker`, `multiarch`                      | `podspec-dind`     | A privileged dind sidecar, for workflows that need dockerd |
-| `talos`                                    | `podspec-talos`    | talosctl jobs. It mounts a Talos API service account       |
+| Label                                      | Podspec                | Use                                                                          |
+| ------------------------------------------ | ---------------------- | ---------------------------------------------------------------------------- |
+| `ubuntu-latest`, `ubuntu-24.04`, `default` | `podspec-default`      | Everything that needs no special mounts                                      |
+| `ubuntu-latest-2cpu`                       | `podspec-default-2cpu` | The same pod with a CPU request of 2, for a test job that times out on 1 CPU |
+| `buildkit`                                 | `podspec-buildkit`     | Image builds. It mounts the buildkitd client cert                            |
+| `docker`, `multiarch`                      | `podspec-dind`         | A privileged dind sidecar, for workflows that need dockerd                   |
+| `talos`                                    | `podspec-talos`        | talosctl jobs. It mounts a Talos API service account                         |
 
 Keep the runner and the plugin on the same major version. The plugin protocol changed between 12.x
 and 13.x, and a mismatched pair does not run jobs. Renovate does not group the two images. So when

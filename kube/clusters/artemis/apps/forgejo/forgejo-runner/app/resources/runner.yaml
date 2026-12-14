@@ -23,6 +23,7 @@ runner:
     - ubuntu-latest:k8s:///config/podspec-default.yaml
     - ubuntu-24.04:k8s:///config/podspec-default.yaml
     - default:k8s:///config/podspec-default.yaml
+    - ubuntu-latest-2cpu:k8s:///config/podspec-default-2cpu.yaml
     - buildkit:k8s:///config/podspec-buildkit.yaml
     - docker:k8s:///config/podspec-dind.yaml
     - multiarch:k8s:///config/podspec-dind.yaml

@@ -17,6 +17,7 @@ configMapGenerator:
     files:
       - podspec-buildkit.yaml=./resources/podspec-buildkit.yaml
       - podspec-default.yaml=./resources/podspec-default.yaml
+      - podspec-default-2cpu.yaml=./resources/podspec-default-2cpu.yaml
       - podspec-dind.yaml=./resources/podspec-dind.yaml
       - podspec-talos.yaml=./resources/podspec-talos.yaml
       - runner.yaml=./resources/runner.yaml
