@@ -70,3 +70,75 @@ spec:
         policy:
           matchExpressions:
             - '!(mcp.tool.name in ["add_issue_labels", "create_branch", "create_issue", "create_issue_comment", "create_label", "create_pr_review", "create_pull_request", "edit_issue", "edit_issue_comment", "edit_pull_request", "get_authenticated_user", "get_branch", "get_file_contents", "get_issue", "get_label", "get_milestone", "get_pr_diff", "get_pull_request", "get_repo", "get_server_version", "list_action_runners_jobs", "list_branches", "list_issue_comments", "list_issues", "list_labels", "list_milestones", "list_pr_commits", "list_pr_files", "list_pr_reviews", "list_pull_requests", "list_releases", "list_repo_commits", "list_tags", "merge_pull_request", "remove_issue_label", "search_repos", "update_pr_branch"])'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: mcp-sparkyfitness-tools
+spec:
+  targetRefs:
+    - group: agentgateway.dev
+      kind: AgentgatewayBackend
+      name: mcp-sparkyfitness
+  backend:
+    mcp:
+      authorization:
+        action: Deny
+        policy:
+          matchExpressions:
+            - '!(mcp.tool.name in ["sparky_analyze_food_image", "sparky_analyze_trends", "sparky_check_engagement", "sparky_compare_metrics", "sparky_detect_patterns", "sparky_generate_coaching_plan", "sparky_get_30_day_trends", "sparky_get_barcode", "sparky_get_blood_alcohol", "sparky_get_caffeine_kinetics", "sparky_get_contextual_nudge", "sparky_get_daily_exercise_totals", "sparky_get_daily_report", "sparky_get_dashboard", "sparky_get_day_status", "sparky_get_exercise_details", "sparky_get_exercise_diary", "sparky_get_exercise_progress", "sparky_get_exercise_stats", "sparky_get_exercise_usage", "sparky_get_food_details", "sparky_get_food_diary", "sparky_get_food_usage", "sparky_get_goal_snapshot", "sparky_get_health_summary", "sparky_get_integrations", "sparky_get_logging_streak", "sparky_get_nutrition_summary", "sparky_get_recent_exercise_entries", "sparky_get_recent_food_entries", "sparky_get_report", "sparky_get_sleep_science", "sparky_get_synced_data", "sparky_list_exercises", "sparky_list_foods", "sparky_review_calorie_target", "sparky_scan_label", "sparky_search_exercises", "sparky_search_foods"])'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: mcp-grafana-tools
+spec:
+  targetRefs:
+    - group: agentgateway.dev
+      kind: AgentgatewayBackend
+      name: mcp-grafana
+  backend:
+    mcp:
+      authorization:
+        action: Deny
+        policy:
+          matchExpressions:
+            - '!(mcp.tool.name in ["alerting_manage_routing", "alerting_rules_read", "alerting_silences_read", "analyze_loki_labels", "check_datasources_health", "generate_deeplink", "get_annotation_tags", "get_annotations", "get_dashboard_by_uid", "get_dashboard_panel_queries", "get_dashboard_property", "get_dashboard_summary", "get_datasource", "get_doc", "get_panel_image", "get_plugin", "get_snapshot", "grafana_api_request", "list_dashboard_versions", "list_datasources", "list_loki_label_names", "list_loki_label_values", "list_prometheus_label_names", "list_prometheus_label_values", "list_prometheus_metric_metadata", "list_prometheus_metric_names", "list_snapshots", "query_loki_logs", "query_loki_patterns", "query_loki_stats", "query_prometheus", "query_prometheus_histogram", "render_grafana_app", "search_dashboards", "search_docs", "search_folders", "search_plugin_information", "suggest_loki_alloy_label_config", "user_info"])'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: mcp-github-tools
+spec:
+  targetRefs:
+    - group: agentgateway.dev
+      kind: AgentgatewayBackend
+      name: mcp-github
+  backend:
+    mcp:
+      authorization:
+        action: Deny
+        policy:
+          matchExpressions:
+            - '!(mcp.tool.name in ["get_commit", "get_file_contents", "get_label", "get_latest_release", "get_me", "get_release_by_tag", "get_tag", "issue_read", "list_branches", "list_commits", "list_issues", "list_pull_requests", "list_releases", "list_tags", "pull_request_read", "search_code", "search_commits", "search_issues", "search_pull_requests", "search_repositories", "search_users"])'
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: mcp-ha-tools
+spec:
+  targetRefs:
+    - group: agentgateway.dev
+      kind: AgentgatewayBackend
+      name: mcp-ha
+  backend:
+    mcp:
+      authorization:
+        action: Deny
+        policy:
+          matchExpressions:
+            - '!(mcp.tool.name in ["ha_call_read_tool", "ha_call_write_tool", "ha_config_get_automation", "ha_get_overview", "ha_get_skill_guide", "ha_report_issue", "ha_search", "ha_search_tools"])'
