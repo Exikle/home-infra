@@ -5,6 +5,10 @@ kind: Kustomization
 resources:
   - ./helmrelease.yaml
 configMapGenerator:
+  - name: forgejo-gate-runner-configmap
+    files:
+      - podspec-gate.yaml=./resources/podspec-gate.yaml
+      - runner.yaml=./resources/gate-runner.yaml
   - name: forgejo-cluster-runner-configmap
     files:
       - podspec-release.yaml=./resources/podspec-release.yaml

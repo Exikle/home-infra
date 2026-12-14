@@ -18,7 +18,7 @@ plugins:
       poll_timeout: 10m
       services_mode: pod
 runner:
-  capacity: 4
+  capacity: 6
   labels:
     - ubuntu-latest:k8s:///config/podspec-default.yaml
     - ubuntu-24.04:k8s:///config/podspec-default.yaml
@@ -27,5 +27,5 @@ runner:
     - docker:k8s:///config/podspec-dind.yaml
     - multiarch:k8s:///config/podspec-dind.yaml
     - talos:k8s:///config/podspec-talos.yaml
-  timeout: 3h
+  timeout: 45m
   shutdown_timeout: 3m
