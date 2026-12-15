@@ -26,7 +26,7 @@ spec:
     - --alias
     - jina-reranker
     - --metrics
-  image: ghcr.io/ggml-org/llama.cpp:server-b13235@sha256:5fc51507788384a3ff965ce5a9e970a26e6d2d8a869c10447834c320018f5f2a
+  image: ghcr.io/ggml-org/llama.cpp:server-b13258@sha256:9547102e04ebb17443c8251ee0dd7fddfe4ecfe5a770d8a8dfba6ad12abc84b0
   mode: rerank
   modelCache:
     persistence: Ephemeral
