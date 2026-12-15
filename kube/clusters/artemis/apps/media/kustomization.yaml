@@ -14,7 +14,6 @@ resources:
   - ./alcove/ks.yaml
   - ./autobrr/ks.yaml
   - ./bazarr/ks.yaml
-  - ./dogear/ks.yaml
   - ./immich/ks.yaml
   - ./komf/ks.yaml
   - ./paperless/ks.yaml
