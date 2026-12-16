@@ -34,7 +34,7 @@ spec:
               - run
             env:
               FORGESYNC_SOURCE_URL: http://forgejo.external-endpoints.svc.cluster.local:3000
-              FORGESYNC_BOT_USERNAME: dusk-bot
+              FORGESYNC_BOT_USERNAME: dawn-bot
               FORGESYNC_INITIAL_BACKFILL: 24h
               FORGESYNC_LOG_FORMAT: json
             envFrom:
@@ -77,7 +77,7 @@ spec:
           name: forgesync-secret
           template:
             data:
-              FORGESYNC_SOURCE_TOKEN: "{{ .DUSK_BOT_CLUSTER_TOKEN }}"
+              FORGESYNC_SOURCE_TOKEN: "{{ .DAWN_BOT_FORGESYNC_TOKEN }}"
               FORGESYNC_GITHUB_TOKEN: "{{ .GITHUB_PAT }}"
     persistence:
       tmp:
