@@ -168,6 +168,10 @@ spec:
           name: onepassword-connect
       git:
         data:
+          - secretKey: DAY_BOT_FJO_TOKEN
+            remoteRef:
+              key: paseo
+              property: DAY_BOT_FJO_TOKEN
           - secretKey: FORGEJO_TOKEN
             remoteRef:
               key: paseo

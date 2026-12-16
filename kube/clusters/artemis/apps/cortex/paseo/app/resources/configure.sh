@@ -31,14 +31,14 @@ active = "git.dcunha.io"
 [[hosts]]
 name = "git.dcunha.io"
 url = "https://git.dcunha.io"
-active_login = "Exikle"
+active_login = "day-bot"
 credential_store = "file"
 
 [[hosts.logins]]
-user = "Exikle"
+user = "day-bot"
 kind = "pat"
 EOF
-  jq -eRrs 'rtrimstr("\n") | select(length > 0) | "token = " + @json' /run/paseo-git-secret/FORGEJO_TOKEN
+  jq -eRrs 'rtrimstr("\n") | select(length > 0) | "token = " + @json' /run/paseo-git-secret/DAY_BOT_FJO_TOKEN
 } > /run/paseo-fjo/hosts.toml
 
 staging=$(mktemp -d /workspace/.paseo-clone.XXXXXXXX)
