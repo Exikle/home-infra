@@ -35,6 +35,11 @@ spec:
         - ipBlock:
             cidr: 10.10.99.90/32
     - ports:
+        - port: 443
+      to:
+        - ipBlock:
+            cidr: 10.10.99.98/32
+    - ports:
         - port: 10443
       to:
         - namespaceSelector:
@@ -43,6 +48,15 @@ spec:
           podSelector:
             matchLabels:
               gateway.envoyproxy.io/owning-gateway-name: edge-gateway
+    - ports:
+        - port: 10443
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: network
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: internal-gateway
     - ports:
         - port: 443
       to:

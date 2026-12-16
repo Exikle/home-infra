@@ -15,13 +15,14 @@ cat > "$GIT_CONFIG_GLOBAL" <<'EOF'
   signingKey = /run/paseo-git/signing-key
 [commit]
   gpgSign = true
+[core]
+  excludesFile = ~/.gitignore_global
 [gpg]
   format = ssh
 [credential "https://git.dcunha.io"]
   helper =
   helper = /run/paseo-git/git-credential-forgejo
 EOF
-git config --file "$GIT_CONFIG_GLOBAL" include.path "$XDG_CONFIG_HOME/git/dotfiles.inc"
 
 {
   cat <<'EOF'
@@ -94,43 +95,22 @@ dotfiles=/workspace/dotfiles
 clone_if_missing dotfiles --branch main
 refresh_checkout dotfiles main
 
-opencode_config="$XDG_CONFIG_HOME/opencode"
-legacy_loader="$opencode_config/plugins/home-infra.js"
-legacy_json="$opencode_config/opencode.jsonc"
-if { [ -f "$legacy_loader" ] && [ ! -L "$legacy_loader" ]; } ||
-  { [ -f "$legacy_json" ] && [ ! -L "$legacy_json" ]; }; then
-  legacy_config=$(mktemp -d "$XDG_CONFIG_HOME/opencode-before-dotfiles.XXXXXXXX")
-  mv -T -- "$opencode_config" "$legacy_config/opencode"
-  if [ -f "$legacy_config/opencode/plugins/home-infra.js" ] &&
-    [ ! -L "$legacy_config/opencode/plugins/home-infra.js" ] &&
-    [ -f "$XDG_CONFIG_HOME/mise/config.toml" ] && [ ! -L "$XDG_CONFIG_HOME/mise/config.toml" ]; then
-    mv -- "$XDG_CONFIG_HOME/mise/config.toml" "$legacy_config/mise.toml"
-  fi
+dotfiles_link="$HOME/.dotfiles"
+if [ -L "$dotfiles_link" ] && [ "$(readlink -f -- "$dotfiles_link")" = "$dotfiles" ]; then
+  :
+elif [ -e "$dotfiles_link" ] || [ -L "$dotfiles_link" ]; then
+  printf 'Expected %s to link to the dotfiles checkout\n' "$dotfiles_link" >&2
+  exit 1
+else
+  ln -sT -- "$dotfiles" "$dotfiles_link"
 fi
 
-sh "$dotfiles/bootstrap-pod.sh"
-export PATH="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims:$PATH"
-opencode_version=$(opencode --version)
-# OpenCode 1.x fetches @opencode-ai/plugin for local plugins at startup, so it is installed here.
-# 2.x resolves @opencode/plugin from its own runtime, and @opencode-ai/plugin has no 2.x release.
-case "$opencode_version" in
-  1.*) opencode_v1=true ;;
-  *) opencode_v1=false ;;
-esac
-if [ "$opencode_v1" = true ] && { [ ! -f "$opencode_config/node_modules/@opencode-ai/plugin/package.json" ] ||
-  ! jq -e --arg version "$opencode_version" '.packages[""].dependencies["@opencode-ai/plugin"] == $version' "$opencode_config/package-lock.json" >/dev/null 2>&1; }; then
-  if [ ! -e "$opencode_config/package.json" ] && [ ! -e "$opencode_config/package-lock.json" ]; then
-    rm -rf -- "$opencode_config/node_modules"
-  fi
-  npm --prefix "$opencode_config" install --ignore-scripts --no-audit --no-fund --save-exact "@opencode-ai/plugin@$opencode_version"
-fi
-hk --cd "$dotfiles" install --mise
+MISE_OVERRIDE_CONFIG_FILENAMES=mise.pod.toml mise -C "$dotfiles" bootstrap --only dotfiles,tools --yes
 
 while IFS= read -r name; do
   [ "$name" != dotfiles ] || continue
   clone_if_missing "$name"
   refresh_checkout "$name" ""
-  hk --cd "/workspace/$name" install --mise
 done < /config/repositories.txt
 
 home_infra=/workspace/home-infra
