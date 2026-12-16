@@ -120,9 +120,10 @@ More facts about the plugin:
 - `memory.provider: memini` activates the plugin. `plugins.enabled` does not.
 
 The memini namespace is `homelab/hermes`. `MEMINI_HOME` is `personal/exikle`, and the plugin
-sends it as `X-Memini-Home`. If `MEMINI_HOME` is unset, no personal leg merges into recall. The
-agent reads the shared `homelab` facts. Its own memories stay in its namespace and do not mix with
-`homelab/home-infra`. See `.agents/references/memory-config.md` § Namespace Topology.
+sends it as `X-Memini-Home`. If `MEMINI_HOME` is unset, no personal leg merges into recall. Its
+memories stay in `homelab/hermes` and do not mix with `Exikle/home-infra`. The `homelab` parent
+that it once read is empty since 2026-12-16. See `.agents/references/memory-config.md`
+§ Namespace Topology.
 
 ### Secrets
 

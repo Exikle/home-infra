@@ -7,8 +7,9 @@ marketplace checkout.
 Find the cause before you tune. Always run `memini doctor` first. A namespace mismatch is the
 most common cause of "memini forgot everything". In a mismatch, writes go to one namespace and
 recall reads another. No ranking setting can correct a pointer problem. The read set for
-`homelab/home-infra` is the repo, its `homelab` ancestor, `personal/exikle` (home), and two links
-(`containers`, `fingerjoin`).
+`Exikle/home-infra` is the repo, its `Exikle` ancestor, `personal/exikle` (home), and two links
+(`Exikle/containers`, `Exikle/fingerjoin`). `memory-config.md` § Namespace Topology wins on
+the layout.
 
 | Setting                         | Value    | Why                                                                                                                                                                                                                                                                                                 |
 | ------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,14 +25,15 @@ recall reads another. No ranking setting can correct a pointer problem. The read
 These values came after the shared opencode.ai `zen/go` monthly quota ran out. memini was the
 biggest LLM consumer in the cluster, and it used the least efficient model available.
 
-| Setting                     | Value                    | Why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MEMINI_LLM_MODEL`          | `opencode-go/minimax-m3` | It was `opencode-go/deepseek-v4-flash`. The 2026-08-16 bake-off in `hermes.md` measured deepseek at 7,934 completion tokens / 35.9s on a task. minimax-m3 answered the same task correctly in 129 tokens / 1.9s. That is about 60x the cost for no gain in accuracy. The team applied that result to hermes and missed it here.                                                                                                                                                                                         |
-| `MEMINI_LLM_MAX_TOKENS`     | `8192`                   | This value came with the model change, not after it. The value `0` keeps the built-in 4096 budget of the client, and hidden reasoning tokens use that budget. minimax-m3 is `supportsReasoning: true`. So a used-up budget returns `finish_reason: length`, and the whole pipeline call is silently lost.                                                                                                                                                                                                               |
-| `MEMINI_ASSESS_INTERVAL`    | `6h`                     | The default is `1h`. The importance-backfill sweep causes most of the calls. Each hourly run assesses `ASSESS_MAX_PER_RUN` rows in batches of `ASSESS_BATCH`. That is up to ten LLM calls an hour, in addition to dedup. The sweep drains a backlog. So a longer interval makes the drain slower, but it removes no capability.                                                                                                                                                                                         |
-| `MEMINI_ASSESS_MAX_PER_RUN` | `100`                    | The default is `200`. This halves the ceiling per run, for the same reason.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `MEMINI_ASSESS_BATCH`       | `10`                     | The default is `20`. Set on 2026-09-06. `minimax-m3` returns a well-formed `{"scores":[…]}` array that is one or two entries short of a 20-item batch. memini treats a positional length mismatch as a lost batch. A failure in the first batch stops the whole pass, so at batch 20 the sweep wrote nothing. This is not truncation. `finish_reason: stop` came at about 100 completion tokens against an 8192 cap, so a higher `MEMINI_LLM_MAX_TOKENS` does nothing here. At batch 10, the same 100 rows assessed 90. |
-| `MEMINI_CHUNK_EMBED`        | `true`                   | This only adds to recall. memini also embeds long memories in overlapping segments. So recall can find a match after `EMBED_MAX_ITEM_CHARS`, not only in the prefix. It runs on the local `qwen3-embedding`, so it uses no upstream quota. The `BACKFILL_INTERVAL` loop builds the segments, not the write path.                                                                                                                                                                                                        |
+| Setting                     | Value                     | Why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MEMINI_LLM_BASE_URL`       | `https://ai.dcunha.io/v1` | memini v0.7.46 moved to openai-go v4. That SDK refuses to send an API key over plain HTTP to anything but loopback (`authenticated requests require HTTPS`). So every dedup, merge and assessment call failed against `http://agentgateway.cortex.svc.cluster.local:4000/v1`. This is an exception to `AGENTS.md` rule 5: the in-cluster agentgateway listener has no TLS, so memini goes through the internal gateway.                                                                                                 |
+| `MEMINI_LLM_MODEL`          | `opencode-go/minimax-m3`  | It was `opencode-go/deepseek-v4-flash`. The 2026-08-16 bake-off in `hermes.md` measured deepseek at 7,934 completion tokens / 35.9s on a task. minimax-m3 answered the same task correctly in 129 tokens / 1.9s. That is about 60x the cost for no gain in accuracy. The team applied that result to hermes and missed it here.                                                                                                                                                                                         |
+| `MEMINI_LLM_MAX_TOKENS`     | `8192`                    | This value came with the model change, not after it. The value `0` keeps the built-in 4096 budget of the client, and hidden reasoning tokens use that budget. minimax-m3 is `supportsReasoning: true`. So a used-up budget returns `finish_reason: length`, and the whole pipeline call is silently lost.                                                                                                                                                                                                               |
+| `MEMINI_ASSESS_INTERVAL`    | `6h`                      | The default is `1h`. The importance-backfill sweep causes most of the calls. Each hourly run assesses `ASSESS_MAX_PER_RUN` rows in batches of `ASSESS_BATCH`. That is up to ten LLM calls an hour, in addition to dedup. The sweep drains a backlog. So a longer interval makes the drain slower, but it removes no capability.                                                                                                                                                                                         |
+| `MEMINI_ASSESS_MAX_PER_RUN` | `100`                     | The default is `200`. This halves the ceiling per run, for the same reason.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `MEMINI_ASSESS_BATCH`       | `10`                      | The default is `20`. Set on 2026-09-06. `minimax-m3` returns a well-formed `{"scores":[…]}` array that is one or two entries short of a 20-item batch. memini treats a positional length mismatch as a lost batch. A failure in the first batch stops the whole pass, so at batch 20 the sweep wrote nothing. This is not truncation. `finish_reason: stop` came at about 100 completion tokens against an 8192 cap, so a higher `MEMINI_LLM_MAX_TOKENS` does nothing here. At batch 10, the same 100 rows assessed 90. |
+| `MEMINI_CHUNK_EMBED`        | `true`                    | This only adds to recall. memini also embeds long memories in overlapping segments. So recall can find a match after `EMBED_MAX_ITEM_CHARS`, not only in the prefix. It runs on the local `qwen3-embedding`, so it uses no upstream quota. The `BACKFILL_INTERVAL` loop builds the segments, not the write path.                                                                                                                                                                                                        |
 
 The cap is a ceiling, not a reservation. A higher `MEMINI_LLM_MAX_TOKENS` does not increase the
 spend on calls that give a short answer. It only stops a long answer from being cut off into a
@@ -73,20 +75,26 @@ drop to, and no fallback in another provider. `minimax-m3` is already the low-co
 
 During the memini tuning, recall events were much rarer than `remember` events, and there were no
 `answer` events. Saving is not the problem. Agents almost never call recall. The settings that
-matter are client behaviour defaults. The server serves them from `PUT /v1/settings/defaults`.
-They are not HelmRelease env values: `recall_limit`, `inject_recall_min_score`,
-`inject_pretool_min_score`, `inject_briefing_facts`. To read the live values, use
-`GET /v1/settings/defaults`. It is safe and writes nothing. At tuning time, a 0.5 floor cut close
-to the median composite score. Raise one setting at a time and watch the `inject` activity
-events. If you change all four together, you flood the context and get the opposite complaint.
+matter are client behaviour defaults: `recall_limit`, `inject_recall_min_score`,
+`inject_pretool_min_score`, `inject_briefing_facts`. The server serves them in the
+`POST /v1/handshake` response. To read the live values, use `GET /v1/settings/defaults`. It is
+safe and writes nothing. At tuning time, a 0.5 floor cut close to the median composite score.
+Raise one setting at a time and watch the `inject` activity events. If you change all four
+together, you flood the context and get the opposite complaint.
+
+The HelmRelease sets `MEMINI_CLIENT_DEFAULTS`, so the environment owns this layer
+(`managed_by: env`). `PUT /v1/settings/defaults` then returns 409. To change a default, add its
+key to the `MEMINI_CLIENT_DEFAULTS` JSON. A key that is not in the JSON keeps the built-in value.
 
 A client env var wins over the served default. The plugin resolves each setting in this order:
 env, then server, then built-in (`effectiveSetting()` in the generated client script of the
-plugin). The hooks read the server side from the `POST /v1/handshake` response, not from
-`/v1/settings/defaults`. `~/.claude/settings.json` sets `MEMINI_INJECT_RECALL_MIN_SCORE` and
-`MEMINI_INJECT_PRETOOL_MIN_SCORE` to `0.6`. So Claude Code on this machine injects at 0.6. The
-served `0.5` applies only to clients without the env var. The team keeps the 0.6 on purpose
-([#2758](https://git.dcunha.io/Exikle/home-infra/issues/2758)). Change it in `settings.json`, not
-through `PUT /v1/settings/defaults`. A change through the API does not reach this machine.
-`request_timeout_ms` (served `30000` at the last check) is the ceiling. `MEMINI_RERANK_TIMEOUT`
-must stay below it.
+plugin). No client sets a score floor now, so the served 0.5 applies everywhere.
+`request_timeout_ms` (served `30000`) is the ceiling. `MEMINI_RERANK_TIMEOUT` must stay below
+it.
+
+`MEMINI_RECALL_BUDGET_MS` (and the opencode plugin option `recall_budget_ms`) is how long a hook
+waits for the per-prompt recall before the turn goes on without it. It is client-only; the server
+cannot serve it. The default is 2000. Warm searches took 1.5 to 2.2 s here, so most per-prompt
+recalls were thrown away. The dotfiles set 5000 for Claude Code, opencode and the Paseo daemon. A
+cold search (about 13 s) still misses, and that is fine. In Claude Code the same budget also caps
+the PreToolUse recall on file reads and edits.
