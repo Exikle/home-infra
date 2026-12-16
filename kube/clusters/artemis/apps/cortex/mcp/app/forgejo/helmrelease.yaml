@@ -85,7 +85,7 @@ spec:
           template:
             data:
               FORGEJO_MCP_API_KEY: "{{ .FORGEJO_MCP_API_KEY }}"
-              FORGEJO_TOKEN: "{{ .DUSK_BOT_CLUSTER_TOKEN }}"
+              FORGEJO_TOKEN: "{{ .DAY_BOT_MCP_TOKEN }}"
     persistence:
       tmp:
         type: emptyDir
