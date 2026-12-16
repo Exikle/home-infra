@@ -19,20 +19,10 @@ import sys
 import os
 import os.path
 
-try:
-    (
-        scriptname,
-        directory,
-        orgnzbname,
-        jobname,
-        reportnumber,
-        category,
-        group,
-        postprocstatus,
-        url,
-    ) = sys.argv
-except:
-    print("No commandline parameters found")
+# SABnzbd >= 5.2.0 passes job details only as SAB_* environment variables
+directory = os.environ.get("SAB_COMPLETE_DIR")
+if not directory:
+    print("SAB_COMPLETE_DIR is not set")
     sys.exit(1)  # exit with 1 causes SABnzbd to ignore the output of this script
 
 files = os.listdir(directory)

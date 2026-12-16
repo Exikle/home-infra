@@ -16,24 +16,13 @@
 ## 4. Change Pre-queue user script and select: Clean.py         ##
 ##################################################################
 
+import os
 import sys
 import re
 
-# normalize argv to scriptname and just first 8 arguments to maintain compatibility
-sys.argv = sys.argv[:9]
-try:
-    # Parse the input variables for SABnzbd version >= 4.2.0
-    (
-        scriptname,
-        nzbname,
-        postprocflags,
-        category,
-        script,
-        prio,
-        downloadsize,
-        grouplist,
-    ) = sys.argv
-except:
+# SABnzbd >= 5.2.0 passes job details only as SAB_* environment variables
+nzbname = os.environ.get("SAB_FINAL_NAME")
+if not nzbname:
     sys.exit(1)  # exit with 1 causes SABnzbd to ignore the output of this script
 
 fwp = nzbname
