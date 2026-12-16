@@ -55,6 +55,7 @@ spec:
             - exikle
           audience: u:4:82134243-5108-4c8f-8d47-267c9c1d2164
           bots:
+            - dawn-bot
             - dusk-bot
           host: git.dcunha.io
           privateKey:
