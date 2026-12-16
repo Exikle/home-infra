@@ -126,13 +126,13 @@ agent reads the shared `homelab` facts. Its own memories stay in its namespace a
 
 ### Secrets
 
-One ExternalSecret builds `hermes-config` from four 1Password items. It reads `forgejo`,
-`agentgateway` and `hermes` with `dataFrom`, and it reads `memini` with `data`:
+Memini now runs without API-key authentication on the [internal gateway](memory-config.md#memini--cross-session-memory).
+
+The retired `hermes-config` ExternalSecret read `forgejo`, `agentgateway` and `hermes` with `dataFrom`:
 
 | Env                                   | Source                                                                               |
 | ------------------------------------- | ------------------------------------------------------------------------------------ |
 | `AGENTGATEWAY_API_KEY`                | `agentgateway` → `KEY_HERMES` (the hermes tier key. MCP and model calls both use it) |
-| `MEMINI_API_KEY`                      | `memini` → `MEMINI_API_KEY`                                                          |
 | `HERMES_DASHBOARD_OIDC_CLIENT_SECRET` | `hermes` → `HERMES_OIDC_CLIENT_SECRET`                                               |
 | `API_SERVER_KEY`                      | `hermes` → `API_SERVER_KEY`                                                          |
 | `FORGEJO_PAT`                         | `forgejo` → `DUSK_BOT_CLUSTER_TOKEN` (infrastructure vault)                          |

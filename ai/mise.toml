@@ -8,7 +8,6 @@ umask 077
     echo "AGENTGATEWAY_API_KEY=$(op read 'op://artemis/opencode/AGENTGATEWAY_API_KEY')"
     echo "MCP_GENERAL_KEY=$(op read 'op://artemis/agentgateway/KEY_GENERAL')"
     echo "MCP_OPS_KEY=$(op read 'op://artemis/agentgateway/KEY_OPS')"
-    echo "MEMINI_API_KEY=$(op read 'op://artemis/memini/MEMINI_API_KEY')"
     echo "FORGEJO_TOKEN=$(op read 'op://infrastructure/forgejo/EXIKLE_CLI_TOKEN')"
 } > .env
 echo "wrote .env ($(wc -l < .env) lines, mode $(stat -c %a .env))"

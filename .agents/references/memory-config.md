@@ -98,6 +98,8 @@ separate from the plugin and client side above. It embeds with `qwen3-embedding`
 `jina-reranker`. Both are `llmkube` models in `cortex`. `MEMINI_BACKEND` is `postgres` (shared
 CNPG).
 
+Memini does not require an API key. `https://memini.dcunha.io` is on the internal gateway only.
+
 Update this doc when the scoping model of the memini plugin changes, or when the in-cluster
 deployment moves to another namespace.
 
