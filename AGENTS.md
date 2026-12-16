@@ -147,10 +147,10 @@ symlinks, the `@` imports and this index.
 
 ## Writing docs in this repo
 
-- Before you write or change markdown (`README.md` files, `AGENTS.md`, `.agents/`, and the
-  markdown that the Hermes pod mounts), load the `simple-english` skill. Write the
-  new text in its style. Do not rewrite parts of a file that you did not need to change. The skill
-  never changes code, commands, identifiers, paths, quoted errors or facts.
+- Write markdown (`README.md` files, `AGENTS.md`, `.agents/`, and the markdown that the Hermes
+  pod mounts) in plain words: short sentences, short paragraphs, no jargon. Do not rewrite parts
+  of a file that you did not need to change. Never change code, commands, identifiers, paths,
+  quoted errors or facts to make them plainer.
 - A skill `description:` in frontmatter stays on one line. It can use an em-dash, because
   `mise run //ai:lint-agents` rejects a colon followed by a space in that value.
 - A doc carries a list only when `grep` or `ls` cannot recover it: an allocation, an intent, a
