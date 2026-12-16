@@ -79,6 +79,15 @@ default images. Name each such image with its old and new version, read from the
 chart or operator at both versions. Nothing in this repo pins them, so the review is the only
 place they show.
 
+When the `appVersion` of a chart moves, check that every image the new version renders exists.
+Many charts tag their images with `appVersion`. The repository comes from the chart default
+unless the HelmRelease values override it (`imageRepository`, `image.repository`,
+`image.registry`). An override can point at a registry that gets the new tag later than the
+chart default, or never. Read each image from the flate render, then run
+`crane digest <image>:<tag>`. A tag that is not found is a P0 finding on the chart tag line: the
+new pod hits `ImagePullBackOff`. Name the override, and the registry where the tag does exist.
+`crane ls <registry>/<repo>` lists the tags. A `sha256-…` tag is a signature, not a version.
+
 A breaking change that touches nothing here is not a finding. One sentence, with the search that
 came up empty, is enough.
 
