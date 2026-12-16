@@ -315,6 +315,16 @@ With one run per day, an app gets one Monday run, and that run comes before its 
 update then merges one week later. Hourly runs inside the window let a PR open and merge on
 the same morning. The range from 04:15 to 10:15 covers the window in both EST and EDT.
 
+Renovate acts as `dawn-bot` (`RENOVATE_TOKEN` ← `DAWN_BOT_RENOVATE_TOKEN` in the `forgejo` item)
+and commits as `dawn-pal[bot]`. Renovate on Forgejo sees only the PRs that its own account opened.
+So changing the account orphans every open Renovate PR: the next run gets `409 pull request already
+exists` for each one, and a repo with an open onboarding PR fails with exit code 8. The move from
+`dusk-bot` on 2026-12-16 closed the old PRs and deleted their branches first (#3843).
+
+To start a run now, annotate the RenovateJob:
+`kubectl annotate renovatejob <job> -n kube-system renovate-operator.mogenius.com/schedule-all=true --context artemis`.
+A webhook test delivery from Forgejo does not start one.
+
 A Forgejo webhook names its job in the URL (`?namespace=kube-system&job=<name>`). home-infra points
 at `infrastructure`, and containers points at `containers`. If you rename a job, change these URLs
 too. A new RenovateJob runs once when it is created, outside its schedule.
@@ -471,12 +481,12 @@ with "confidence not scored". If a PR still shows that error, comment `@dusk-bot
 
 ### Merge on a green check
 
-kritika does not approve. `dusk-bot` opens the Renovate PRs, and Forgejo does not let a user
-approve its own PR. The gate is the `Kritika / Review` status:
+kritika does not approve. The gate is the `Kritika / Review` status:
 
 1. A second model scores each PR that a bot opens, from 0 to 5 (`confidence.gate` with `pr.bot` in
-   the HelmRelease). `dusk-bot` counts as a bot, because the Forgejo connection lists it under
-   `bots`.
+   the HelmRelease). `dawn-bot` (Renovate) and `dusk-bot` count as bots, because the Forgejo
+   connection lists them under `bots`. A new bot that opens PRs must be added there too, or its PRs
+   are never scored.
 2. If the score is below 4, the status fails. If kritika cannot score the PR, the status is an
    error.
 3. Patch, minor and digest rules set `ignoreTests: false`. So Renovate merges those PRs only when

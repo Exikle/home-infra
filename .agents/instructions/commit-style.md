@@ -8,10 +8,22 @@ wins over this file. This file covers the sequence.
 | Identity               | How commits land on main            | Signed by                         |
 | ---------------------- | ----------------------------------- | --------------------------------- |
 | Exikle (Dixon D'Cunha) | Push directly to main after testing | Exikle's personal SSH signing key |
-| Renovate / dusk-bot    | Squash-merged PR                    | git.dcunha.io Instance (SSH key)  |
+| Renovate / dawn-bot    | Squash-merged PR                    | git.dcunha.io Instance (SSH key)  |
 
 A squash merge creates a new server-side commit that Exikle's local key cannot sign. So Exikle's
 own work never goes through a PR. PRs are for Renovate only.
+
+Three Forgejo bots share the automation (#3843). The roles make the history easy to read. They are
+not permission limits: each bot is an admin collaborator on every `Exikle/*` repo.
+
+| Bot      | Role                                                                          |
+| -------- | ----------------------------------------------------------------------------- |
+| dawn-bot | Dependencies and plumbing: Renovate, forgesync, Flux commit statuses, CI      |
+| day-bot  | Agents: the gateway Forgejo MCP, and `fjo` in the Paseo pod                   |
+| dusk-bot | Gatekeeper: agent-dispatch merges and labels, the daily digest, kritika login |
+
+On GitHub, the bot apps are `dawn-pal[bot]` and `day-pal[bot]`. Renovate commits as
+`dawn-pal[bot]`.
 
 ## The sequence
 

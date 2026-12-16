@@ -146,7 +146,8 @@ ConfigMap changes the Secret, and Reloader restarts the pod.
 in the container environment. It then appends a generated decoy key to the user `.env` on every
 boot.
 
-`FORGEJO_PAT` belongs to dusk-bot, not Exikle. Never give hermes a token of Exikle. The commits
+`FORGEJO_PAT` belonged to dusk-bot, not Exikle. Since 2026-12-16 the agent role belongs to
+day-bot and `DUSK_BOT_CLUSTER_TOKEN` is no longer used (#3843). Never give hermes a token of Exikle. The commits
 of hermes then show Exikle as the author.
 
 dusk-bot is a repo admin on `home-infra`. Renovate uses the same identity. So a hermes commit and

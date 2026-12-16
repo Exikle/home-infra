@@ -171,17 +171,20 @@ Other branches and local edits stay in place. Paseo applies the pod dotfiles and
 pinned tools. Then it fetches the other repositories, fast-forwards clean default branches and
 installs Git hooks.
 
-Git and `fjo` use `Exikle` over HTTPS through `edge-gateway`. Git signs commits as
-`Dixon D'Cunha <Exikle@users.noreply.github.com>`. The credentials stay in memory. Init reads
-`FORGEJO_TOKEN` and `GIT_SIGNING_KEY` from the `paseo` item in the Artemis 1Password vault.
-It seeds the `fjo` host entry because the token scopes do not permit `GET /user`.
+Git uses `Exikle` over HTTPS through `edge-gateway`, and signs commits as
+`Dixon D'Cunha <Exikle@users.noreply.github.com>`. `fjo` uses `day-bot`, so issues, comments and
+PRs made from Paseo show as day-bot (#3843). Git stays on Exikle because home-infra and frostlink
+let only Exikle push to `main`. The credentials stay in memory. Init reads `FORGEJO_TOKEN` (git),
+`DAY_BOT_FJO_TOKEN` (`fjo`) and `GIT_SIGNING_KEY` from the `paseo` item in the Artemis 1Password
+vault, and seeds the `fjo` host entry.
 
 The `paseo` Kubernetes account has `cluster-admin`. The `paseo-talos` account has `os:admin`.
 Cilium permits the Talos API on TCP 50000 for all current and future Artemis nodes. Run
 `test-ks` from the workstation and follow the production rules in [AGENTS.md](../../AGENTS.md).
 
 To rotate the `paseo-artemis` token, create a replacement on the `Exikle` account. Give it
-`write:repository` and `write:issue`. Replace `FORGEJO_TOKEN` in the `paseo` item.
+`write:repository` and `write:issue`. Replace `FORGEJO_TOKEN` in the `paseo` item. To rotate the
+`fjo` token, make a new day-bot token and replace `DAY_BOT_FJO_TOKEN` the same way.
 Wait for the ExternalSecret `paseo-git` to sync and for Reloader to replace the pod.
 In the new pod, run `fjo pr list -R Exikle/home-infra` and `git ls-remote origin HEAD`
 from `/workspace/home-infra`. If both commands succeed, revoke the old token in Forgejo.
@@ -234,6 +237,9 @@ We override two upstream defaults, `PORT` and `RATE_LIMIT_MAX`. `PORT` defaults 
 upstream default for `RATE_LIMIT_MAX` is 100 requests a minute for each client IP. Every request
 comes from the one IP of the gateway. Under stateless routing, each tool call makes four requests.
 So we set the limit to 6000. Health is `GET /health`.
+
+The server acts on Forgejo as `day-bot` (`FORGEJO_TOKEN` ← `DAY_BOT_MCP_TOKEN` in the `forgejo`
+item). To check it, call `get_authenticated_user`.
 
 ### flux (`mcp-flux`, target `flux`, ops)
 
