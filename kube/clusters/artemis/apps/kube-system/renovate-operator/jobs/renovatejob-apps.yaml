@@ -9,6 +9,7 @@ spec:
     - renovate-app
   discoveryFilters:
     - Exikle/*
+    - nightport/*
   schedule: 15 4-10 * * 1
   templateRef:
     name: default

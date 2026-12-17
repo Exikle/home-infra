@@ -301,11 +301,22 @@ own pace gets its own job. The three jobs live in
 `kube/clusters/artemis/apps/kube-system/renovate-operator/jobs/`. They share the `default`
 RenovateJobTemplate, which holds the image, the provider, the secret and the webhook.
 
-| Job              | Repos                                                        | Schedule (UTC)                      |
-| ---------------- | ------------------------------------------------------------ | ----------------------------------- |
-| `infrastructure` | home-infra, dotfiles                                         | every hour, at minute 20            |
-| `containers`     | containers                                                   | every 6 hours, at minute 30         |
-| `apps`           | Forgejo repos under `Exikle/*` with the `renovate-app` topic | Mondays, hourly from 04:15 to 10:15 |
+| Job              | Repos                                                                 | Schedule (UTC)                      |
+| ---------------- | --------------------------------------------------------------------- | ----------------------------------- |
+| `infrastructure` | home-infra, dotfiles, renovate-config, mise-config, forgejo-workflows | every hour, at minute 20            |
+| `containers`     | containers                                                            | every 6 hours, at minute 30         |
+| `apps`           | repos under `Exikle/*` or `nightport/*` with the `renovate-app` topic | Mondays, hourly from 04:15 to 10:15 |
+
+The `apps` job finds its repos by topic. Renovate asks Forgejo for the repos that carry the
+`renovate-app` topic, that are not archived and that `dawn-bot` can reach. The operator then keeps
+only the ones that match `discoveryFilters`. A new repo in either owner needs only the topic and a
+`renovate.json` that extends `local>Exikle/renovate-config` and `local>Exikle/renovate-config:app`.
+`dawn-bot` reaches the `nightport` repos through the `Bots` team of that org. A repo in a new org
+needs both a filter entry and access for `dawn-bot`.
+
+`renovate-config`, `mise-config` and `forgejo-workflows` hold the shared presets, the shared mise
+pins and the CI workflows, so they run with home-infra and not on the Monday schedule. Between
+2026-11-30 and 2026-12-16 no job covered them, and their pins went stale.
 
 The `apps` job runs only on Monday, because the `app` preset of `exikle/renovate-config` sets
 `schedule: ["before 6am on monday"]` (America/Toronto). Outside that window, Renovate does nothing
