@@ -22,7 +22,7 @@ runner.
 | The remote image builder            | `kube/clusters/artemis/apps/forgejo/buildkit/`                           |
 
 A change to a shared workflow reaches a repo only when the pin of that repo moves. A pin is a
-commit sha. Renovate moves pins through the `forgejo-workflows` manager in `exikle/renovate-config`.
+commit sha. Renovate moves pins through the `forgejo-workflows` manager in `nightport/renovate-config`.
 To test a change before it is on `main`, do these steps:
 
 1. Push the change to a branch of `forgejo-workflows`.

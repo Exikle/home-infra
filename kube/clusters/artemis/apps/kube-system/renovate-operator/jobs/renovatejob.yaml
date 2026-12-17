@@ -35,7 +35,7 @@ spec:
   discoveryFilters:
     - Exikle/dotfiles
     - Exikle/home-infra
-    - Exikle/renovate-config
+    - nightport/renovate-config
   schedule: 20 * * * *
   templateRef:
     name: default

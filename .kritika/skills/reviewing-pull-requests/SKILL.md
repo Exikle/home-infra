@@ -93,9 +93,9 @@ came up empty, is enough.
 
 ### The Renovate rules of this repo
 
-`.renovaterc.json5` and the presets it extends (`exikle/renovate-config`, `default.json` and
+`.renovaterc.json5` and the presets it extends (`nightport/renovate-config`, `default.json` and
 `cluster.json`) decide how Renovate treats the update. The presets are not in the checkout. Read
-them with `curl -s https://git.dcunha.io/exikle/renovate-config/raw/branch/main/<file>`.
+them with `curl -s https://git.dcunha.io/nightport/renovate-config/raw/branch/main/<file>`.
 
 Do not assume whether an update merges on its own. The rules differ by package, by update type
 and by cluster. Read `.renovaterc.json5` and its presets for the package and the folder at hand.

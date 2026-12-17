@@ -3,11 +3,11 @@
 The Renovate rules live in three places. The files in this repo have no prose on purpose. Every
 "why" below was once a comment block in `.renovaterc.json5`.
 
-| Layer          | Where                                      | What it holds                                                                                                   |
-| -------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Shared default | `default.json` in `exikle/renovate-config` | The policy that every repo on git.dcunha.io shares                                                              |
-| Cluster preset | `cluster.json` in `exikle/renovate-config` | The rules that only Artemis and Frostlink share                                                                 |
-| This repo      | `.renovaterc.json5` and `.renovate/`       | The root file holds the schedule, the PR body and the manager scopes, and it extends every file in `.renovate/` |
+| Layer          | Where                                         | What it holds                                                                                                   |
+| -------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Shared default | `default.json` in `nightport/renovate-config` | The policy that every repo on git.dcunha.io shares                                                              |
+| Cluster preset | `cluster.json` in `nightport/renovate-config` | The rules that only Artemis and Frostlink share                                                                 |
+| This repo      | `.renovaterc.json5` and `.renovate/`          | The root file holds the schedule, the PR body and the manager scopes, and it extends every file in `.renovate/` |
 
 `.renovate/` holds the `packageRules` of this repo, one file per topic:
 
@@ -19,7 +19,7 @@ reads them from `main` as `local>exikle/home-infra//.renovate/<file>`. A change 
 effect until it reaches `main`. A new file in `.renovate/` has no effect until the root file
 extends it.
 
-The shared presets are at <https://git.dcunha.io/exikle/renovate-config>. Read `default.json` and
+The shared presets are at <https://git.dcunha.io/nightport/renovate-config>. Read `default.json` and
 `cluster.json` there for the rules themselves. This doc does not restate them. If the doc and the
 preset disagree, the preset wins. The upstream base is
 <https://github.com/home-operations/renovate-presets>.
@@ -33,7 +33,7 @@ repo.
 ## Preset Pinning
 
 ```json5
-extends: ["local>exikle/renovate-config", "local>exikle/renovate-config:cluster"],
+extends: ["local>nightport/renovate-config", "local>nightport/renovate-config:cluster"],
 ```
 
 This repo pins no upstream preset itself. The pins live in the shared preset:
@@ -74,7 +74,7 @@ A silent stop looks the same as "no updates were due". Read the Renovate log, no
 6.0.0 made the `apps/` presets opt-in. The root preset no longer pulls them in. So the shared
 preset must list every app-specific manager or datasource that this repo depends on. If you drop
 one, nothing tells you. The custom manager stops extracting, and the dependency goes stale with no
-error. The list is the `extends` of `cluster.json` in `exikle/renovate-config`.
+error. The list is the `extends` of `cluster.json` in `nightport/renovate-config`.
 
 ### 7.0.0 ➔ 8.0.0 — the helm-values narrowing
 
@@ -268,7 +268,7 @@ reads the monthly PR.
 
 ## Grouping
 
-Every shared group lives in `cluster.json` of `exikle/renovate-config`. To list them, run
+Every shared group lives in `cluster.json` of `nightport/renovate-config`. To list them, run
 `git -C ~/renovate-config show origin/main:cluster.json | grep -n groupName`. The only local group
 is the Frostlink `cnpg` group in `.renovate/frostlink.json5` (§ Frostlink). For `minimumGroupSize`, read
 the last paragraph of § Schedule and release age.
@@ -310,7 +310,7 @@ RenovateJobTemplate, which holds the image, the provider, the secret and the web
 The `apps` job finds its repos by topic. Renovate asks Forgejo for the repos that carry the
 `renovate-app` topic, that are not archived and that `dawn-bot` can reach. The operator then keeps
 only the ones that match `discoveryFilters`. A new repo in either owner needs only the topic and a
-`renovate.json` that extends `local>Exikle/renovate-config` and `local>Exikle/renovate-config:app`.
+`renovate.json` that extends `local>nightport/renovate-config` and `local>nightport/renovate-config:app`.
 `dawn-bot` reaches the `nightport` repos through the `Bots` team of that org. A repo in a new org
 needs both a filter entry and access for `dawn-bot`.
 
@@ -318,7 +318,7 @@ needs both a filter entry and access for `dawn-bot`.
 pins and the CI workflows, so they run with home-infra and not on the Monday schedule. Between
 2026-11-30 and 2026-12-16 no job covered them, and their pins went stale.
 
-The `apps` job runs only on Monday, because the `app` preset of `exikle/renovate-config` sets
+The `apps` job runs only on Monday, because the `app` preset of `nightport/renovate-config` sets
 `schedule: ["before 6am on monday"]` (America/Toronto). Outside that window, Renovate does nothing
 to an app. It also merges only inside the window.
 
@@ -385,7 +385,7 @@ release timestamp. The default (`timestamp-required`) holds such an update pendi
 is why the Talos and Kubernetes PRs of Frostlink never opened (frostlink#345).
 
 Do not extend `home-operations/renovate-config`. That repo was deleted around 2026-10-30. The
-`type/*` labels that it gave now live in `default.json` of `exikle/renovate-config`. The
+`type/*` labels that it gave now live in `default.json` of `nightport/renovate-config`. The
 label-based PR-review merge job that read those labels was retired on 2026-11-16 (forgejo-workflows
 commit `f27e27f`). kritika reviews PRs now (§ AI review on pull requests). `default.json` still
 names the old job in two descriptions.

@@ -190,5 +190,5 @@ something that you did not intend, the resource block is wrong. Fix it, and do n
 `.renovaterc.json5` scopes the `terraform` manager to `terraform/**/*.tf` and the `ansible-galaxy`
 manager to `ansible/requirements.yml`. Provider and collection updates do not automerge, on
 purpose, because they change real hardware. Those holds live in `cluster.json` of
-exikle/renovate-config (the layer table at the top of `renovate.md`). The scoping is important
+nightport/renovate-config (the layer table at the top of `renovate.md`). The scoping is important
 because the base preset extends `config:recommended`, so every manager is on by default.
