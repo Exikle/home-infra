@@ -2,7 +2,6 @@ OneDriveGUI
 Rensaio
 alcove
 armature
-atelier
 audire
 containers
 cosmic-ext-applet-onedrive
@@ -21,6 +20,7 @@ keystone
 komfgo
 leviton-smc-mounts
 mise-config
+nightport/atelier
 palcheck
 pkgbuilds
 renovate-config

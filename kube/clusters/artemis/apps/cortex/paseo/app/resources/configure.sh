@@ -46,8 +46,9 @@ trap 'rm -rf "$staging"' EXIT
 trap 'exit 1' HUP INT TERM
 
 clone_if_missing() {
-  repo=$1
-  shift
+  owner=$1
+  repo=$2
+  shift 2
   destination="/workspace/$repo"
   if [ -e "$destination" ] || [ -L "$destination" ]; then
     if [ "$(git -C "$destination" rev-parse --show-toplevel)" != "$destination" ]; then
@@ -57,23 +58,29 @@ clone_if_missing() {
     return
   fi
 
-  git clone "$@" -- "https://git.dcunha.io/Exikle/$repo.git" "$staging/$repo"
+  git clone "$@" -- "https://git.dcunha.io/$owner/$repo.git" "$staging/$repo"
   mv -T -- "$staging/$repo" "$destination"
 }
 
 refresh_checkout() {
-  repo=$1
+  owner=$1
+  repo=$2
   checkout="/workspace/$repo"
-  default_branch=$2
+  default_branch=$3
+  canonical="https://git.dcunha.io/$owner/$repo.git"
   fetch_url=$(git -C "$checkout" remote get-url --all origin 2>/dev/null || true)
   push_url=$(git -C "$checkout" remote get-url --push --all origin 2>/dev/null || true)
   for url in "$fetch_url" "$push_url"; do
     case "$url" in
+      "https://git.dcunha.io/$owner/$repo"|"https://git.dcunha.io/$owner/$repo.git"|\
       "https://git.dcunha.io/Exikle/$repo"|"https://git.dcunha.io/Exikle/$repo.git"|\
       "https://git.dcunha.io/exikle/$repo"|"https://git.dcunha.io/exikle/$repo.git") ;;
       *) printf 'Unexpected Forgejo origin for %s\n' "$repo" >&2; exit 1 ;;
     esac
   done
+  [ "$fetch_url" = "$canonical" ] || git -C "$checkout" remote set-url origin "$canonical"
+  push_url=$(git -C "$checkout" remote get-url --push --all origin)
+  [ "$push_url" = "$canonical" ] || git -C "$checkout" remote set-url --push origin "$canonical"
 
   git -C "$checkout" fetch origin
   if [ -z "$default_branch" ]; then
@@ -92,8 +99,8 @@ refresh_checkout() {
 }
 
 dotfiles=/workspace/dotfiles
-clone_if_missing dotfiles --branch main
-refresh_checkout dotfiles main
+clone_if_missing Exikle dotfiles --branch main
+refresh_checkout Exikle dotfiles main
 
 dotfiles_link="$HOME/.dotfiles"
 if [ -L "$dotfiles_link" ] && [ "$(readlink -f -- "$dotfiles_link")" = "$dotfiles" ]; then
@@ -107,10 +114,14 @@ fi
 
 MISE_OVERRIDE_CONFIG_FILENAMES=mise.pod.toml mise -C "$dotfiles" bootstrap --only dotfiles,tools --yes
 
-while IFS= read -r name; do
+while IFS= read -r entry; do
+  case "$entry" in
+    */*) owner=${entry%%/*}; name=${entry#*/} ;;
+    *) owner=Exikle; name=$entry ;;
+  esac
   [ "$name" != dotfiles ] || continue
-  clone_if_missing "$name"
-  refresh_checkout "$name" ""
+  clone_if_missing "$owner" "$name"
+  refresh_checkout "$owner" "$name" ""
 done < /config/repositories.txt
 
 home_infra=/workspace/home-infra
