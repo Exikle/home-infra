@@ -14,7 +14,7 @@ spec:
     - --alias
     - jina-reranker
     - --metrics
-  image: ghcr.io/ggml-org/llama.cpp:server-b13360@sha256:7a29ee87450829dc927eca94657029b1a62c951acadc4587c91a786b6e7a2c5a
+  image: ghcr.io/ggml-org/llama.cpp:server-b13409@sha256:bb30a85b3f1963cb1b731c0dc989a6762a5e9cfbb19005796aa0ee9cd8e01ba1
   mode: rerank
   modelCache:
     persistence: Ephemeral
@@ -70,7 +70,7 @@ spec:
     - "2"
     - --poll
     - "0"
-  image: ghcr.io/ggml-org/llama.cpp:server-b13360@sha256:7a29ee87450829dc927eca94657029b1a62c951acadc4587c91a786b6e7a2c5a
+  image: ghcr.io/ggml-org/llama.cpp:server-b13409@sha256:bb30a85b3f1963cb1b731c0dc989a6762a5e9cfbb19005796aa0ee9cd8e01ba1
   mode: embedding
   modelCache:
     persistence: Ephemeral
