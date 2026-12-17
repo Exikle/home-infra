@@ -11,7 +11,6 @@ dotfiles
 fingerjoin
 forgesync
 ha-minimal-dashboard
-home-assistant-mcp
 home-infra
 keystone
 komfgo
@@ -20,12 +19,13 @@ nightport/alcove
 nightport/armature
 nightport/atelier
 nightport/forgejo-workflows
+nightport/home-assistant-mcp
 nightport/mise-config
 nightport/renovate-config
+nightport/seerr-mcp
+nightport/zitadel-operator
 palcheck
 pkgbuilds
-seerr-mcp
 selfhosted-extensions
 silo-plugin-seerr
 xBrowserSyncGo
-zitadel-operator

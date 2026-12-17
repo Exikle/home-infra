@@ -363,7 +363,7 @@ get them back, replace `disable_destructive` with an explicit `disabled_tools` l
 
 ### seerr (`mcp-seerr`, target `seerr`, general)
 
-<https://git.dcunha.io/Exikle/seerr-mcp>, a Go rewrite of upstream overseerr-mcp v2.3.1 on the
+<https://git.dcunha.io/nightport/seerr-mcp>, a Go rewrite of upstream overseerr-mcp v2.3.1 on the
 official go-sdk. The image is ours, `git.dcunha.io/exikle/seerr-mcp`. It speaks MCP 2026-07-28 and
 the legacy protocol versions. It is stateless over HTTP (no sessions).
 
