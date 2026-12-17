@@ -1,6 +1,5 @@
 OneDriveGUI
 Rensaio
-alcove
 audire
 containers
 cosmic-ext-applet-onedrive
@@ -17,6 +16,7 @@ home-infra
 keystone
 komfgo
 leviton-smc-mounts
+nightport/alcove
 nightport/armature
 nightport/atelier
 nightport/forgejo-workflows
