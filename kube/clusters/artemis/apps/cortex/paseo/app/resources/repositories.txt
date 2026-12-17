@@ -20,8 +20,8 @@ nightport/keystone
 nightport/komfgo
 nightport/mise-config
 nightport/renovate-config
+nightport/xBrowserSyncGo
 palcheck
 pkgbuilds
 selfhosted-extensions
 silo-plugin-seerr
-xBrowserSyncGo
