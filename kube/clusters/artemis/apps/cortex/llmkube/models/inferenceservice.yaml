@@ -1,15 +1,51 @@
 ---
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/inferenceservice_v1alpha1.json
 apiVersion: inference.llmkube.dev/v1alpha1
-kind: Model
+kind: InferenceService
 metadata:
-  name: qwen3-embedding
+  name: jina-reranker
 spec:
-  format: gguf
-  hardware:
-    accelerator: cpu
-  quantization: Q8_0
-  source: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/main/Qwen3-Embedding-0.6B-Q8_0.gguf
+  batchSize: 4096
+  contextSize: 4096
+  endpoint:
+    port: 8080
+    type: ClusterIP
+  extraArgs:
+    - --alias
+    - jina-reranker
+    - --metrics
+  image: ghcr.io/ggml-org/llama.cpp:server-b13326@sha256:d7bc6cb6d0c55b20fa7e61fc2dc1398190b89e8911b9cac146fe2aee7a9efcbe
+  mode: rerank
+  modelCache:
+    persistence: Ephemeral
+  modelRef: jina-reranker
+  parallelSlots: 2
+  probeOverrides:
+    startup:
+      httpGet:
+        path: /health
+        port: 8080
+      periodSeconds: 10
+      failureThreshold: 60
+    liveness:
+      httpGet:
+        path: /health
+        port: 8080
+      periodSeconds: 30
+      failureThreshold: 3
+    readiness:
+      httpGet:
+        path: /health
+        port: 8080
+      periodSeconds: 10
+      failureThreshold: 3
+  replicas: 1
+  resources:
+    cpu: "1"
+    ephemeralStorage: 2Gi
+    memory: 1Gi
+  runtime: llamacpp
+  uBatchSize: 2048
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/inferenceservice_v1alpha1.json
 apiVersion: inference.llmkube.dev/v1alpha1

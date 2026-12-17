@@ -5,8 +5,5 @@ kind: Kustomization
 resources:
   - ./helmrelease.yaml
   - ./vmagent.yaml
-  - ./vmnodescrape-kubelet.yaml
-  - ./vmservicescrape-apiserver.yaml
-  - ./vmservicescrape-controlplane.yaml
-  - ./vmservicescrape-coredns.yaml
-  - ./vmservicescrape-etcd.yaml
+  - ./vmnodescrape.yaml
+  - ./vmservicescrape.yaml

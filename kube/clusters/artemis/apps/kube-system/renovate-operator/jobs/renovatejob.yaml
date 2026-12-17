@@ -1,0 +1,43 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/renovate-operator.mogenius.com/renovatejob_v1alpha1.json
+apiVersion: renovate-operator.mogenius.com/v1alpha1
+kind: RenovateJob
+metadata:
+  name: apps
+spec:
+  discoverTopics:
+    - renovate-app
+  discoveryFilters:
+    - Exikle/*
+    - nightport/*
+  schedule: 15 4-10 * * 1
+  templateRef:
+    name: default
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/renovate-operator.mogenius.com/renovatejob_v1alpha1.json
+apiVersion: renovate-operator.mogenius.com/v1alpha1
+kind: RenovateJob
+metadata:
+  name: containers
+spec:
+  discoveryFilters:
+    - Exikle/containers
+  schedule: 30 */6 * * *
+  templateRef:
+    name: default
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/renovate-operator.mogenius.com/renovatejob_v1alpha1.json
+apiVersion: renovate-operator.mogenius.com/v1alpha1
+kind: RenovateJob
+metadata:
+  name: infrastructure
+spec:
+  discoveryFilters:
+    - Exikle/dotfiles
+    - Exikle/forgejo-workflows
+    - Exikle/home-infra
+    - Exikle/mise-config
+    - Exikle/renovate-config
+  schedule: 20 * * * *
+  templateRef:
+    name: default

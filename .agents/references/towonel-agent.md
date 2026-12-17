@@ -63,9 +63,9 @@ Public visitors see the frostlink certificate. Only two parties see the Artemis 
 frostlink, which checks them over the backhaul, and LAN clients. So a certificate problem on a
 public name belongs to frostlink, unless the backhaul check fails.
 
-`frostlink-dev-tls` in `network` is imported from 1Password. It is not issued here. Copy the shape
-from `certificates/import/frostlink-externalsecret.yaml`. Do _not_ copy it from the neighbouring
-`externalsecret.yaml`. The two imports differ:
+`frostlink-dev-tls` in `network` is imported from 1Password. It is not issued here. Both imports
+live in `certificates/import/externalsecret.yaml`. Copy the shape of the frostlink one, not the
+`dcunha-io-tls` one. The two imports differ:
 
 - The frostlink import keeps the ExternalSecret defaults (`refreshInterval` 1h,
   `creationPolicy: Owner`). So it picks up renewals.

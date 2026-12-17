@@ -96,7 +96,7 @@ itself is down.
 
 ## Metrics and badges
 
-Artemis scrapes `https://status.dcunha.io/metrics` (`victoria/agent/vmstaticscrape-gatus.yaml`,
+Artemis scrapes `https://status.dcunha.io/metrics` (`victoria/agent/vmstaticscrape.yaml`,
 `job=gatus`, `instance=frostlink`). The kromgo of Artemis renders the `core_*` badges from that
 data. If the scrape stops, the badges keep the last value.
 

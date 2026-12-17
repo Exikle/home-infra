@@ -123,7 +123,7 @@ Without them, the cluster has no `container_*` metrics at all. It has no
 `container_memory_working_set_bytes` and no `container_cpu_usage_seconds_total`. So it has no way
 to compute a p95 for any workload. This fault is easy to bring back.
 
-`victoria/agent/vmnodescrape-kubelet.yaml` supplies them. It holds three `VMNodeScrape` objects,
+`victoria/agent/vmnodescrape.yaml` supplies them. It holds three `VMNodeScrape` objects,
 `kubelet`, `kubelet-cadvisor` and `kubelet-resource`, for `/metrics`, `/metrics/cadvisor` and
 `/metrics/resource`. The spec follows the `kubelet` block of the `values.yaml` of the upstream
 chart. When the spec needs an update, look there.
@@ -294,7 +294,7 @@ camo proxy of GitHub caches a direct SVG for a long time. On GitHub mirrors, tre
 approximate, and read live values from `?format=json`.
 
 The badges that come from Gatus (`core_*`) depend on the Gatus of Frostlink, which
-`vmstaticscrape-gatus.yaml` scrapes. `renovate_status` reads `kube_job_status_succeeded` in
+`vmstaticscrape.yaml` scrapes. `renovate_status` reads `kube_job_status_succeeded` in
 `kube-system`. If its source stops reporting, each badge goes stale with no warning. The badge keeps
 the colour of the last scraped value.
 

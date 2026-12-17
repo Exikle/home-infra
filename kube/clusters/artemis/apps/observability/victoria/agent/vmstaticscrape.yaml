@@ -3,6 +3,28 @@
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMStaticScrape
 metadata:
+  name: netdata-atlas
+spec:
+  targetEndpoints:
+    - targets:
+        - 10.10.99.100:19999
+      path: /api/v1/allmetrics
+      params:
+        format:
+          - prometheus
+      scrapeTimeout: 30s
+      relabelConfigs:
+        - action: replace
+          targetLabel: job
+          replacement: netdata
+        - action: replace
+          targetLabel: instance
+          replacement: atlas
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmstaticscrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
   name: kube-etcd
 spec:
   targetEndpoints:
@@ -107,3 +129,79 @@ spec:
       tlsConfig:
         caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
         insecureSkipVerify: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmstaticscrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: forgejo
+spec:
+  targetEndpoints:
+    - targets:
+        - 10.10.99.24:3000
+      authorization:
+        credentials:
+          key: METRICS_TOKEN
+          name: forgejo-metrics
+      path: /metrics
+      relabelConfigs:
+        - action: replace
+          targetLabel: job
+          replacement: forgejo
+        - action: replace
+          targetLabel: instance
+          replacement: forgejo
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmstaticscrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: gatus-frostlink
+spec:
+  targetEndpoints:
+    - targets:
+        - status.dcunha.io
+      path: /metrics
+      scheme: https
+      scrapeTimeout: 30s
+      relabelConfigs:
+        - action: replace
+          targetLabel: job
+          replacement: gatus
+        - action: replace
+          targetLabel: instance
+          replacement: frostlink
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmstaticscrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: node-exporter-pantheon
+spec:
+  targetEndpoints:
+    - targets:
+        - 10.10.99.104:9100
+      relabelConfigs:
+        - action: replace
+          targetLabel: job
+          replacement: node-exporter
+        - action: replace
+          targetLabel: instance
+          replacement: pantheon
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmstaticscrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: smartctl-exporter-pantheon
+spec:
+  targetEndpoints:
+    - targets:
+        - 10.10.99.104:9633
+      relabelConfigs:
+        - action: replace
+          targetLabel: job
+          replacement: smartctl-exporter
+        - action: replace
+          targetLabel: instance
+          replacement: pantheon

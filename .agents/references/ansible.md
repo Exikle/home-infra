@@ -369,7 +369,7 @@ a template, the next update removes it again.
 
 This is how netdata data reaches the cluster now. Nothing is pushed. The VMStaticScrape
 `observability/netdata-atlas`
-(`kube/clusters/artemis/apps/observability/victoria/agent/vmstaticscrape-atlas.yaml`) scrapes the
+(`kube/clusters/artemis/apps/observability/victoria/agent/vmstaticscrape.yaml`) scrapes the
 Prometheus endpoint of netdata, `10.10.99.100:19999/api/v1/allmetrics?format=prometheus`, as
 `job=netdata, instance=atlas`. That endpoint exists only because the role rewrites the `[web]`
 section of `/etc/netdata/netdata.conf` to bind `10.10.99.100:19999` (`netdata_exporter_bind`). The

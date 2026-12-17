@@ -24,7 +24,7 @@ It allows 30 minutes for response headers and 10 minutes between frames in the r
 
 ## Lanes
 
-`agentgateway/models/lanes.yaml` adds six model names for jobs, not models: `lane/lead`,
+`agentgateway/models/agentgatewaymodel.yaml` adds six model names for jobs, not models: `lane/lead`,
 `lane/build`, `lane/review`, `lane/hard`, `lane/research` and `lane/sweep`. Each one is a
 virtual model with an ordered list of real models. A request to a lane goes to its first model
 that is working.

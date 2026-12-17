@@ -1,8 +1,0 @@
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/zitadel.internal/zitadelgroup_v1alpha1.json
-apiVersion: zitadel.internal/v1alpha1
-kind: ZitadelGroup
-metadata:
-  name: app-users
-spec:
-  name: app_users
