@@ -15,7 +15,7 @@ runner.
 
 | Piece                               | Where                                                                    |
 | ----------------------------------- | ------------------------------------------------------------------------ |
-| The jobs themselves                 | `Exikle/forgejo-workflows`, `.forgejo/workflows/*.yaml` (reusable)       |
+| The jobs themselves                 | `nightport/forgejo-workflows`, `.forgejo/workflows/*.yaml` (reusable)    |
 | The callers (triggers, concurrency) | each repo's `.forgejo/workflows/`, pinned to a forgejo-workflows commit  |
 | The job image                       | `ci-toolbox` in `Exikle/containers` (`apps/ci-toolbox/`)                 |
 | The runner, its labels and podspecs | `kube/clusters/artemis/apps/forgejo/forgejo-runner/app/helmrelease.yaml` |

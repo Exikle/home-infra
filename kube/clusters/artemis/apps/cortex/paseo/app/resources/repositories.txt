@@ -10,7 +10,6 @@ cosmic-notifications
 dellctl
 dotfiles
 fingerjoin
-forgejo-workflows
 forgesync
 ha-minimal-dashboard
 home-assistant-mcp
@@ -18,9 +17,10 @@ home-infra
 keystone
 komfgo
 leviton-smc-mounts
-mise-config
 nightport/armature
 nightport/atelier
+nightport/forgejo-workflows
+nightport/mise-config
 palcheck
 pkgbuilds
 renovate-config

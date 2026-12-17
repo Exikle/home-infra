@@ -66,7 +66,7 @@ Keep these points in mind:
 - The gatus condition is `[STATUS] == 404`. This is the better assertion. Only the Receiver server
   gives a 404 on `/`. The _wrong_ server returns 400.
 - A successful hook POST returns HTTP 200, not 202. The ping is the `flux-notify` step of the
-  reusable workflow `Exikle/forgejo-workflows/.forgejo/workflows/oci-push.yaml`, not a file in this
+  reusable workflow `nightport/forgejo-workflows/.forgejo/workflows/oci-push.yaml`, not a file in this
   repo. Its accept-list is `200, 202, 429`. It was `202, 429` before. That list matched the
   behaviour of the event server and scored a working webhook as a failure.
 - `flux-notify` sets `onError: continue`, so a broken ping never fails the build. This is

@@ -168,7 +168,7 @@ installing. pyyaml 6.0.3 ships no `cp315` wheel, and uv refuses to build it from
 `https://pypi.org/pypi/PyYAML/json` lists a `cp315` wheel, drop the `allowedVersions` guard.
 
 This repo no longer pins `python`. The pin comes from `base.toml` in
-<https://git.dcunha.io/exikle/mise-config>. The guard lives beside it, in `.renovaterc.json` of
+<https://git.dcunha.io/nightport/mise-config>. The guard lives beside it, in `.renovaterc.json` of
 that repo. This section is the rationale, and that file is the rule.
 
 The guard matches on `matchDepNames`, not `matchPackageNames`. The mise manager looks up `python`
@@ -303,7 +303,7 @@ RenovateJobTemplate, which holds the image, the provider, the secret and the web
 
 | Job              | Repos                                                                 | Schedule (UTC)                      |
 | ---------------- | --------------------------------------------------------------------- | ----------------------------------- |
-| `infrastructure` | home-infra, dotfiles, renovate-config, mise-config, forgejo-workflows | every hour, at minute 20            |
+| `infrastructure` | home-infra, dotfiles, renovate-config                                 | every hour, at minute 20            |
 | `containers`     | containers                                                            | every 6 hours, at minute 30         |
 | `apps`           | repos under `Exikle/*` or `nightport/*` with the `renovate-app` topic | Mondays, hourly from 04:15 to 10:15 |
 

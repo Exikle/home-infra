@@ -49,7 +49,7 @@ The configuration is `.mise/config.toml`, not `.mise.toml`. There is no `mise.lo
 mise verifies signatures at install through its default settings (`aqua.cosign`, `aqua.slsa`,
 `github_attestations`, shown by `mise settings --all`).
 Shared tools (hk, uv, python, flate, oxfmt and others) come from the `include` lines that point
-at `base.toml` and `cluster.toml` in <https://git.dcunha.io/exikle/mise-config>. Edit those
+at `base.toml` and `cluster.toml` in <https://git.dcunha.io/nightport/mise-config>. Edit those
 tools there. `talos` is pinned locally to the running cluster version. `kubectl`, `helmfile`,
 `op`, `gum` and `kustomize` are installed globally. The `LANG` and `LC_ALL` pin to `C.UTF-8` keeps
 ansible starting on this box. Do not remove it.
