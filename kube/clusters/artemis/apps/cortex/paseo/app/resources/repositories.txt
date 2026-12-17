@@ -16,14 +16,10 @@ keystone
 komfgo
 leviton-smc-mounts
 nightport/alcove
-nightport/armature
-nightport/atelier
 nightport/forgejo-workflows
 nightport/home-assistant-mcp
 nightport/mise-config
 nightport/renovate-config
-nightport/seerr-mcp
-nightport/zitadel-operator
 palcheck
 pkgbuilds
 selfhosted-extensions
