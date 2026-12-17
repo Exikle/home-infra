@@ -337,20 +337,13 @@ Read `sudo journalctl -u forgejo.service -u sshd-git.service -u postgresql.servi
 Use `sudo comin status` to see the built and deployed commits and store paths.
 Use `sudo journalctl -u comin.service` for update logs.
 
-### Migration history and rollback
+### Rollback window
 
-Forgejo moved from container 105 on pantheon to Hestia on 2026-12-11.
-On the first attempt, SSH read the rest of the copy script from standard input. No copy ran, and Hestia served stale repositories.
-Forgejo also removed unreferenced package blobs from the Atlas copy at startup.
-For the second attempt, `ssh -n` kept SSH from reading the script. The cutover moved package cleanup off startup and sent gratuitous ARP to update the LAN.
-
-The PostgreSQL switch left out `lost_and_found`, `sqlite_stat1`, and corrupt `action_run_job` rows 292 and 298.
-The private SQLite snapshots and the `lost_and_found` exports are in `/var/lib/forgejo-source-reference/`.
-The original SQLite database stays at `/var/lib/forgejo/data/forgejo.db`.
-The [migration scripts](../../scripts/hestia/forgejo-migration/) are reference tools, not host configuration.
-
+Forgejo moved here from container 105 on pantheon on 2026-12-11.
 Keep container 105 stopped with `link_down=1` and keep the SQLite copies through the rollback window.
+The SQLite copies are in `/var/lib/forgejo-source-reference/` and `/var/lib/forgejo/data/forgejo.db`.
 Before any rollback, preserve new writes. The old copies do not contain writes to PostgreSQL.
+The [migration scripts](../../scripts/hestia/forgejo-migration/) are reference tools, not host configuration.
 On or after 2026-12-25, remove container 105, `forgejo.tf`, the Ansible Forgejo role, the snapshot job, and the SQLite copies.
 See [#3800](https://git.dcunha.io/exikle/home-infra/issues/3800) for the cleanup and [#3772](https://git.dcunha.io/exikle/home-infra/issues/3772) for the host work.
 

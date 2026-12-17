@@ -187,14 +187,8 @@ Use this test. If the sentence is about this repo or its clusters, it is project
 true in any of the owner's repos, it goes to `Exikle`. If it is about the user, it goes to
 `personal/exikle`.
 
-### History and checks
+### Checks
 
-- 2026-12-16: the hand-made layout (`homelab/<repo>` and `personal/<repo>` through 54 pins) was
-  replaced by `owner_tree`. Every pin was deleted. The memories moved with
-  `POST /v1/namespaces/move`: `homelab/home-infra`, `personal/homelab`, `personal/home-infra`
-  and `home-infra` into `Exikle/home-infra`, each other repo into `Exikle/<repo>`, and
-  `personal/JeluGo` into `nightport/Dogear`. About 60 facts about Forgejo, Renovate, 1Password and
-  mise went from `Exikle/home-infra` up to `Exikle` with `POST /v1/memories/{id}/reassign`.
 - A namespace named like a folder basename (`home-infra`, `dotfiles`) means a client did not send
   its git remote, so the server fell back to the folder name
   ([#2757](https://git.dcunha.io/Exikle/home-infra/issues/2757), closed). Before you assume that

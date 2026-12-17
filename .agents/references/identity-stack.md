@@ -28,11 +28,7 @@ skill has the steps. These rules hold:
   make sure that the object carries `kustomize.toolkit.fluxcd.io/prune: disabled`. If the client is
   deleted, Zitadel deletes the app, and the next client gets new credentials.
 
-## History
-
-Pocket-ID, its operator, tinyauth and lldap were removed on 2026-12-02. Zitadel replaced them. Every app now signs in through Zitadel. Leftover data (databases, the lldap PVC and the pocketid CRDs) is tracked in [issue #3656](https://git.dcunha.io/exikle/home-infra/issues/3656).
-
-### bazarr: own auth deliberately off
+## bazarr: own auth deliberately off
 
 The gateway SecurityPolicy cannot hand a credential to the app. With the own `basic` auth of bazarr turned on,
 users had to log in twice: first at Zitadel, then in a browser popup. On 2026-09-29 the

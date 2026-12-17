@@ -103,7 +103,7 @@ onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small examp
 - The claim template is named `config` by default. If the app already has a persistence key with
   that name, such as a secret or a ConfigMap, name the template `data` and set `KOPIUR_CLAIM: data`
   in the postBuild substitute. If you do not, the template silently replaces that volume. apoci
-  lost its config file this way. `cortex/cliproxyapi` and `cortex/hermes` use `data`.
+  lost its config file this way. `cortex/cliproxyapi` uses `data`.
 - A template with no mounts mounts at `/<name>` in every container. To mount it elsewhere, use
   `advancedMounts` on the template. It is keyed by the container name directly, with no controller
   level.
@@ -119,8 +119,6 @@ onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small examp
   read-only, so the kubelet cannot chgrp it. A mismatched mover gets permission denied. The
   `fsGroup` of the mover also owns the cache PVC, and the mover must be able to write to it. To
   list the apps that override the uid, run `grep -rn KOPIUR_PUID kube/clusters/artemis/apps/`.
-  `cortex/hermes` sets 10000. Its image runs non-root only as that uid, and its data was re-owned
-  to match (`hermes.md` § Run as uid 10000).
 - `kopiur-system` pulls in `components/kopiur/secret` too. The operator reads the repository
   password to connect, and maintenance movers run in that namespace.
   `kopiur-system/kopiur/repository/kustomization.yaml` pulls it in, not the namespace
@@ -260,7 +258,7 @@ Direct mounts the live PVC, with no VolumeSnapshot and no staged PVC. Do not pro
 - The churn that it removes is cheap. A `replicas: 1` miroir volume has no DRBD layer. It is a
   plain lvmthin volume, and staging already moved to `miroir-local`.
 - Direct is a crash-consistent live read. It reads a database file and its `-wal` moments apart.
-  Many backed-up PVCs hold a database, and several are in WAL mode (`komga`, `hermes`, `frigate`,
+  Many backed-up PVCs hold a database, and several are in WAL mode (`komga`, `frigate`,
   `qbittorrent`, `seerr`, `rensaio`). A connection to Postgres does not mean that the
   PVC has no secondary database.
 - Scanning trap: `find -printf` is GNU-only, and busybox exits silently, which reads as clean.

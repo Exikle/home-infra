@@ -112,9 +112,8 @@ directory.
 - `flux-patterns.md`: a stuck reconcile, or `dependsOn` across namespaces.
 - `gpu.md`: GPUs on Artemis, including the Arc A380.
 - `hardware.md`: Artemis, workload sizing, node pinning, parts, or an unexplained stall.
-- `hermes.md`: the retired hermes-agent; only its model cost measurements still apply.
 - `hestia.md`: the standalone NixOS host, comin updates, Incus and the Home Assistant OS VM.
-- `identity-stack.md`: adding SSO with Zitadel, and the removal of the old chain.
+- `identity-stack.md`: adding SSO with Zitadel, and per-app auth exceptions.
 - `issue-tracking.md`: filing the Forgejo issue that parked work becomes.
 - `kopiur.md`: backups and restores.
 - `landing.md`: `test-ks` or `land` failed, or `land` stopped halfway (the manual steps).

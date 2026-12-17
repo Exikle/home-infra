@@ -336,7 +336,7 @@ The RBAC has no `secrets` rule. In the Kubernetes API, `list` returns full objec
 included. So a `secrets: list` grant gives full read access to every credential, from an LLM tool
 endpoint. There is also no `patch` on `helmreleases`, `kustomizations` or workloads (`AGENTS.md`
 rule 2: no cluster changes through MCP). The live rule set is
-`kubectl get clusterrole mcp-k8s --context artemis -o yaml`. `hermes.md` § RBAC summarises it.
+`kubectl get clusterrole mcp-k8s --context artemis -o yaml`.
 
 We keep these writes on purpose, as operational actions and not configuration changes:
 `pods/exec: create`, `pods: delete`, `jobs: delete`, `events: create` and `*/scale`. Read-only
