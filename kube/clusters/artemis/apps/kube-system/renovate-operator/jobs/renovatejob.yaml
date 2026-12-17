@@ -21,7 +21,7 @@ metadata:
   name: containers
 spec:
   discoveryFilters:
-    - Exikle/containers
+    - nightport/containers
   schedule: 30 */6 * * *
   templateRef:
     name: default

@@ -1,6 +1,5 @@
 OneDriveGUI
 Rensaio
-containers
 cosmic-ext-applet-onedrive
 cosmic-ext-applet-stats
 cosmic-ext-applet-system-menu
@@ -13,6 +12,7 @@ home-infra
 leviton-smc-mounts
 nightport/alcove
 nightport/audire
+nightport/containers
 nightport/dellctl
 nightport/forgejo-workflows
 nightport/home-assistant-mcp
