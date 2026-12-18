@@ -227,7 +227,7 @@ network. Do not give trawl a public route. The `general` gateway key is the only
 ### forgejo (`mcp-forgejo`, target `forgejo`, ops)
 
 <https://code.squarecows.com/SquareCows/forgejo-mcp>, package `@ric_/forgejo-mcp`. The image is
-ours, `git.dcunha.io/exikle/forgejo-mcp`. `Exikle/containers` (`apps/forgejo-mcp`) builds it from
+ours, `git.dcunha.io/nightport/forgejo-mcp`. `nightport/containers` (`apps/forgejo-mcp`) builds it from
 the npm release, and it runs upstream `dist/http.js`. Renovate bumps the npm version there.
 
 Do not wrap `dist/http.js` again. Upstream keeps one transport for each session, with an LRU

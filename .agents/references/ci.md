@@ -1,7 +1,7 @@
 # CI — home-infra
 
 This file explains how Forgejo Actions runs here. It covers the `oci-push` workflow that builds
-the Flux artifacts of this repo, the container builds for `Exikle/containers`, the runner that they
+the Flux artifacts of this repo, the container builds for `nightport/containers`, the runner that they
 all share, and the reasons behind each. Manifests under `kube/clusters/*/` carry no comments
 (`yaml-conventions.md` § No Comments in Manifests), so the reasons live here.
 
@@ -17,7 +17,7 @@ runner.
 | ----------------------------------- | ------------------------------------------------------------------------ |
 | The jobs themselves                 | `nightport/forgejo-workflows`, `.forgejo/workflows/*.yaml` (reusable)    |
 | The callers (triggers, concurrency) | each repo's `.forgejo/workflows/`, pinned to a forgejo-workflows commit  |
-| The job image                       | `ci-toolbox` in `Exikle/containers` (`apps/ci-toolbox/`)                 |
+| The job image                       | `ci-toolbox` in `nightport/containers` (`apps/ci-toolbox/`)              |
 | The runner, its labels and podspecs | `kube/clusters/artemis/apps/forgejo/forgejo-runner/app/helmrelease.yaml` |
 | The remote image builder            | `kube/clusters/artemis/apps/forgejo/buildkit/`                           |
 
@@ -174,7 +174,7 @@ still applies the per-cluster `valuesFrom` ConfigMaps (`app-structure.md` § Per
 `.forgejo/workflows/lint.yaml` runs on a pull request that changes `.forgejo/`, or by hand. It
 runs actionlint and zizmor on the workflow and action files that the pull request changes. A
 manual run checks every workflow. Both tools use the same flags as their steps in `hk.pkl`, so the
-pre-commit hook and CI agree. actionlint reads `.forgejo/actionlint.yaml`, copied from `Exikle/containers`.
+pre-commit hook and CI agree. actionlint reads `.forgejo/actionlint.yaml`, copied from `nightport/containers`.
 
 It exists because Renovate's pin bumps never run the local hooks. It is not a required check.
 
@@ -203,8 +203,8 @@ Two keys stay apart:
 
 - The `cosign` key, which Flux trusts. Only this key can sign a cluster artifact. So it is a repo
   secret on `home-infra` alone, and the jobs of both clusters use it.
-- The `cosign-release` key, which signs `containers` images. It is in the account-level
-  `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` secrets. The workflows of every repo can read them.
+- The `cosign-release` key, which signs `containers` images. Night Port supplies it through the
+  `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` org secrets.
 
 A repo secret overrides an account secret of the same name. That is what makes the split work.
 Never set the Flux key at account level.
@@ -318,7 +318,7 @@ original test harness.
 
 ## Multi-arch builds (linux/amd64 + linux/arm64)
 
-Every app in `Exikle/containers` builds for both architectures. So its image runs on Artemis
+Every app in `nightport/containers` builds for both architectures. So its image runs on Artemis
 (amd64) and on Frostlink (arm64). The build never emulates the target architecture, because it
 cannot here:
 
