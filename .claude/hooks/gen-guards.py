@@ -557,14 +557,23 @@ function judge(cmd, depth = 0) {
   return null
 }
 
-export const GuardDestructive = async () => {
-  return {
-    "tool.execute.before": async (input, output) => {
-      if (input.tool !== "bash") return
-      const rule = judge(output.args?.command ?? "")
-      if (rule) throw new Error(`BLOCKED: ${rule.reason}\nAlternative: ${rule.alternative}`)
-    },
-  }
+function guard(tool, input) {
+  if (tool !== "bash") return
+  if (typeof input?.command !== "string") throw new Error("BLOCKED: Missing shell command")
+  const rule = judge(input.command)
+  if (rule) throw new Error(`BLOCKED: ${rule.reason}\nAlternative: ${rule.alternative}`)
+}
+
+export default {
+  id: "home-infra.guard-destructive",
+  async setup(ctx) {
+    await ctx.tool.hook("execute.before", (event) => guard(event.tool, event.input))
+  },
+  async server() {
+    return {
+      "tool.execute.before": (input, output) => guard(input.tool, output.args),
+    }
+  },
 }
 '''
 
@@ -723,18 +732,33 @@ def run_bash_case(guard: Path, cmd: str, sub: bool) -> str:
 JS_RUNNER = """
 import { readFileSync } from "node:fs"
 const [plugin, casesFile] = process.argv.slice(2)
-const { GuardDestructive } = await import(plugin)
-const hooks = await GuardDestructive()
+const { default: guard } = await import(plugin)
+const hooks = await guard.server()
+let before
+await guard.setup({ tool: { hook(name, run) {
+  if (name !== "execute.before" || before) throw new Error("Unexpected guard registration")
+  before = run
+} } })
+if (!before) throw new Error("Guard did not register")
 const cases = JSON.parse(readFileSync(casesFile, "utf8"))
-const out = []
-for (const c of cases) {
+async function result(run) {
   try {
-    await hooks["tool.execute.before"]({ tool: "bash" }, { args: { command: c.command } })
-    out.push("allow")
+    await run()
+    return "allow"
   } catch (e) {
-    out.push("block")
+    if (!e.message.startsWith("BLOCKED:")) throw e
+    return "block"
   }
 }
+const out = []
+for (const c of cases) {
+  const input = { command: c.command }
+  const v1 = await result(() => hooks["tool.execute.before"]({ tool: "bash" }, { args: input }))
+  const v2 = await result(() => before({ tool: "bash", input }))
+  if (v1 !== v2) throw new Error("V1 and V2 guard verdicts differ")
+  out.push(v2)
+}
+if (await result(() => before({ tool: "bash", input: {} })) !== "block") throw new Error("Missing command was allowed")
 console.log(JSON.stringify(out))
 """
 

@@ -307,12 +307,21 @@ function judge(cmd, depth = 0) {
   return null
 }
 
-export const GuardDestructive = async () => {
-  return {
-    "tool.execute.before": async (input, output) => {
-      if (input.tool !== "bash") return
-      const rule = judge(output.args?.command ?? "")
-      if (rule) throw new Error(`BLOCKED: ${rule.reason}\nAlternative: ${rule.alternative}`)
-    },
-  }
+function guard(tool, input) {
+  if (tool !== "bash") return
+  if (typeof input?.command !== "string") throw new Error("BLOCKED: Missing shell command")
+  const rule = judge(input.command)
+  if (rule) throw new Error(`BLOCKED: ${rule.reason}\nAlternative: ${rule.alternative}`)
+}
+
+export default {
+  id: "home-infra.guard-destructive",
+  async setup(ctx) {
+    await ctx.tool.hook("execute.before", (event) => guard(event.tool, event.input))
+  },
+  async server() {
+    return {
+      "tool.execute.before": (input, output) => guard(input.tool, output.args),
+    }
+  },
 }
