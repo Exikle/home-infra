@@ -28,7 +28,7 @@ spec:
         containers:
           app:
             image:
-              repository: git.dcunha.io/exikle/forgesync
+              repository: git.dcunha.io/nightport/forgesync
               tag: 0.0.6@sha256:0791bb0be7af4c67aadf4c8d679319f638326f316c95ab9490e390b3007f5157
             args:
               - run

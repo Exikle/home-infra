@@ -58,7 +58,7 @@ spec:
         containers:
           app:
             image:
-              repository: git.dcunha.io/exikle/homebridge
+              repository: git.dcunha.io/nightport/homebridge
               tag: 5.30.2@sha256:7630445d58454bc97555df54511ea9d5f6753ec04382b6f5e4780b8746a7f7db
             env:
               HOMEBRIDGE_WEBPORT: &port 8581
