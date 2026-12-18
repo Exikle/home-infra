@@ -14,13 +14,4 @@ spec:
     kind: ExternalArtifact
     name: siren
   interval: 1h
-  components:
-    - ../../../../components/oidc/app
-  postBuild:
-    substitute:
-      APP: siren
-      OIDC_GATEWAY: "true"
-      OIDC_GROUPS: app-admin;app-ops
-      OIDC_ID_KEY: client-id
-      OIDC_SECRET_KEY: client-secret
   wait: true

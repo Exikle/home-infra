@@ -36,10 +36,11 @@ spec:
         containers:
           app:
             image:
-              repository: ghcr.io/shamubernetes/siren
-              tag: 1.4.40@sha256:b322bb92b4f0746266e9a73fa36820a16987d32026279d6e180c2ff1836e272c
+              repository: registry.dcunha.io/nightport/siren
+              tag: 1.4.40@sha256:b8e71ca345574b08cecf696697035b6d3915bfa237c498b9915a838834e4fa2f
             env:
               ALERTMANAGER_BASE_URL: http://alertmanager.observability.svc.cluster.local:9093
+              SIREN_ENABLE_SILENCE_WRITES: "false"
             probes:
               liveness:
                 enabled: true
@@ -69,17 +70,6 @@ spec:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
-    route:
-      app:
-        hostnames:
-          - siren.dcunha.io
-        parentRefs:
-          - name: edge-gateway
-            namespace: network
-        rules:
-          - backendRefs:
-              - identifier: app
-                port: *port
     service:
       app:
         controller: siren

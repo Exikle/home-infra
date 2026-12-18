@@ -43,3 +43,11 @@ route:
       - backendRefs:
           - identifier: app
             port: 9093
+        matches:
+          - method: GET
+            path:
+              type: Exact
+              value: /-/healthy
+      - backendRefs:
+          - name: siren
+            port: 3000
