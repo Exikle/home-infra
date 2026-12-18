@@ -66,8 +66,8 @@ spec:
         initContainers:
           configure:
             image: &image
-              repository: git.dcunha.io/exikle/paseo
-              tag: 0.20.3@sha256:0450b8f3afa9cf9b0213d88a2b8b89977c71f76b1a87de93cf5529ded9162194
+              repository: git.dcunha.io/nightport/paseo
+              tag: 0.20.3@sha256:acda967a9ef4f2c3a359bff87e665431edec28a6d7bd2f61513efd0a26fad258
             args:
               - /config/configure.sh
             command:
