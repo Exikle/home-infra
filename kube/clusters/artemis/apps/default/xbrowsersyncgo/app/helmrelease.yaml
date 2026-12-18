@@ -31,8 +31,8 @@ spec:
         containers:
           app:
             image:
-              repository: git.dcunha.io/exikle/xbrowsersyncgo
-              tag: 0.3.1@sha256:76d252970be0b2bf8dcc0da896fc6b1634b9ac964e60dd1da848cdbbb5efe14b
+              repository: git.dcunha.io/nightport/xbrowsersyncgo
+              tag: 0.3.1@sha256:03fce889c6de000d91923c0a4d22e3008ad61baa11555d29456424d591c72e0d
             env:
               XBROWSERSYNCGO_DATABASE_URL:
                 valueFrom:
