@@ -111,7 +111,7 @@ spec:
   virtualModel:
     failover:
       targets:
-        - modelRef: { name: cliproxy-gpt-6-2-astra }
+        - modelRef: { name: cliproxy-gpt-6-3-astra }
           priority: 0
         - modelRef: { name: cliproxy-claude-opus-5-5 }
           priority: 1

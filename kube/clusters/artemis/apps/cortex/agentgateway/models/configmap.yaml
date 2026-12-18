@@ -10,7 +10,7 @@ data:
       "providers": {
         "openai": {
           "models": {
-            "gpt-6.2-astra": { "rates": { "input": "0", "output": "0", "cacheRead": "0" } },
+            "gpt-6.3-astra": { "rates": { "input": "0", "output": "0", "cacheRead": "0" } },
             "gpt-6.2-sol": { "rates": { "input": "0", "output": "0", "cacheRead": "0" } },
             "kimi-k2.7-code": { "rates": { "input": "0.95", "output": "4", "cacheRead": "0.19" } },
             "kimi-k3.1-pro": { "rates": { "input": "2", "output": "10", "cacheRead": "0.2" } },

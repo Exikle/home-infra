@@ -15,7 +15,7 @@ Agentgateway serves these subscription models through its `/v1` route.
 - `cliproxy/claude-opus-5-5` uses the Anthropic API.
 - `cliproxy/claude-sonnet-5-5` uses the Anthropic API.
 - `cliproxy/gpt-6.2-sol` uses the OpenAI API and needs a Codex login.
-- `cliproxy/gpt-6.2-astra` uses the OpenAI API and needs a Codex login.
+- `cliproxy/gpt-6.3-astra` uses the OpenAI API and needs a Codex login.
 
 The gateway denies memini access to these routes to save subscription quota for app requests.
 
