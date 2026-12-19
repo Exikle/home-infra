@@ -32,7 +32,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/nightport/komfgo
-              tag: 0.7.1@sha256:6fa47e90b475a0bae22f5c68fb8ba5617466757918781d5587f4248aaad20ffa
+              tag: 0.7.2@sha256:6248e0be0b8816068a8bd215c49303983af7e8df26a4823b4f6165406710a36d
             env:
               KOMF_KOMGA_BASE_URI: "http://komga.default.svc.cluster.local:80"
               KOMF_LOG_LEVEL: INFO
