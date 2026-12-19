@@ -41,9 +41,9 @@ fully. This is why nobody saw the mismatch for months.
 - `talos-w-01`, `talos-w-02`: 32GB RAM, 6 vCPU (NUMA-pinned), 128GB disk
 - `talos-gpu-01`: 32GB RAM, 6 vCPU, ASRock Arc A380 passthrough (6GB)
 
-## Workers (metal)
+## Standalone host (`hestia`)
 
-`ymir` left Artemis to become the standalone host `hestia`. See [#3772](https://git.dcunha.io/exikle/home-infra/issues/3772).
+See [hestia.md](hestia.md) for the host setup.
 
 `hestia`: Gigabyte C246N-WU2 | Xeon E-2124G (4C/4T) | 16GB, 2 slots free | 128GB SATA M.2.
 

@@ -299,8 +299,7 @@ one (§ tuppr rebuilds from the node's RECORDED schematic).
 How the opt-in works, for reference only:
 
 - A pod opts in with `runtimeClassName: kata-qemu`. Each such pod runs in its own lightweight VM,
-  so it needs `/dev/kvm`. All seven nodes expose it. The Proxmox workers expose it through nested
-  virtualization.
+  so it needs `/dev/kvm`. The Proxmox workers expose it through nested virtualization.
 - The extension registers the `kata-qemu` containerd runtime handler on every node itself.
 - `kube/clusters/artemis/apps/kube-system/kata-containers/` only declares the RuntimeClass and its
   `overhead.podFixed`.

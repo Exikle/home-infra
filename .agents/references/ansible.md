@@ -153,21 +153,7 @@ majors (see the cron table below). So after each Forgejo major upgrade, do these
    theme define.
 3. Compare the result with the built-in `forgejo-dark`/`-light`.
 
-`solarized` is the default theme. The team built it from `anthracite`: they replaced only the
-trailing block with the 16 colours of Solarized (<https://ethanschoonover.com/solarized/>). The 16
-colours are in each file as `--sol-<name>` variables, and every ramp is mixed from them.
-
-In some places, Solarized measures below WCAG AA (4.5:1). So the theme has three deliberate
-deviations:
-
-- Links: Solarized blue `#268bd2` is 3.5:1 on the dark panels and 3.4:1 on the light background.
-  `--color-primary` is a lighter blue in dark mode (`#54a0d3`) and a darker blue in light mode
-  (`#1b6ea3`). Each one reaches 4.5:1 on both surfaces of its mode. The true blue stays on
-  `--color-accent` for uses that are not text.
-- Dark body text: Solarized uses `base0`, which is 4.1:1 on the `base02` panels. `--color-text` is
-  `base1` (4.9:1). `base0` stays for secondary text.
-- Light body text: Solarized uses `base00`, which is 4.1:1 on `base3`. `--color-text` is `base02`,
-  and secondary text is `base01` (5.0:1). `base00` stays only for the faintest text.
+`solarized` is the default theme. Its stylesheet headers explain the colour choices.
 
 ### The host updates itself — do not let the role fight it
 

@@ -56,6 +56,11 @@ All three runs used the same 522 Mbit/s. This confirms the reasoning of #2160 di
 `ptr_ring` counts skbs, not bytes. GRO-aggregated superpackets pass at a bitrate that small
 packets cannot survive.
 
+In a four-run sweep at ~326k pps, a `txqueuelen` of 10000 averaged 877,301 drops per run. At 80000
+it averaged 30,733; at 160000 it dropped none. Jitter stayed between 0.001ms and 0.012ms with no
+trend. The deeper queue costs about 23MB of host memory across three taps. This is why
+`ansible/roles/tap_tuning` sets 160000 on VM taps only. LXC veth pairs stay at stock.
+
 ---
 
 ## Where the loss actually goes, once the tap stops dropping
@@ -103,7 +108,8 @@ or RPS, and RPS is disabled on this host. No iperf3 test through `nic0` can ever
 `netdev_max_backlog` here.
 
 The values stay because they do no harm, and they align the host with the Talos guests, which
-already run 50000.
+already run 50000. Raise the packet and time budgets together. Raising only the packet budget
+makes the 2000us limit bind instead.
 
 ### The unexplained 16,335
 

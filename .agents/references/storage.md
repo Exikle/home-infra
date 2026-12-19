@@ -56,9 +56,9 @@ freeze/suspend-io action of DRBD. `drbdsetup show` on such a volume prints
 journal and latches `emergency_ro` (visible in `/proc/mounts` on kernel 6.15+). The filesystem
 stays read-only after DRBD returns to Primary/UpToDate. Only an unmount and remount clears it.
 
-A momentary quorum dip once took 20 volumes read-only across all seven nodes at once. The failure
-cascaded from postgres to apoci to `registry.dcunha.io` to every Flux OCIRepository pull. Many apps
-stayed `Running` while they silently discarded writes.
+A momentary quorum dip once took 20 volumes read-only across the cluster. The failure cascaded
+from postgres to apoci to `registry.dcunha.io` to every Flux OCIRepository pull. Many apps stayed
+`Running` while they silently discarded writes.
 
 `freeze` is the deliberate default. Since `1e27513bc` (2026-09-16), the `miroir` class sets no
 `quorum` parameter, so miroir gives every new volume `freeze`. The other value,

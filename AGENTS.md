@@ -101,6 +101,7 @@ directory.
 
 - `ansible.md`: host configuration outside Kubernetes (TrueNAS, pantheon, Forgejo).
 - `app-structure.md`: the directory shape for a new app, or why one looks odd.
+- `atuin.md`: shell history sync, registration, and storage.
 - `bootstrap.md`: Artemis rebuild from nothing, or a `.j2` template.
 - `ci.md`: a Forgejo workflow, the runner, buildkit, or the `oci-push` Flux artifact.
 - `claude-code-setup.md`: a hook, a guard, or a skill/subagent symlink.

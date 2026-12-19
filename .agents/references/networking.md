@@ -557,8 +557,8 @@ kubectl get ciliumbgpnodeconfig -o json \
   | jq -r '.items[] | "\(.metadata.name): \(.status.bgpInstances[].peers[].peeringState)"'
 ```
 
-This hit `ymir`. It stayed `idle` until the team uploaded its `10.10.99.204` neighbour lines. After
-you add any node, add the lines. Then run the command above again before you call the node done.
+After you add any node, add its neighbour lines. Then run the command above again to confirm that
+the session is up.
 
 `artemis.dcunha.io` → `10.10.99.99` is a Cilium LoadBalancer Service (`kube-api` in `kube-system`).
 It selects apiserver pods with `externalTrafficPolicy: Local`, and BGP advertises it. ECMP already
