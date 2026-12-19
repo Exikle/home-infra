@@ -63,8 +63,16 @@ challenged or blocked, every home backhaul fails when those credentials expire.
   and spins forever. A `postRenderers` patch in `app/helmrelease.yaml` raises the limit to 256Mi.
 - The `sha256` field of the policy is the checksum of the WASM module, not of the image. Apply
   with a wrong value. Then read the right one from `.status.ancestors[].conditions[]`.
-- `failOpen` is on, for both the filter and AppSec. If CrowdSec is down, the sites stay up without
-  checks. If you turn it off, every public site goes down with CrowdSec, the hub included.
+- AppSec `fail_open` is on in the filter config. If CrowdSec is down, the sites stay up without
+  checks. If you turn it off, every public site goes down with CrowdSec, the hub included. The
+  policy's own `failOpen: true` is overridden on the live listeners by the patch below.
+- A crash of the filter used to stop it for good on that Envoy worker, and fail open then passed
+  that worker's traffic unchecked (home-infra#3576). `EnvoyExtensionPolicy` cannot set the Envoy
+  `failure_policy`, so `envoypatchpolicy.yaml` in the component swaps `fail_open` for
+  `failure_policy: FAIL_RELOAD` on both HTTPS listeners. Envoy then builds a new VM for the next
+  request after a crash (`wasm.crowdsec.vm_reload_success` counts it). The trade-off: a failure
+  that is not a runtime crash falls back to fail closed, and those requests get a 503. The
+  AppSec `fail_open` inside the filter config is a separate setting and stays on.
 - The filter ignores `captcha` decisions. It enforces only `ban` (IP and range), so a captcha
   profile does nothing here.
 - If a route has its own `EnvoyExtensionPolicy`, that policy overrides the gateway-wide one for

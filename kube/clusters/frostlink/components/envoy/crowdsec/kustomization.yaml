@@ -54,4 +54,5 @@ patches:
                 key: BOUNCER_KEY_ENVOY
 resources:
   - ./envoyextensionpolicy.yaml
+  - ./envoypatchpolicy.yaml
   - ./externalsecret.yaml
