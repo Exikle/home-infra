@@ -19,7 +19,7 @@ not permission limits: each bot is an admin collaborator on every `Exikle/*` rep
 | Bot      | Role                                                                          |
 | -------- | ----------------------------------------------------------------------------- |
 | dawn-bot | Dependencies and plumbing: Renovate, forgesync, Flux commit statuses, CI      |
-| day-bot  | Agents: the gateway Forgejo MCP, and `fjo` in the Paseo pod                   |
+| day-bot  | Agents: the gateway Forgejo MCP and `fjo` in T3 issue builds                  |
 | dusk-bot | Gatekeeper: agent-dispatch merges and labels, the daily digest, kritika login |
 
 On GitHub, the bot apps are `dawn-pal[bot]` and `day-pal[bot]`. Renovate commits as

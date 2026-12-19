@@ -23,8 +23,7 @@ The shared OpenCode plugin has its own configuration in
 Claude Code, Codex and OpenCode run `ai-mcp-headers` with `ops` or `general`. The helper reads
 `~/.config/ai-mcp/<tier>.key` and returns an `x-api-key` header. If a key rotates, run
 `ai-mcp-keys` to refresh the key files. Do not register the endpoints in `opencode.json` with
-`{env:…}` keys. Paseo starts OpenCode without mise, so those variables are empty there, and the
-plugin skips any server that the repo already registers.
+`{env:…}` keys. The plugin skips any server that the repo already registers.
 
 `mise run //ai:env` writes this repo's gitignored `.env` file from 1Password. The task in
 `ai/mise.toml` lists the keys it writes. `AGENTGATEWAY_API_KEY` is the model key that
@@ -143,15 +142,14 @@ the repo keep their case. Pin keys were lowercased, which hid this:
   memories with `POST /v1/namespaces/move` (header `X-Memini-Namespace: <old>`, body
   `{"to": "<new>"}`). The move keeps the ids and repoints the links and any pins.
 
-`dotfiles/home/claude/settings.json`, `home/config/fish/conf.d/memini.fish` and the Paseo daemon
-unit set `MEMINI_BASE_URL`, `MEMINI_HOME` (`personal/exikle`) and `MEMINI_RECALL_BUDGET_MS`. None
+`dotfiles/home/claude/settings.json` and `home/config/fish/conf.d/memini.fish` set
+`MEMINI_BASE_URL`, `MEMINI_HOME` (`personal/exikle`) and `MEMINI_RECALL_BUDGET_MS`. Neither
 sets `MEMINI_NAMESPACE` or `MEMINI_NAMESPACE_PREFIX`. Codex never does a handshake: its MCP entry
 sends `MEMINI_HOME` as both headers, so Codex reads and writes `personal/exikle` only.
 
 The client works out the namespace once per MCP connection, and the hooks again every 10 minutes.
-After a namespace move, restart the running sessions (opencode, Claude Code and the Paseo
-daemon). Until then the hooks and the MCP tools can point at different namespaces, and nothing
-reports an error.
+After a namespace move, restart the running OpenCode and Claude Code sessions. Until then the
+hooks and the MCP tools can point at different namespaces without reporting an error.
 
 ### How the cascade actually flows
 

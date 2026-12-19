@@ -94,6 +94,6 @@ it.
 `MEMINI_RECALL_BUDGET_MS` (and the opencode plugin option `recall_budget_ms`) is how long a hook
 waits for the per-prompt recall before the turn goes on without it. It is client-only; the server
 cannot serve it. The default is 2000. Warm searches took 1.5 to 2.2 s here, so most per-prompt
-recalls were thrown away. The dotfiles set 5000 for Claude Code, opencode and the Paseo daemon. A
+recalls were thrown away. The dotfiles set 5000 for Claude Code and OpenCode. A
 cold search (about 13 s) still misses, and that is fine. In Claude Code the same budget also caps
 the PreToolUse recall on file reads and edits.
