@@ -12,7 +12,7 @@ spec:
         mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
         operation: copy
       ref:
-        tag: 2.15.0
+        tag: 3.0.0
       url: oci://ghcr.io/external-secrets/charts/external-secrets
   interval: 1h
   valuesFrom:
@@ -22,14 +22,17 @@ spec:
   values:
     image:
       repository: &image ghcr.io/external-secrets/external-secrets
+      tag: &tag v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
     serviceMonitor: &probe
       enabled: true
       interval: 1m
     webhook:
       image:
         repository: *image
+        tag: *tag
       serviceMonitor: *probe
     certController:
       image:
         repository: *image
+        tag: *tag
       serviceMonitor: *probe
