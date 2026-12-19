@@ -3,8 +3,8 @@ min_version = "2026.11.8"
 monorepo_root = true
 
 include = [
-  "git::https://git.dcunha.io/nightport/mise-config.git//base.toml?ref=83a579bd015645b4b42eb30c6682bb65bc6b6cdb",
-  "git::https://git.dcunha.io/nightport/mise-config.git//cluster.toml?ref=83a579bd015645b4b42eb30c6682bb65bc6b6cdb",
+  "git::https://git.dcunha.io/nightport/mise-config.git//base.toml?ref=da5e678ed2d6a3f74c522c4e24fb3aaf28516295",
+  "git::https://git.dcunha.io/nightport/mise-config.git//cluster.toml?ref=da5e678ed2d6a3f74c522c4e24fb3aaf28516295",
 ]
 
 [monorepo]
