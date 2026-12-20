@@ -3,6 +3,19 @@
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
+  name: gte-reranker
+spec:
+  format: gguf
+  hardware:
+    accelerator: cpu
+  quantization: Q4_K_M
+  sha256: 8bf0675d88002a0cda6dcf558eea0cfc278e7fcfbca96b2751852b9d6ea265b6
+  source: https://huggingface.co/jolleyboy/gte-reranker-modernbert-base-GGUF/resolve/574c2d4ed7565a72b965d491cc70f284292de864/gte-reranker-modernbert-base-Q4_K_M.gguf
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
+apiVersion: inference.llmkube.dev/v1alpha1
+kind: Model
+metadata:
   name: jina-reranker
 spec:
   format: gguf
