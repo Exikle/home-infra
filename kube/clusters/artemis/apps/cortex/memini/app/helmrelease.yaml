@@ -66,6 +66,7 @@ spec:
               MEMINI_RERANK: http://gte-reranker.cortex.svc.cluster.local:8080/v1
               MEMINI_RERANK_MAX_BATCH_CHARS: "120000"
               MEMINI_RERANK_MAX_DOC_CHARS: "1200"
+              MEMINI_RERANK_MIN_SCORE: "1.6"
               MEMINI_RERANK_MODEL: gte-reranker
               MEMINI_RERANK_POOL: "8"
               MEMINI_RERANK_TIMEOUT: "20s"

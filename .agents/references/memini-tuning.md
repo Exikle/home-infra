@@ -50,14 +50,13 @@ drop to, and no fallback in another provider. `minimax-m3` is already the low-co
 
 - `memini reembed` rewrites the whole store when you change the embedding model. It does not fill
   gaps. Run it only after a change of the embedding model.
-- `MEMINI_RERANK_MIN_SCORE` is still `0` (off). It is the only setting that can cut the tail of
-  confident noise. A nonsense probe query returned 13 hits over 0.93. The correct value is
-  specific to the model, and you must sweep for it. Never copy it from a doc. The 500s are gone.
-  But the sweep means little while a deep pool is still near the rerank timeout (see the
-  `MAX_DOC_CHARS` item below). You cannot sweep it per request, and recall responses never
-  return the rerank score. So sweep offline. Score (query, candidate) pairs against `/v1/rerank`
-  directly, or use `go run ./cmd/bench -rerank-gate` from the memini repo.
-  [#2753](https://git.dcunha.io/Exikle/home-infra/issues/2753)
+- `MEMINI_RERANK_MIN_SCORE` is `1.6` for gte-reranker (2026-12-20,
+  [#2753](https://git.dcunha.io/Exikle/home-infra/issues/2753)). It drops every rerank candidate
+  that scores below it. With it set, a rerank that fails or times out returns no results instead
+  of falling back to composite order, so a down reranker means empty recall. The value is specific
+  to the model. Sweep again after any reranker change, never copy it: score (query, candidate)
+  pairs against `/v1/rerank` directly, or use `go run ./cmd/bench -rerank-gate` from the memini
+  repo. Recall responses never return the rerank score.
 - `MEMINI_ASSESSED_SALIENCE_WEIGHT` is still `0`. The assessment sweep runs and costs money. But
   at weight 0, its score goes only to the rerank-pool reservation (`RECALL_IMPORTANCE_RESERVE`).
   The score decides which candidates the reranker sees. It never decides their order. To use
@@ -70,8 +69,9 @@ drop to, and no fallback in another provider. `minimax-m3` is already the low-co
   Do not raise `MAX_DOC_CHARS` or `RERANK_POOL` before you time a pool by hand: POST real recall
   results to `/v1/rerank` through a port-forward, one request at a time.
 - gte scores separate well: real home-infra queries top out at about 2.5-3.9, and off-topic
-  queries at 0.9 or less. Set `MEMINI_RERANK_MIN_SCORE=1.6` once a day
-  of fallback counts looks clean (#3949).
+  queries at 0.9 or less. In the LoCoMo gate sweep, 1.6 kept all recall and let 0% of
+  foreign-namespace results through; 1.4-1.5 let 3-6% through, and 1.7 started to lose recall
+  (#3949).
 
 ### The client side is the bigger lever on "memory feels unused"
 
