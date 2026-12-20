@@ -26,7 +26,7 @@ mise run --yes //kube/clusters/artemis:scale-workload <ns> <deploy|sts>/<name> <
 mise run //kube/clusters/artemis:prune-pods                  # deletes every pod not Running, Pending included
 mise run //kube/clusters/frostlink/talos:upgrade <version>   # Frostlink: upgrades the one node, a full outage
 mise run //ai:lint-agents                                    # audit this repo's own agent config
-mise run //:wt:new <type>/<slug>                             # worktree + branch from the local main (AGENTS.md rule 7)
+mise run //:wt:setup                                         # copy .worktreeinclude files into a new worktree (AGENTS.md rule 7)
 mise run //:wt:rm <type>/<slug>                              # refuses unless the branch is an ancestor of main
 ```
 

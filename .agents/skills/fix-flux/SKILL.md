@@ -34,7 +34,7 @@ The source is the OCIRepository `flux-system`, cut into one `ExternalArtifact` p
 no GitRepository. App Kustomizations live in the namespace of their app, not in `flux-system`. A
 fix that changes manifests follows
 `.agents/instructions/commit-style.md` § The sequence, in a worktree
-(`mise run //:wt:new fix/<slug>`).
+(a T3 worktree thread, `AGENTS.md` rule 7).
 
 ## Step 1: Identify What Is Broken
 

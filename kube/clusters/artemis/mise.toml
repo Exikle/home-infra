@@ -384,7 +384,7 @@ arg "<ks>" var=#true help="Names of the Flux Kustomizations to test"
 run = '''
 self="//${MISE_CONFIG_ROOT#"$MISE_MONOREPO_ROOT"/}"
 [[ "$(git rev-parse --absolute-git-dir)" != "$(git rev-parse --path-format=absolute --git-common-dir)" ]] \
-    || mise run //:log fatal "Run this from a worktree, apply-ks renders the tree of the working directory" next "mise run //:wt:new <type>/<slug>"
+    || mise run //:log fatal "Run this from a worktree, apply-ks renders the tree of the working directory" next "start a T3 worktree thread (AGENTS.md rule 7)"
 eval "targets=(${usage_ks:-})"
 
 mise run "$self:suspend-ks" flux-system flux-system

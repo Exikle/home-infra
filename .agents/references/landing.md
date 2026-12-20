@@ -39,15 +39,10 @@ errors if you forget.
 
 ## Step 1. Write the changes in a fresh worktree
 
-`mise run //:wt:new` branches from the local `main`, and the local `main` falls behind as
-Renovate merges land. An `apply-ks` from a stale tree silently reverts those bumps live. So pull
-first. `<main>` is the main checkout, the parent of `.worktrees/`
-(`dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`):
-
-```bash
-git -C <main> pull --ff-only
-mise run //:wt:new <type>/<slug>
-```
+Start a T3 worktree thread from `origin/main`, not the local `main`. The local `main` falls behind
+as Renovate merges land, and an `apply-ks` from a stale tree silently reverts those bumps live.
+T3 runs `mise run //:wt:setup` to copy in the `.worktreeinclude` files. If they are missing, run
+it from the worktree.
 
 ## Step 2. Apply from the worktree
 

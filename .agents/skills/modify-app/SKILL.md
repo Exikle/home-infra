@@ -113,8 +113,7 @@ will catch.
 
 ## Step 6: Test and commit
 
-Read `.agents/skills/modules/test-and-commit.md` and follow it. Edit in a worktree. Run
-`mise run //:wt:new <type>/<slug>` before Step 1, so that every edit lands in the worktree
+Read `.agents/skills/modules/test-and-commit.md` and follow it. Edit in a T3 worktree thread, so that every edit lands in the worktree
 (`AGENTS.md` rule 7).
 
 If anything fails, read `.agents/skills/modules/common-issues.md`.

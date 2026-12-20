@@ -39,8 +39,8 @@ On GitHub, the bot apps are `dawn-pal[bot]` and `day-pal[bot]`. Renovate commits
    Kustomization that you tested. `land` rebases if needed, pushes, waits for the artifact of
    each cluster, resumes the root and then each target, and removes the worktree.
 
-Pull the main checkout (`git -C <main> pull --ff-only`) before `mise run //:wt:new`. The task
-branches from the local `main`, and a test from a stale tree reverts newer Renovate bumps live.
+Start the T3 worktree thread from `origin/main`, not the local `main`. A test from a stale tree
+reverts newer Renovate bumps live.
 If `land` says "main moved under your test, re-test", test again.
 
 Do not resume a Kustomization until the artifact carries your commit. A resume right after the

@@ -79,7 +79,7 @@ Restore into a _separate_ PVC and copy out what you need.
   defaults are in `kopiur.md` (the Mover uid/gid row).
 - Flux Kustomizations live in the target namespace of the app. Look up the real name:
   `grep -n "^  name:" kube/clusters/artemis/apps/<ns>/<app>/ks.yaml`.
-- Edit in a worktree. Run `mise run //:wt:new fix/<slug>` first (`AGENTS.md` rule 7).
+- Edit in a worktree. Work in a T3 worktree thread (`AGENTS.md` rule 7).
 
 ## Credentials: read this before you write a Restore
 

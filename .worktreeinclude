@@ -1,5 +1,5 @@
-# Gitignored files every worktree needs. `mise run //:wt:new` and Claude Code's own worktrees copy these
-# from the main checkout.
+# Gitignored files every worktree needs. `mise run //:wt:setup` copies these from the main checkout;
+# T3 runs it when it creates a worktree.
 kube/clusters/artemis/kubeconfig
 kube/clusters/artemis/talosconfig
 kube/clusters/frostlink/kubeconfig

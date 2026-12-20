@@ -10,7 +10,7 @@ This skill adds single sign-on to an app. Zitadel runs at `https://sso.dcunha.io
 zitadel-operator (API `zitadel.internal/v1alpha1`) manages it. You never create a client by hand in
 the Zitadel console. You also never write a `ZitadelOIDCClient` in the manifests of an app.
 
-Edit in a worktree. Run `mise run //:wt:new feat/<slug>` first (`AGENTS.md` rule 7). Read
+Edit in a worktree. Work in a T3 worktree thread (`AGENTS.md` rule 7). Read
 `.agents/references/networking.md` before you add an HTTPRoute.
 
 ## How it works

@@ -25,7 +25,7 @@ Stop when the change is applied and verified on the nodes that the user named. D
 other nodes. Do not start a version upgrade that the user did not ask for. Do not reboot a second
 node until the first is back and healthy.
 
-Edit in a worktree (`mise run //:wt:new <type>/<slug>`, `AGENTS.md` rule 7). Every write verb below
+Edit in a worktree (a T3 worktree thread, `AGENTS.md` rule 7). Every write verb below
 asks for confirmation. So from a non-interactive shell, put `--yes` before the task path:
 `mise run --yes //kube/clusters/artemis/talos:apply-node <node>` (`.agents/instructions/tooling.md`).
 

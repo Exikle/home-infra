@@ -5,8 +5,7 @@ path is `test-ks`, the user's confirmation, a commit, then `land`. The manual st
 fallback. Follow that file. This module does not restate it. This module adds only what is
 specific to a session that a skill drives.
 
-Edit in a worktree. Before the first edit, run `mise run //:wt:new <type>/<slug>` (`AGENTS.md`
-rule 7).
+Edit in a T3 worktree thread (`AGENTS.md` rule 7).
 
 `<cluster>` is `artemis` or `frostlink`. On Frostlink, every `kubectl` also takes
 `--context frostlink`. The sequence is the same on both clusters. `commit-style.md` § Frostlink

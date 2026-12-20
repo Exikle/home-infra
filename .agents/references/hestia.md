@@ -225,7 +225,7 @@ Before you bring any app back, make sure that it does not clash with the VM:
 
 Use this when the volume holds the data that you want. The data does not need a restore.
 
-1. Create a worktree: `mise run //:wt:new fix/<slug>`.
+1. Work in a T3 worktree thread on a `fix/<slug>` branch (`AGENTS.md` rule 7).
 2. Copy the folder of the app from the commit before the removal:
    `git checkout 79b89aebb^ -- kube/clusters/artemis/apps/home-automation/<app>`. For Zigbee2MQTT,
    this also restores the `zigbee-watchdog` Kustomization, which lives in the same folder.

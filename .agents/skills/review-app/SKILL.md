@@ -197,7 +197,7 @@ no changes are needed. Still use the full format with all headings, Not checked 
 
 ## Step 6: Fix Issues (if fix mode is enabled)
 
-1. Work in a worktree. Run `mise run //:wt:new fix/<slug>` first (`AGENTS.md` rule 7).
+1. Work in a worktree. Work in a T3 worktree thread (`AGENTS.md` rule 7).
 2. For each FAIL or WARN, edit the file in place. Use these files:
     - `.agents/instructions/yaml-conventions.md` for all ordering rules.
     - `.agents/skills/modules/templates/ks.md` as the reference for `ks.yaml` corrections.

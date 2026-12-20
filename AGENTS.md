@@ -67,11 +67,13 @@ Outside a task, pass the context on both clusters: `--context artemis` or
 5. Cluster traffic uses the in-cluster name, not an external hostname:
    `<app>.<namespace>.svc.cluster.local` or the short form `<app>.<namespace>.svc`.
 6. Parked or blocked work becomes a Forgejo issue, not only a journal bullet.
-7. Agents edit in a worktree, not in the main checkout. Before the first edit, run
-   `mise run //:wt:new <type>/<slug>`, where `<type>` is a commit-subject type (`feat`, `fix`,
-   `chore`, …). Work only in the `.worktrees/<type>-<slug>` path that the task prints. Use one
-   agent per worktree. When the branch is merged, run `mise run //:wt:rm <type>/<slug>`. The hk
-   step `agent-main-checkout` refuses agent commits in the main checkout.
+7. Agents edit in a worktree, not in the main checkout. T3 creates it under
+   `~/src/.worktrees/home-infra/` on a `<type>/<slug>` branch, where `<type>` is a commit-subject
+   type (`feat`, `fix`, `chore`, …), and runs `mise run //:wt:setup` to copy in the gitignored
+   files from `.worktreeinclude`. If you start in the main checkout, stop and ask for a T3
+   worktree thread. Use one agent per worktree. When the branch is merged, run
+   `mise run //:wt:rm <type>/<slug>`. The hk step `agent-main-checkout` refuses agent commits in
+   the main checkout.
 8. Frostlink is one node, so a reboot is a full outage. Upgrade it only with
    `mise run //kube/clusters/frostlink/talos:upgrade <version>`, with the user watching. Do not
    run `talosctl upgrade`, `reboot` or `shutdown` against it by hand. Do not type or hand-edit

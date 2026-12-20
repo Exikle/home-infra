@@ -50,7 +50,7 @@ Success has three parts:
    and applies cleanly.
 3. The user confirmed that the app works.
 
-Edit in a worktree. Run `mise run //:wt:new feat/<slug>` first (`AGENTS.md` rule 7).
+Edit in a worktree. Work in a T3 worktree thread (`AGENTS.md` rule 7).
 
 Stop when the app is applied and you asked for confirmation. Do not commit before the user
 confirms. This repo reconciles `main` straight to production, with no staging. The sequence,

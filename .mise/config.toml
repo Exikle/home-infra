@@ -53,18 +53,26 @@ eval "args=(${usage_args:-})"
 minijinja-cli "$usage_file" "${args[@]}" | op inject
 '''
 
-[tasks."wt:new"]
-description = "Create .worktrees/<type>-<slug> on branch <type>/<slug>, with .worktreeinclude files copied in"
-usage = 'arg "<branch>" help="Branch name, <type>/<slug>"'
+[tasks."wt:setup"]
+description = "Copy the .worktreeinclude files from the main checkout into this worktree (T3 runs it on worktree creation)"
 run = '''
 main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-dir="$main/.worktrees/${usage_branch//\//-}"
-git -C "$main" worktree add "$dir" -b "$usage_branch" main
+dir="$(git rev-parse --show-toplevel)"
+[[ "$dir" != "$main" ]] || mise run //:log fatal "Run this from a worktree, not the main checkout" dir "$dir"
 grep -v -e '^#' -e '^$' "$main/.worktreeinclude" | while read -r f; do
     if [[ -e "$main/$f" ]]; then (cd "$main" && cp -a --parents "$f" "$dir/"); fi
 done
 mise trust -q "$dir/.mise/config.toml"
 echo "$dir"
+'''
+
+[tasks."wt:dir"]
+description = "Print the worktree path of a branch"
+usage = 'arg "<branch>" help="Branch name, <type>/<slug>"'
+run = '''
+main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+git -C "$main" worktree list --porcelain \
+    | awk -v b="branch refs/heads/$usage_branch" '/^worktree /{w=substr($0,10)} $0==b{print w; exit}'
 '''
 
 [tasks."wt:rm"]
@@ -73,7 +81,9 @@ usage = 'arg "<branch>" help="Branch name, <type>/<slug>"'
 run = '''
 main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 git -C "$main" merge-base --is-ancestor "$usage_branch" main || mise run //:log fatal "Branch is not merged into main" branch "$usage_branch"
-git -C "$main" worktree remove "$main/.worktrees/${usage_branch//\//-}"
+dir="$(mise run -q //:wt:dir "$usage_branch")"
+[[ -n "$dir" ]] || mise run //:log fatal "No worktree for the branch" branch "$usage_branch"
+git -C "$main" worktree remove "$dir"
 git -C "$main" branch -d "$usage_branch"
 '''
 
@@ -87,7 +97,7 @@ flag "--force" help="Land even if main moved under the tested Kustomizations"
 confirm = { message = "Land {{ usage.branch }} on main and push it? Run this only after the live deployment was confirmed.", default = "no" }
 run = '''
 main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-dir="$main/.worktrees/${usage_branch//\//-}"
+dir="$(mise run -q //:wt:dir "$usage_branch")"
 eval "targets=(${usage_target:-})"
 git_main() { git -C "$main" "$@"; }
 kc() { local c="$1"; shift; KUBECONFIG="$main/kube/clusters/$c/kubeconfig" kubectl --context "$c" "$@"; }

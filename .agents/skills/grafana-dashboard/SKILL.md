@@ -10,7 +10,7 @@ You create and manage Grafana resources through the Grafana Operator. They are C
 or HelmRelease values.
 
 > Also read `.agents/references/observability.md` before you work on dashboards. Edit in a
-> worktree. Run `mise run //:wt:new feat/<slug>` first (`AGENTS.md` rule 7).
+> worktree. Work in a T3 worktree thread (`AGENTS.md` rule 7).
 
 ## All Resources Use `grafana.integreatly.org/v1beta1`
 
