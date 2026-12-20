@@ -20,9 +20,18 @@ spec:
     controllers:
       main:
         type: deployment
+        annotations:
+          reloader.stakater.com/auto: "true"
         containers:
           main:
             env:
+              MEMINI_ADMIN_ONLY_MAINTENANCE: "true"
+              MEMINI_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: memini
+                    key: MEMINI_API_KEY
+              MEMINI_API_KEYS_FILE: /etc/memini/api-keys.yaml
               MEMINI_ASSESS_BATCH: "10"
               MEMINI_ASSESS_INTERVAL: 6h
               MEMINI_ASSESS_MAX_PER_RUN: "100"
@@ -72,6 +81,14 @@ spec:
     grafanaDashboards:
       enabled: true
     persistence:
+      api-keys:
+        enabled: true
+        type: secret
+        name: memini
+        globalMounts:
+          - path: /etc/memini/api-keys.yaml
+            subPath: api-keys.yaml
+            readOnly: true
       data:
         enabled: false
     route:
