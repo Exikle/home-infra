@@ -98,7 +98,7 @@ nothing reads.
 The `memini` app (embeddings and storage) runs in the cluster at
 `kube/clusters/artemis/apps/cortex/memini/`. The plugin talks to this service. The app is
 separate from the plugin and client side above. It embeds with `qwen3-embedding` and reranks with
-`jina-reranker`. Both are `llmkube` models in `cortex`. `MEMINI_BACKEND` is `postgres` (shared
+`gte-reranker`. Both are `llmkube` models in `cortex`. `MEMINI_BACKEND` is `postgres` (shared
 CNPG).
 
 memini requires an API key (`MEMINI_API_KEYS_FILE`, rendered by the ExternalSecret from the

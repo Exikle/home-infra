@@ -53,54 +53,6 @@ spec:
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: InferenceService
 metadata:
-  name: jina-reranker
-spec:
-  batchSize: 4096
-  contextSize: 4096
-  endpoint:
-    port: 8080
-    type: ClusterIP
-  extraArgs:
-    - --alias
-    - jina-reranker
-    - --metrics
-  image: ghcr.io/ggml-org/llama.cpp:server-b13499@sha256:1643806f19c11bb7fbc84716d09ca3a7ee66b39b944e53d05e84e7e8d04340c6
-  mode: rerank
-  modelCache:
-    persistence: Ephemeral
-  modelRef: jina-reranker
-  parallelSlots: 2
-  probeOverrides:
-    startup:
-      httpGet:
-        path: /health
-        port: 8080
-      periodSeconds: 10
-      failureThreshold: 60
-    liveness:
-      httpGet:
-        path: /health
-        port: 8080
-      periodSeconds: 30
-      failureThreshold: 3
-    readiness:
-      httpGet:
-        path: /health
-        port: 8080
-      periodSeconds: 10
-      failureThreshold: 3
-  replicas: 1
-  resources:
-    cpu: "1"
-    ephemeralStorage: 2Gi
-    memory: 1Gi
-  runtime: llamacpp
-  uBatchSize: 2048
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/inferenceservice_v1alpha1.json
-apiVersion: inference.llmkube.dev/v1alpha1
-kind: InferenceService
-metadata:
   name: qwen3-embedding
 spec:
   batchSize: 2048

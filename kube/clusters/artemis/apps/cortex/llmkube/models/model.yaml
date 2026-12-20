@@ -16,18 +16,6 @@ spec:
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
-  name: jina-reranker
-spec:
-  format: gguf
-  hardware:
-    accelerator: cpu
-  quantization: FP16
-  source: https://huggingface.co/gpustack/jina-reranker-v1-tiny-en-GGUF/resolve/main/jina-reranker-v1-tiny-en-FP16.gguf
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
-apiVersion: inference.llmkube.dev/v1alpha1
-kind: Model
-metadata:
   name: qwen3-embedding
 spec:
   format: gguf
