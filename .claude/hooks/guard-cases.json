@@ -299,7 +299,7 @@
       "expect": "allow"
     },
     {
-      "command": "talosctl --talosconfig=/home/exikle/home-infra/kube/clusters/artemis/talosconfig reboot -n x",
+      "command": "talosctl --talosconfig=/home/exikle/src/exikle/home-infra/kube/clusters/artemis/talosconfig reboot -n x",
       "subagent": false,
       "expect": "allow"
     },
@@ -336,7 +336,7 @@
     { "command": "rm -rf a b ~/x", "subagent": false, "expect": "block" },
     { "command": "ls; rm -rf ~/x", "subagent": false, "expect": "block" },
     {
-      "command": "rm -rf /home/exikle/home-infra/.worktrees/fix-x",
+      "command": "rm -rf /home/exikle/src/exikle/home-infra/.worktrees/fix-x",
       "subagent": false,
       "expect": "allow"
     },
@@ -836,7 +836,7 @@
     { "command": "mise run //ai:lint-agents", "subagent": true, "expect": "allow" },
     { "command": "mise tasks --all", "subagent": true, "expect": "allow" },
     { "command": "mise ls --current", "subagent": true, "expect": "allow" },
-    { "command": "mise run //:wt:new feat/land-x", "subagent": true, "expect": "allow" },
+    { "command": "mise run //:wt:setup", "subagent": true, "expect": "allow" },
     { "command": "mise run //:wt:ls", "subagent": true, "expect": "allow" },
     {
       "command": "mise run //kube/clusters/artemis:view-secret ns s",
