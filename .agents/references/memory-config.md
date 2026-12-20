@@ -101,7 +101,20 @@ separate from the plugin and client side above. It embeds with `qwen3-embedding`
 `jina-reranker`. Both are `llmkube` models in `cortex`. `MEMINI_BACKEND` is `postgres` (shared
 CNPG).
 
-Memini does not require an API key. `https://memini.dcunha.io` is on the internal gateway only.
+memini requires an API key (`MEMINI_API_KEYS_FILE`, rendered by the ExternalSecret from the
+1Password item `memini` in the `artemis` vault). `https://memini.dcunha.io` is on the internal
+gateway only, and `/healthz` and `/readyz` stay open.
+
+- `exikle`: admin, home `personal/exikle`. For the admin UI, bulk moves and `memini-tidy`.
+- `opencode`: not admin, home `personal/exikle`. T3 starts OpenCode through
+  `~/.local/bin/opencode-t3`, which reads it with the service account and exports
+  `MEMINI_API_KEY`.
+- `MEMINI_API_KEY`: break-glass env key, always admin. It alone unlocks `/metrics` on the main
+  port; the scrape uses the separate `:9090` port with no token.
+
+`MEMINI_ADMIN_ONLY_MAINTENANCE=true` limits namespace move and split, fsck and dedup across all
+namespaces to admin keys. A key bound to a home overrides any `X-Memini-Home` header. The keys file
+loads once at boot; Reloader restarts the pod when the Secret changes.
 
 Update this doc when the scoping model of the memini plugin changes, or when the in-cluster
 deployment moves to another namespace.
@@ -140,7 +153,7 @@ the repo keep their case. Pin keys were lowercased, which hid this:
   `https://git.dcunha.io/Exikle/<repo>.git` remote. To find the clones that do not, run
   `rg -l 'git.dcunha.io[:/]exikle/' ~/src/*/*/.git/config`.
 - A repo that moves to another owner or gets a new name derives a new namespace. Move its
-  memories with `POST /v1/namespaces/move` (header `X-Memini-Namespace: <old>`, body
+  memories with `POST /v1/namespaces/move` with the admin key (header `X-Memini-Namespace: <old>`, body
   `{"to": "<new>"}`). The move keeps the ids and repoints the links and any pins.
 
 The OpenCode plugin options set `base_url`, `home` (`personal/exikle`) and `recall_budget_ms`.
