@@ -15,7 +15,8 @@ The shared OpenCode plugin has its own configuration in
 
 - `.mcp.json` gives Claude Code one registration for each gateway MCP server.
 - `opencode.json` registers no MCP server. The dotfiles plugin
-  `~/.config/opencode/plugins/mcp.js` registers the gateway servers and memini.
+  `~/.config/opencode/plugins/mcp.js` registers the gateway servers. memini's own plugin
+  registers memini (§ memini).
 - `~/.claude/local-marketplace/dcunha-tools/.mcp.json` is the local Claude Code marketplace
   registration. Update it on the machine where it exists.
 - Windows Zed keeps its registrations and keys in `%APPDATA%/Zed/settings.json`.
@@ -29,12 +30,14 @@ Claude Code, Codex and OpenCode run `ai-mcp-headers` with `ops` or `general`. Th
 `ai/mise.toml` lists the keys it writes. `AGENTGATEWAY_API_KEY` is the model key that
 `scripts/eval-instructions.py` uses at `https://ai.dcunha.io/v1`.
 
-Claude Code gets memini from its plugin. OpenCode gets the `memory_*` tools from `mcp.js`, which
-registers memini with no namespace header. memini's own OpenCode plugin
-(`@eleboucher/opencode-memini`, pinned in the dotfiles `opencode.jsonc`) does the handshake and
-sets the MCP `X-Memini-Namespace` header itself, and it adds recall before each turn. Both get the
-namespace from the server (§ Namespace Topology). Do not set `X-Memini-Namespace` in
-`opencode.json`.
+OpenCode is the only memini client. Claude and GPT models reach memini through the OpenCode
+lanes in T3 Code. Codex and Claude Code have no memini plugin or MCP entry. memini's OpenCode
+plugin (`@eleboucher/opencode-memini@latest` in the dotfiles `opencode.jsonc`, with
+`mcp_register: true`) does the handshake, registers the `memini` MCP server with the
+`X-Memini-Namespace` and `X-Memini-Home` headers, and adds recall before each turn. The namespace
+comes from the server (§ Namespace Topology). Do not add a `memini` entry to `mcp.js` or set
+`X-Memini-Namespace` in `opencode.json`: the plugin never adds the home header to an entry it did
+not create.
 
 ---
 
@@ -75,10 +78,9 @@ Update this section when someone changes an MCP registration.
 
 ## memini — Cross-Session Memory
 
-`memini` gives semantic long-term memory for this project. Claude Code gets it as a plugin, so it
-is not in `.mcp.json`. The client adds a prefix to the tool names, so never hardcode a full name.
-List the tools and match on the `memory_*` part. opencode gets it as described in
-§ Registration files.
+`memini` gives semantic long-term memory for this project. It is not in `.mcp.json`: OpenCode
+gets it as described in § Registration files. Clients can prefix the tool names, so never
+hardcode a full name. List the tools and match on the `memory_*` part.
 
 An explicit `X-Memini-Namespace` header wins over what the server works out. Neither client
 reports an error, so a hardcoded header silently splits reads and writes across two namespaces.
@@ -124,8 +126,7 @@ Exikle/                     facts shared by every repo of the owner (Forgejo, Re
 ├── Exikle/home-infra       this repo, both clusters
 └── Exikle/<repo>           every other repo, named from its remote
 nightport/<repo>            repos in the nightport org (nightport/Dogear)
-personal/exikle             follows the user everywhere (MEMINI_HOME)
-exikle                      sessions started in $HOME (not a git repo, named from the folder)
+personal/exikle             follows the user everywhere, plus chats outside a repo
 homelab/hermes              the retired hermes agent, kept as history
 personal/opencode-home      notes from sessions with no repo (gaming, benchmarks)
 ```
@@ -137,15 +138,20 @@ the repo keep their case. Pin keys were lowercased, which hid this:
 - A clone whose remote says `exikle/<repo>` derives `exikle/<repo>`, a second namespace. Its parent
   is `exikle`, the `$HOME` namespace, not `Exikle`. Every clone must use the canonical
   `https://git.dcunha.io/Exikle/<repo>.git` remote. To find the clones that do not, run
-  `rg -l 'git.dcunha.io[:/]exikle/' ~/*/.git/config`.
+  `rg -l 'git.dcunha.io[:/]exikle/' ~/src/*/*/.git/config`.
 - A repo that moves to another owner or gets a new name derives a new namespace. Move its
   memories with `POST /v1/namespaces/move` (header `X-Memini-Namespace: <old>`, body
   `{"to": "<new>"}`). The move keeps the ids and repoints the links and any pins.
 
-`dotfiles/home/claude/settings.json` and `home/config/fish/conf.d/memini.fish` set
-`MEMINI_BASE_URL`, `MEMINI_HOME` (`personal/exikle`) and `MEMINI_RECALL_BUDGET_MS`. Neither
-sets `MEMINI_NAMESPACE` or `MEMINI_NAMESPACE_PREFIX`. Codex never does a handshake: its MCP entry
-sends `MEMINI_HOME` as both headers, so Codex reads and writes `personal/exikle` only.
+The OpenCode plugin options set `base_url`, `home` (`personal/exikle`) and `recall_budget_ms`.
+Nothing sets `MEMINI_NAMESPACE` or `MEMINI_NAMESPACE_PREFIX`: either would beat the derived name
+for every repo.
+
+A folder that is not a git repo (T3 "No project" chats in `~/.t3/scratch/<date>-<slug>-<id>`,
+`$HOME`) derives its folder name, and no server setting or pin changes that. The dotfiles timer
+`memini-tidy.timer` runs `~/.local/bin/memini-tidy` every hour. It moves every namespace named
+like a scratch folder, and `exikle`, into `personal/exikle` with `POST /v1/namespaces/move`. Do
+not `git init` `$HOME`: T3 turns off "No project" chats when its data folder is inside a repo.
 
 The client works out the namespace once per MCP connection, and the hooks again every 10 minutes.
 After a namespace move, restart the running OpenCode and Claude Code sessions. Until then the
