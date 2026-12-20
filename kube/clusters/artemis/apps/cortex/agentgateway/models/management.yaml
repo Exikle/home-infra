@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: agentgateway-cliproxy-management
+spec:
+  parentRefs:
+    - name: agentgateway
+      sectionName: http
+  rules:
+    - matches:
+        - path:
+            value: /v0/management
+      backendRefs:
+        - name: cliproxyapi
+          port: 8317
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: agentgateway-cliproxy-management
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: agentgateway-cliproxy-management
+  traffic:
+    authorization:
+      action: Require
+      policy:
+        matchExpressions:
+          - apiKey.user_id == "ops"
+  backend:
+    auth:
+      secretRef:
+        name: agentgateway-cliproxy

@@ -8,4 +8,5 @@ resources:
   - ./configmap.yaml
   - ./externalsecret.yaml
   - ./httproute.yaml
+  - ./management.yaml
   - ./resourceset.yaml

@@ -104,8 +104,8 @@ spec:
                     enabled: false
                   shutdown-timeout: 25
                 management:
-                  allow-remote: false
-                  secret-key: ""
+                  allow-remote: true
+                  secret-key: "{{ .CLIPROXYAPI_API_KEY }}"
                   disable-control-panel: true
                 access:
                   api-keys:
