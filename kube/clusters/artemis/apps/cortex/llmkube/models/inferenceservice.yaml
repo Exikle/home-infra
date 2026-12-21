@@ -16,7 +16,7 @@ spec:
     - --metrics
     - --threads
     - "3"
-  image: ghcr.io/ggml-org/llama.cpp:server-b13499@sha256:1643806f19c11bb7fbc84716d09ca3a7ee66b39b944e53d05e84e7e8d04340c6
+  image: ghcr.io/ggml-org/llama.cpp:server-b13559@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10
   mode: rerank
   modelCache:
     persistence: Ephemeral
@@ -72,7 +72,7 @@ spec:
     - "2"
     - --poll
     - "0"
-  image: ghcr.io/ggml-org/llama.cpp:server-b13499@sha256:1643806f19c11bb7fbc84716d09ca3a7ee66b39b944e53d05e84e7e8d04340c6
+  image: ghcr.io/ggml-org/llama.cpp:server-b13559@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10
   mode: embedding
   modelCache:
     persistence: Ephemeral
