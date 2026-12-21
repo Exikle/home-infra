@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: bambuddy
+  name: printbuddy
 spec:
   chart:
     kind: OCIRepository
@@ -35,7 +35,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
     controllers:
-      bambuddy:
+      printbuddy:
         type: statefulset
         annotations:
           reloader.stakater.com/auto: "true"
@@ -55,10 +55,25 @@ spec:
         containers:
           app:
             image:
-              repository: ghcr.io/maziggy/bambuddy
-              tag: 1.4.0@sha256:8dfabc059864b353b277927d2cea31f10722b465d849857468e0ffa0f7f018e2
+              repository: docker.io/vmhomelabde/printbuddy
+              tag: v0.2.5.6@sha256:ca627e62bc78dd223e957515edd584fe4c4021f7f241ef276dc86ad268cc60ea
             env:
               PORT: &port 8000
+              PRINTBUDDY_OIDC_AUTO_CREATE_USERS: "true"
+              PRINTBUDDY_OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: printbuddy-zitadel-oidc
+                    key: client_id
+              PRINTBUDDY_OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: printbuddy-zitadel-oidc
+                    key: client_secret
+              PRINTBUDDY_OIDC_GROUP_MAPPING: '{"app_admin": "Administrators"}'
+              PRINTBUDDY_OIDC_ISSUER_URL: https://sso.dcunha.io
+              PRINTBUDDY_OIDC_NAME: Zitadel
+              PRINTBUDDY_OIDC_SCOPES: openid email profile groups
             probes:
               liveness: &probes
                 enabled: true
@@ -102,7 +117,7 @@ spec:
       tmp:
         type: emptyDir
         advancedMounts:
-          bambuddy:
+          printbuddy:
             app:
               - path: /tmp
                 subPath: tmp
@@ -111,7 +126,7 @@ spec:
         hostnames:
           - "{{ .Release.Name }}.dcunha.io"
         parentRefs:
-          - name: internal-gateway
+          - name: edge-gateway
             namespace: network
     service:
       app:

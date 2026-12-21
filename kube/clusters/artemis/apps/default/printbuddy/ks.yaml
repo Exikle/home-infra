@@ -3,21 +3,23 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: &app bambuddy
+  name: &app printbuddy
 spec:
   targetNamespace: default
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/artemis/apps/default/bambuddy/app
+  path: ./kube/clusters/artemis/apps/default/printbuddy/app
   prune: true
   sourceRef:
     kind: ExternalArtifact
-    name: bambuddy
+    name: printbuddy
   interval: 1h
   components:
     - ../../../../components/kopiur/statefulset
+    - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: *app
+      OIDC_CALLBACKS: /api/v1/auth/oidc/callback
   wait: false

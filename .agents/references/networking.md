@@ -371,7 +371,7 @@ half is masqueraded out of the node. The on-link `fd00:10:10:152::/64` route is 
 traffic to the IoT devices does not use the default.
 
 The retired Home Assistant and Matter pods used an init container to remove the `eth0` route.
-The remaining IoT pods (homebridge, victoria-logs, bambuddy) reach devices on `fd00:10:10:152::/64`
+The remaining IoT pods (homebridge, victoria-logs, printbuddy) reach devices on `fd00:10:10:152::/64`
 without this change. They do not set `accept_ra_rt_info_max_plen`, and they do not talk to the
 Thread mesh. A new pod that must reach Thread (`fdf4:6f68:f055:1::/64`) needs its own route to it.
 The HAOS VM has one from the RA (see _Thread routing on the HAOS VM_).
@@ -667,7 +667,7 @@ defaultPodOptions:
 | ------------- | --------------- | --------------------- | ----------------- |
 | homebridge    | 10.10.152.12/24 | fd00:10:10:152::12/64 | 02:ee:bb:51:b4:dc |
 | victoria-logs | 10.10.152.14/24 | fd00:10:10:152::14/64 | 02:1a:c3:7f:9e:44 |
-| bambuddy      | 10.10.152.15/24 | fd00:10:10:152::15/64 | 02:a5:d2:b4:e5:40 |
+| printbuddy    | 10.10.152.15/24 | fd00:10:10:152::15/64 | 02:a5:d2:b4:e5:40 |
 
 The [HAOS VM on hestia](hestia.md#home-assistant-os) uses `10.10.152.30` and `10.10.152.10`.
 The old Matter and ESPHome addresses, `10.10.152.11` and `10.10.152.13`, are free.
@@ -702,7 +702,7 @@ route. The default route serves general IPv6 only. See
 
 The `iot` NAD declares `{"dst": "::/0", "gw": "fe80::58d6:1fff:fe27:c2e3"}`, but `sbr` never applies
 it. A link-local gateway is not inside `fd00:10:10:152::/64`. The IPv6 default of a pod on `net1`
-comes from the RA. Leave the line alone, because Homebridge, victoria-logs and bambuddy still use
+comes from the RA. Leave the line alone, because Homebridge, victoria-logs and printbuddy still use
 this NAD.
 
 If the last IPv6 default router leaves VLAN 1152, the pods on `net1` and the `enp6s0` interface of
