@@ -29,7 +29,7 @@ folder. The table keeps only the purpose column, because no command recovers it.
 
 | Namespace          | Purpose                                                                       |
 | ------------------ | ----------------------------------------------------------------------------- |
-| `cert-manager`     | ACME issuer, CSI driver, internal Postgres CA, trust bundles                  |
+| `cert-manager`     | ACME issuer, internal Postgres CA, trust bundles                              |
 | `cnpg-system`      | Postgres operator and its backup plugin                                       |
 | `database`         | The shared Postgres cluster and the shared Dragonfly                          |
 | `default`          | Empty by design. Nothing is deployed here                                     |
