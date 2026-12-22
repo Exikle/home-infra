@@ -291,7 +291,9 @@ Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys
 `terraform.md` § Garage on atlas. The path to it is in `networking.md` § Garage.
 
 - The R2 history up to the cutover was copied into the Garage buckets, so `pg19/` holds both. The
-  old prefixes `postgres-19/` (Artemis) and `postgres-pg19/` (Frostlink) came along too.
+  old prefixes `postgres-19/` (Artemis) and `postgres-pg19/` (Frostlink) came along too. They
+  were deleted on 2026-12-22, after the chain check and the restore tests passed. Each bucket
+  now holds only `pg19/`.
 - The off-site copy is the `barman-mirror` CronJob on each cluster (§ Off-site mirror to R2).
 - The barman plugin's Role names the ObjectStore and its Secret. CNPG rewrites it only when it
   reconciles the Cluster. If WAL archiving fails with `cannot get resource "objectstores"` right
@@ -357,8 +359,7 @@ a missing segment can only come from another copy.
 
     Upload it to `<cluster>-barman/pg19/wals/` with the `GARAGE_*` key of the `barman` item.
 
-- A missing segment: look in an older prefix of the same bucket (`postgres-19/`, `postgres-pg19/`),
-  then in the R2 copy, then in `pg_wal` on both instances. Copy it into place under the same name.
+- A missing segment: look in an older prefix of the same bucket, if one exists, then in the R2 copy, then in `pg_wal` on both instances. Copy it into place under the same name.
   If no copy exists, that backup cannot be restored. Take an on-demand backup (§ Orphaned
   prefixes) so a good one exists, and keep the broken one out of the count until it ages out.
 
@@ -433,8 +434,11 @@ List the prefixes against a live listing before you believe any inventory in thi
 ssh root@10.10.99.100 docker exec ix-garage-garage-1 /garage bucket info artemis-barman
 ```
 
-Or list it with rclone and the `GARAGE_*` key of the `barman` item (`terraform.md` § Garage on atlas). After the
-cutover, `pg19/` is the live server and `postgres-19/` is the copied history from R2.
+Or list it with rclone and the `GARAGE_*` key of the `barman` item (`terraform.md` § Garage on atlas).
+
+Garage answers a fast `rclone purge` of a few thousand objects with `429 TooManyRequests`, and
+rclone gives up on the rest. Run it again with `--tpslimit 5 --transfers 2`. Live WAL archiving
+went through the same endpoint during the purge on 2026-12-22 without a failure.
 
 Before you delete an old prefix after a rename or a move, the new prefix must pass the mirror's
 chain check (§ Off-site mirror to R2) and a restore test. A prefix change can leave the first
