@@ -81,8 +81,26 @@ spec:
   rules:
     - matches:
         - path:
-            type: PathPrefix
+            type: Exact
+            value: /
+          headers:
+            - type: RegularExpression
+              name: Accept
+              value: ".*text/html.*"
+        - path:
+            type: Exact
             value: /ui
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /ui/
+            statusCode: 302
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /ui/
         - path:
             type: PathPrefix
             value: /v2

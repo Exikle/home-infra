@@ -129,8 +129,11 @@ CRD is a leftover.
 on `edge-gateway`, so Frostlink can write its barman backups there. The files are in
 `kube/clusters/artemis/apps/external-endpoints/services/app/garage/`.
 
-- The path picks the backend. `/ui`, `/v2`, `/oauth2/callback` and `/logout` go to the admin port
-  (3903), behind Zitadel SSO (`app-admin`). Every other path goes to S3 (3900). Gateway API picks
+- The path picks the backend. `/ui/`, `/v2`, `/oauth2/callback` and `/logout` go to the admin port
+  (3903), behind Zitadel SSO (`app-admin`). `/` with an `Accept` header that contains `text/html`
+  (a browser) and a bare `/ui` redirect to `/ui/`, so `https://garage.dcunha.io` opens the UI.
+  Garage answers a bare `/ui` with `Unknown API endpoint`. Every other request goes to S3 (3900).
+  S3 clients do not send `text/html`, so they never hit the redirect. Gateway API picks
   the more specific path, so S3 clients never meet SSO. A bucket named `ui`, `v2` or `oauth2`
   would collide with these paths.
 - After SSO, an `HTTPRouteFilter` (`credentialInjection`) adds a Garage admin token to every
