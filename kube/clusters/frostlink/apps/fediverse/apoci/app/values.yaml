@@ -9,7 +9,7 @@ controllers:
         env:
           APOCI_DB_DSN:
             valueFrom:
-              configMapKeyRef:
+              secretKeyRef:
                 name: apoci-postgres
                 key: url
         envFrom:

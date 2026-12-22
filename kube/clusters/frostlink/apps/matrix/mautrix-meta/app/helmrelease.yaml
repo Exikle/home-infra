@@ -42,7 +42,7 @@ spec:
             env:
               MAUTRIX_META_DATABASE__URI:
                 valueFrom:
-                  configMapKeyRef:
+                  secretKeyRef:
                     name: mautrix-meta-postgres
                     key: url
             probes:

@@ -38,7 +38,7 @@ spec:
               GTS_ACCOUNTS_REGISTRATION_OPEN: "false"
               GTS_DB_POSTGRES_CONNECTION_STRING:
                 valueFrom:
-                  configMapKeyRef:
+                  secretKeyRef:
                     name: gotosocial-postgres
                     key: url
               GTS_DB_TYPE: postgres

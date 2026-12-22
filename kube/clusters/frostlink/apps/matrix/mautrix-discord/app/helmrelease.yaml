@@ -79,6 +79,8 @@ spec:
               key: mautrix-discord
           - extract:
               key: mautrix-doublepuppet
+          - extract:
+              key: postgres-mautrix-discord
         forceRename: mautrix-discord
         refreshInterval: 1m
         secretStoreRef:

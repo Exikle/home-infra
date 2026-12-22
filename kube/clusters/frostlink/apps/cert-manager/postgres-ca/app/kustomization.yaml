@@ -21,9 +21,6 @@ patches:
         path: /spec/issuerRef/name
         value: selfsigned
       - op: add
-        path: /spec/nameConstraints/permitted/dnsDomains/2
-        value: pooler-rw
-      - op: add
         path: /spec/nameConstraints/permitted/dnsDomains/-
         value: postgres-19-r
       - op: add

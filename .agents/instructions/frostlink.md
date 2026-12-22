@@ -34,25 +34,20 @@ rules in this file win over any rule that those files label (Artemis). Tasks are
 
 ## Database and cache
 
-Frostlink has one shared CNPG `Cluster/postgres-19` with `Pooler/pooler-rw`, and one shared
-`Dragonfly`. Both are in the `database` namespace. No app runs its own Postgres, Redis or Valkey.
-`.agents/references/database.md` has the full detail and wins over this section.
+Frostlink has one shared CNPG `Cluster/postgres-19` and one shared `Dragonfly`. Both are in the
+`database` namespace. No app runs its own Postgres, Redis or Valkey.
+`.agents/references/database.md` has the Frostlink detail and wins over this section.
 
-- Connect only through `pooler-rw.database.svc:5432`. Never connect to the `Cluster` directly.
-- To onboard an app, add the `kube/clusters/frostlink/components/postgres/csi` component to its
-  `ks.yaml`. If the Postgres driver of the app is lib/pq, use `components/postgres/cert` instead.
-  `database.md` § Client certificates gives the reason and the command that reads the driver out
-  of the binary.
-- Both components make the `Database` CR, the `DatabaseRole` CR and a `ConfigMap` with the mTLS
-  DSN. Auth is by client certificate, so there is no password. The app reads the DSN from the
-  ConfigMap. `ksgate` holds the app pod until the `Database` CR is applied.
-- The `DatabaseRole` of the component makes the role of the app. Do not add the role to
-  `spec.managed.roles` in the Cluster patch in `kube/clusters/frostlink/apps/database/postgres/cluster/kustomization.yaml`.
-  That list holds only `pooler-rw`.
+- Onboarding is the same as Artemis: add `kube/components/postgres` to the app's `ks.yaml`
+  (`.agents/references/postgres-dragonfly.md` § Onboarding an app onto shared Postgres). On
+  Frostlink also set `POSTGRES_CA: root-ca`, the trust-manager bundle in every namespace.
+- Apps connect straight to `postgres-19-rw.database.svc:5432` with a password over TLS. There is
+  no pooler and no client certificate. Read the DSN from the `<app>-postgres` Secret, not the
+  ConfigMap. The 1Password item `postgres-<owner>` lands in the `frostlink` vault.
+- Do not add app roles to `spec.managed.roles` in the Cluster patch in
+  `kube/clusters/frostlink/apps/database/postgres/cluster/kustomization.yaml`.
 - If the app gets `role "<app>" does not exist (SQLSTATE 42704)`, the `DatabaseRole` did not
   reconcile. Read its state with `kubectl get databaseroles -n database --context frostlink`.
-- The CSI component uses PKCS8 client keys. History and reissue traps: `database.md`
-  § Client certificates and § CNPG PKI gotchas.
 
 ## Ingress
 
@@ -68,5 +63,5 @@ Frostlink has one shared CNPG `Cluster/postgres-19` with `Pooler/pooler-rw`, and
 | -------------------- | -------------------------------- | ------------------------------------ |
 | Gateway              | `external-gateway` only          | `internal-gateway`, `edge-gateway`   |
 | Storage class        | `openebs-zfs`                    | `miroir`, `local-path`, `ceph-block` |
-| App needing Postgres | shared `postgres/csi` component  | sidecar postgres, app-specific CNPG  |
+| App needing Postgres | `kube/components/postgres`       | sidecar postgres, app-specific CNPG  |
 | App cache            | shared Dragonfly (`database` ns) | sidecar Redis/Valkey                 |

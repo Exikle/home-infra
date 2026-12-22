@@ -68,14 +68,43 @@ spec:
           path: /spec/components
           value:
             - ../../../../components/kopiur
-            - ../../../../components/postgres/csi
+            - ../../../../../../components/postgres
         - op: replace
           path: /spec/postBuild/substitute
           value:
             APP: apoci
+            POSTGRES_CA: root-ca
             KOPIUR_APP: apoci-data
             KOPIUR_CAPACITY: 20Gi
             KOPIUR_SCHEDULE: H */6 * * *
+        - op: add
+          path: /spec/patches
+          value:
+            - target:
+                kind: Kustomization
+                name: apoci-postgres
+              patch: |-
+                - op: add
+                  path: /spec/patches
+                  value:
+                    - target:
+                        kind: DatabaseRole
+                        name: postgres-apoci
+                      patch: |-
+                        - op: replace
+                          path: /spec/password
+                          value:
+                            mode: secret
+                            secret: postgres-apoci-shared
+                    - target:
+                        kind: PushSecret
+                        name: postgres-apoci
+                      patch: |-
+                        $patch: delete
+                        apiVersion: external-secrets.io/v1alpha1
+                        kind: PushSecret
+                        metadata:
+                          name: postgres-apoci
       target:
         group: kustomize.toolkit.fluxcd.io
         kind: Kustomization

@@ -31,7 +31,7 @@ folder. The table keeps only the purpose column, because no command recovers it.
 | ------------------ | ----------------------------------------------------------------------------- |
 | `cert-manager`     | ACME issuer, CSI driver, internal Postgres CA, trust bundles                  |
 | `cnpg-system`      | Postgres operator and its backup plugin                                       |
-| `database`         | The shared Postgres cluster, its pooler, and the shared Dragonfly             |
+| `database`         | The shared Postgres cluster and the shared Dragonfly                          |
 | `default`          | Empty by design. Nothing is deployed here                                     |
 | `dragonfly-system` | Dragonfly operator                                                            |
 | `external-secrets` | Secret sync from 1Password                                                    |

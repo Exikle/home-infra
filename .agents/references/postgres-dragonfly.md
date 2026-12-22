@@ -25,7 +25,7 @@ Each further app migration is its own session. Use this doc when you do one.
   `ClusterImageCatalog` (`kube/base/cnpg-system/cnpg/catalog/`). Renovate moves it, so do not trust a version written here. The cluster opts in to the catalog's VectorChord entry through
   `postgresql.extensions`, so vector-search apps do not need a separate cluster fork. Here an image
   bump is a switchover. Clients see a short break in the connection, not an outage. Frostlink also
-  runs two instances, on its one node, behind a pgbouncer Pooler. `database.md` wins for Frostlink.
+  runs two instances, on its one node, with the same direct connection. `database.md` wins for Frostlink.
 - No pooler. Apps connect straight to `postgres-19-rw` with a password over TLS. Do not add a
   pgbouncer back unless you can point at a measured problem with the connection count. The old
   `poolMode: session` pooler gave no multiplexing. Its `pg_ident` map also let the pooler cert
@@ -87,8 +87,8 @@ cluster that was created with `initdb`.
 
 One component, `kube/components/postgres/`, serves every app. It replaced the Artemis
 `components/postgres/app` + `tenants` pair and the shared `postgres-artemis` password in issue
-[#3968](https://git.dcunha.io/Exikle/home-infra/issues/3968) Phase 2. Frostlink still uses its own
-cert-based components until Phase 3.
+[#3968](https://git.dcunha.io/Exikle/home-infra/issues/3968) Phase 2, and Frostlink's cert-based
+pooler components in Phase 3. Frostlink apps also set `POSTGRES_CA: root-ca`.
 
 1. Wire the `ks.yaml` of the app:
 
@@ -123,7 +123,7 @@ cert-based components until Phase 3.
       `pgpass`) and owns it.
     - `PushSecret/postgres-<owner>` copies `password` to the 1Password item `postgres-<owner>`
       through the existing `onepassword-connect` ClusterSecretStore. The item lands in the
-      cluster's own vault (`artemis`), the store's first vault by priority.
+      cluster's own vault (`artemis` or `frostlink`), the store's first vault by priority.
 
     `apply-ks <ns> <app>` creates the Kustomization. Flux then reconciles it, so the root does not
     need applying. While the root is suspended, a suspended `<app>-postgres` will not resume

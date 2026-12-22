@@ -42,7 +42,7 @@ spec:
             env:
               MAUTRIX_INSTAGRAM_DATABASE__URI:
                 valueFrom:
-                  configMapKeyRef:
+                  secretKeyRef:
                     name: mautrix-instagram-postgres
                     key: url
             probes:

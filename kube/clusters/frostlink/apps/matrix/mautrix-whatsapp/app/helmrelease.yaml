@@ -42,7 +42,7 @@ spec:
             env:
               MAUTRIX_WHATSAPP_DATABASE__URI:
                 valueFrom:
-                  configMapKeyRef:
+                  secretKeyRef:
                     name: mautrix-whatsapp-postgres
                     key: url
             probes:

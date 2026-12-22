@@ -5,8 +5,7 @@ kind: Kustomization
 resources:
   - ../../../../../../base/database/postgres/cluster
   - ./certificate.yaml
-  - ./podmonitor.yaml
-  - ./pooler.yaml
+  - ./externalsecret-apoci.yaml
 patches:
   - target:
       group: postgresql.cnpg.io
@@ -29,18 +28,9 @@ patches:
         affinity:
           enablePodAntiAffinity: true
           podAntiAffinityType: preferred
-        managed:
-          roles:
-            - name: pooler-rw
-              ensure: present
-              login: true
-              superuser: false
-              disablePassword: true
         postgresql:
           pg_hba:
-            - hostssl all all all cert clientcert=verify-full map=pooler-map
-          pg_ident:
-            - pooler-map pooler-rw all
+            - hostssl all all all scram-sha-256
         resources:
           requests:
             cpu: 100m

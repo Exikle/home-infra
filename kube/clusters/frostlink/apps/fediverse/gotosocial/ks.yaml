@@ -18,10 +18,11 @@ spec:
   components:
     - ../../../../components/kopiur
     - ../../../../components/kopiur-deep-verify
-    - ../../../../components/postgres/csi
+    - ../../../../../../components/postgres
   postBuild:
     substitute:
       APP: gotosocial
+      POSTGRES_CA: root-ca
       KOPIUR_APP: gotosocial
       KOPIUR_CAPACITY: 10Gi
       KOPIUR_DEEP_VERIFY_CAPACITY: 10Gi

@@ -19,8 +19,9 @@ spec:
     - name: cert-manager
       namespace: cert-manager
   components:
-    - ../../../../components/postgres/cert
+    - ../../../../../../components/postgres
   postBuild:
     substitute:
       APP: mautrix-signal
+      POSTGRES_CA: root-ca
   wait: false

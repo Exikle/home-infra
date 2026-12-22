@@ -42,7 +42,7 @@ spec:
             env:
               MAUTRIX_SIGNAL_DATABASE__URI:
                 valueFrom:
-                  configMapKeyRef:
+                  secretKeyRef:
                     name: mautrix-signal-postgres
                     key: url
             probes:
