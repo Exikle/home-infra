@@ -21,7 +21,7 @@ Each further app migration is its own session. Use this doc when you do one.
   It imports the data with `bootstrap.initdb.import` of type `monolith`. Then you point the apps at
   it and remove the old cluster. Do not change the image of `postgres-19` to another major version.
   Both instances run on nodes in zone `pantheon` (VMs on one Proxmox host), so a pantheon outage
-  takes both down. R2 is the copy that survives that. The image comes from the `postgresql`
+  takes both down. The barman archive on atlas, and its R2 mirror, are the copies that survive that. The image comes from the `postgresql`
   `ClusterImageCatalog` (`kube/base/cnpg-system/cnpg/catalog/`). Renovate moves it, so do not trust a version written here. The cluster opts in to the catalog's VectorChord entry through
   `postgresql.extensions`, so vector-search apps do not need a separate cluster fork. Here an image
   bump is a switchover. Clients see a short break in the connection, not an outage. Frostlink also
@@ -292,8 +292,7 @@ Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys
 
 - The R2 history up to the cutover was copied into the Garage buckets, so `pg19/` holds both. The
   old prefixes `postgres-19/` (Artemis) and `postgres-pg19/` (Frostlink) came along too.
-- There is no off-site copy until the Garage → R2 mirror exists (#3977). The old R2 folders
-  `<cluster>-kopiur/barman/` are not written any more.
+- The off-site copy is the `barman-mirror` CronJob on Artemis (§ Off-site mirror to R2).
 - The barman plugin's Role names the ObjectStore and its Secret. CNPG rewrites it only when it
   reconciles the Cluster. If WAL archiving fails with `cannot get resource "objectstores"` right
   after a rename, the Cluster is stuck on something else (on 2026-12-22, the server certificate),
@@ -301,6 +300,33 @@ Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys
 - The server certificate lists only the `.database.svc` and `.database.svc.cluster.local`
   names. The Artemis server CA has name constraints that do not allow the short `postgres-19-rw`
   names. CNPG then refuses the certificate and stops reconciling the Cluster.
+
+### Off-site mirror to R2
+
+`kube/clusters/artemis/apps/database/barman-mirror/` runs daily at 02:00, after the 00:30 base
+backup. For each cluster it syncs `garage:<cluster>-barman/pg19/` to
+`<cluster>-kopiur/barman/pg19/` in R2 (2026-12-22, #3977). R2 keeps a short window, not the
+full 14 days:
+
+- The newest 3 base backups (`KEEP_BACKUPS`), picked by name.
+- All WAL from the `begin_wal` in the oldest kept backup's `backup.info`, so each kept backup can
+  replay forward.
+- Every `*.history` file, whatever its age. A restore past a timeline switch needs them.
+
+It is `rclone sync --include-from ... --delete-excluded`, so anything that leaves the window is
+deleted from R2. Do not replace it with an R2 lifecycle rule: an age cut ignores which base
+backup the WAL depends on.
+
+- The Garage side uses the read-only `barman-mirror` key (1Password
+  `infrastructure/garage-barman-mirror`) over the LAN, `http://10.10.99.100:3900`.
+- The R2 side uses each cluster's R2 key, `cloudflare` and `cloudflare-frostlink`.
+- The rclone remotes are `garage`, `r2artemis` and `r2frostlink`. They are set with
+  `RCLONE_CONFIG_<NAME>_*` env vars, which cannot express a hyphen in a remote name.
+- `frostlink-kopiur` also holds the kopiur repository at its root. Only ever sync or purge its
+  `barman/` folder.
+- `BarmanMirrorJobFailed` and `BarmanMirrorStale` (no success in 26 h) alert on it.
+- To test the script locally without writing, export the same env vars and run it with
+  `RCLONE_DRY_RUN=true`.
 
 ## Backup sizing — why the WAL settings are what they are
 

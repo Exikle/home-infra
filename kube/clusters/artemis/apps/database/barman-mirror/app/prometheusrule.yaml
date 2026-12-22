@@ -1,0 +1,30 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: barman-mirror
+spec:
+  groups:
+    - name: barman-mirror.rules
+      rules:
+        - alert: BarmanMirrorJobFailed
+          annotations:
+            summary: >-
+              barman-mirror job {{ $labels.job_name }} failed — the R2 off-site
+              copy of the Postgres backups is not being updated
+          expr: |-
+            kube_job_status_failed{namespace="database", job_name=~"barman-mirror-.*"} > 0
+          for: 15m
+          labels:
+            severity: warning
+        - alert: BarmanMirrorStale
+          annotations:
+            summary: >-
+              barman-mirror has not succeeded in over 26 hours — the R2 off-site
+              copy of the Postgres backups is falling behind
+          expr: |-
+            time() - kube_cronjob_status_last_successful_time{namespace="database", cronjob="barman-mirror"} > 93600
+          for: 30m
+          labels:
+            severity: warning
