@@ -82,14 +82,12 @@ spec:
           value:
             - target:
                 kind: Kustomization
-                name: apoci-postgres
               patch: |-
                 - op: add
                   path: /spec/patches
                   value:
                     - target:
                         kind: DatabaseRole
-                        name: postgres-apoci
                       patch: |-
                         - op: replace
                           path: /spec/password
@@ -98,7 +96,6 @@ spec:
                             secret: postgres-apoci-shared
                     - target:
                         kind: PushSecret
-                        name: postgres-apoci
                       patch: |-
                         $patch: delete
                         apiVersion: external-secrets.io/v1alpha1
