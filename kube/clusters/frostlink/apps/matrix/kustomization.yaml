@@ -6,6 +6,7 @@ namespace: matrix
 
 components:
   - ../../../../components/alerts
+  - ../../../../components/postgres/roles
 
 resources:
   - ./continuwuity/ks.yaml

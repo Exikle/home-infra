@@ -11,7 +11,7 @@ appservice:
   port: 29334
   database:
     type: postgres
-    uri: "postgresql://mautrix-discord:{{ .password }}@postgres-19-rw.database.svc:5432/mautrix-discord?sslmode=verify-full&sslrootcert=/var/run/secrets/postgres-server-ca/ca.crt"
+    uri: postgres://placeholder
     max_open_conns: 5
     max_idle_conns: 1
   id: discord

@@ -34,11 +34,16 @@ spec:
               repository: dock.mau.dev/mautrix/discord
               tag: v0.7.7@sha256:065405ca2f961b2687ca577c4eb65592c139d641342a9611d98b5394f30cf84a
             args:
-              - -c=/data/config.yaml
-              - -r=/data/registration.yaml
-              - -n
+              - yq '.appservice.database.uri = strenv(DATABASE_URI)' /data/config.yaml > /tmp/config.yaml && exec /usr/bin/mautrix-discord -c=/tmp/config.yaml -r=/data/registration.yaml -n
             command:
-              - /usr/bin/mautrix-discord
+              - /bin/sh
+              - -c
+            env:
+              DATABASE_URI:
+                valueFrom:
+                  secretKeyRef:
+                    name: mautrix-discord-postgres
+                    key: url
             probes:
               liveness:
                 enabled: true
@@ -79,8 +84,6 @@ spec:
               key: mautrix-discord
           - extract:
               key: mautrix-doublepuppet
-          - extract:
-              key: postgres-mautrix-discord
         forceRename: mautrix-discord
         refreshInterval: 1m
         secretStoreRef:

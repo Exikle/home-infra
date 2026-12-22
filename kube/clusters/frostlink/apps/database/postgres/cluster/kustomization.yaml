@@ -5,7 +5,6 @@ kind: Kustomization
 resources:
   - ../../../../../../base/database/postgres/cluster
   - ./certificate.yaml
-  - ./externalsecret-apoci.yaml
 patches:
   - target:
       group: postgresql.cnpg.io

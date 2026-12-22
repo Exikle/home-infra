@@ -2,7 +2,7 @@
 
 Frostlink runs one CNPG `Cluster/postgres-19` with `instances: 2` and
 `primaryUpdateMethod: switchover` in the `database` namespace. There is no pooler: apps connect
-straight to `postgres-19-rw` with their own CNPG-generated password over TLS, through the shared
+straight to `postgres-19-rw` with their own generated password over TLS, through the shared
 `kube/components/postgres` (issue #3968 Phase 3). The onboarding steps are in `.agents/instructions/frostlink.md` § Database
 and cache. This file holds the reasons behind them. It also covers the other half: what every
 client sees when the primary changes, and why the settings that let clients survive it look the
@@ -55,17 +55,6 @@ kubectl --context frostlink -n matrix get pods -w
 ```
 
 The test passes when `restartCount` on both bridges does not change after Postgres is Ready again.
-
-## apoci shares its role password with Artemis
-
-apoci runs on both clusters from `kube/base/fediverse/apoci`, so both clusters would push the same
-1Password item `postgres-apoci`. The store writes to the first vault that has the item, so
-Frostlink's PushSecret overwrote the Artemis password. For now Frostlink reuses the Artemis
-password: the `apoci` patch in `kube/clusters/frostlink/apps/flux-system/base/ks.yaml` drops the
-PushSecret and sets the role to `password.mode: secret`, reading
-`database/postgres-apoci-shared` (`cluster/externalsecret-apoci.yaml`). A rotation on Artemis
-reaches Frostlink within 5 minutes, but apoci has no reloader, so restart it on both clusters.
-Any other app that runs on both clusters hits the same name clash.
 
 ## CNPG PKI gotchas
 

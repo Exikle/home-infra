@@ -6,6 +6,7 @@ namespace: fediverse
 
 components:
   - ../../../../components/alerts
+  - ../../../../components/postgres/roles
 
 resources:
   - ./fingerjoin/ks.yaml

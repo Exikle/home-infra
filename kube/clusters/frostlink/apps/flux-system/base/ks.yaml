@@ -77,31 +77,6 @@ spec:
             KOPIUR_APP: apoci-data
             KOPIUR_CAPACITY: 20Gi
             KOPIUR_SCHEDULE: H */6 * * *
-        - op: add
-          path: /spec/patches
-          value:
-            - target:
-                kind: Kustomization
-              patch: |-
-                - op: add
-                  path: /spec/patches
-                  value:
-                    - target:
-                        kind: DatabaseRole
-                      patch: |-
-                        - op: replace
-                          path: /spec/password
-                          value:
-                            mode: secret
-                            secret: postgres-apoci-shared
-                    - target:
-                        kind: PushSecret
-                      patch: |-
-                        $patch: delete
-                        apiVersion: external-secrets.io/v1alpha1
-                        kind: PushSecret
-                        metadata:
-                          name: postgres-apoci
       target:
         group: kustomize.toolkit.fluxcd.io
         kind: Kustomization

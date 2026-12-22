@@ -43,7 +43,7 @@ Frostlink has one shared CNPG `Cluster/postgres-19` and one shared `Dragonfly`. 
   Frostlink also set `POSTGRES_CA: root-ca`, the trust-manager bundle in every namespace.
 - Apps connect straight to `postgres-19-rw.database.svc:5432` with a password over TLS. There is
   no pooler and no client certificate. Read the DSN from the `<app>-postgres` Secret, not the
-  ConfigMap. The 1Password item `postgres-<owner>` lands in the `frostlink` vault.
+  ConfigMap. The password is generated in the cluster and stored nowhere else.
 - Do not add app roles to `spec.managed.roles` in the Cluster patch in
   `kube/clusters/frostlink/apps/database/postgres/cluster/kustomization.yaml`.
 - If the app gets `role "<app>" does not exist (SQLSTATE 42704)`, the `DatabaseRole` did not
