@@ -61,17 +61,15 @@ spec:
       app:
         dataFrom:
           - extract:
-              key: barman-mirror
-          - extract:
-              key: r2-barman
+              key: barman
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
         target:
           template:
             data:
-              RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID: "{{ .GARAGE_ACCESS_KEY_ID }}"
-              RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY: "{{ .GARAGE_SECRET_ACCESS_KEY }}"
+              RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID: "{{ .GARAGE_MIRROR_ACCESS_KEY_ID }}"
+              RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY: "{{ .GARAGE_MIRROR_SECRET_ACCESS_KEY }}"
               RCLONE_CONFIG_R2_ACCESS_KEY_ID: "{{ .R2_ACCESS_KEY_ID }}"
               RCLONE_CONFIG_R2_ENDPOINT: "{{ .R2_ENDPOINT }}"
               R2_BUCKET: "{{ .R2_BUCKET }}"

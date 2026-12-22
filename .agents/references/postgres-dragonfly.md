@@ -284,8 +284,8 @@ Dragonfly this way with no gates.
 Since 2026-12-22 (#3977), both clusters send barman to Garage on atlas, not to Cloudflare R2.
 The whole cluster lives in `kube/base/database/postgres/cluster/`: the `garage-store` ObjectStore
 (`s3://${CLUSTER}-barman/`), the `barman-garage` ExternalSecret and the certificates. The
-ExternalSecret reads the `garage-barman` item. Each cluster's store reads its own vault first, so
-each cluster gets its own key. The cluster folders hold only the real differences: sizing and
+ExternalSecret reads the `GARAGE_*` fields of the `barman` item. Each cluster's store reads its
+own vault first, so each cluster gets its own key. The cluster folders hold only the real differences: sizing and
 storage, `serverCASecret: root-ca` on Frostlink, and the Grafana dashboard on
 Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys, are in
 `terraform.md` § Garage on atlas. The path to it is in `networking.md` § Garage.
@@ -300,6 +300,18 @@ Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys
 - The server certificate lists only the `.database.svc` and `.database.svc.cluster.local`
   names. The Artemis server CA has name constraints that do not allow the short `postgres-19-rw`
   names. CNPG then refuses the certificate and stops reconciling the Cluster.
+
+### The `barman` 1Password item
+
+Every backup key lives in one item, `barman`, in each cluster's own vault (2026-12-22). It
+follows the repo-wide rule: one item per app, named after the app, in the cluster's vault, or in
+`infrastructure` when both clusters share it.
+
+| Fields                                                                 | Key                                                         | Read by                |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------- |
+| `GARAGE_ACCESS_KEY_ID`, `GARAGE_SECRET_ACCESS_KEY`                     | Garage `<cluster>-barman`, read and write on its bucket     | `barman-garage` (CNPG) |
+| `GARAGE_MIRROR_ACCESS_KEY_ID`, `GARAGE_MIRROR_SECRET_ACCESS_KEY`       | Garage `<cluster>-barman-mirror`, read only on its bucket   | `barman-mirror`        |
+| `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 token, Object Read & Write on R2 `<cluster>-barman` only | `barman-mirror`        |
 
 ### Off-site mirror to R2
 
@@ -318,14 +330,12 @@ deleted from R2. Do not replace it with an R2 lifecycle rule: an age cut ignores
 backup the WAL depends on.
 
 - Both clusters read Garage at `https://garage.dcunha.io`, the same endpoint barman writes to.
-- The keys come from two 1Password items in each cluster's own vault:
-    - `barman-mirror`: `GARAGE_ACCESS_KEY_ID` / `GARAGE_SECRET_ACCESS_KEY`, the Garage key
-      `<cluster>-barman-mirror`, with read only on `<cluster>-barman`. A script bug cannot delete
-      the real backups.
-    - `r2-barman`: `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. It is
-      an R2 API token with Object Read & Write on the `<cluster>-barman` R2 bucket only, so it
-      cannot reach kopiur's bucket or the other cluster's. The buckets and tokens were made in the
-      Cloudflare dashboard. No key we hold can create R2 buckets.
+- The keys come from the `barman` item in each cluster's own vault (§ The `barman` 1Password item):
+    - `GARAGE_MIRROR_*`: the Garage key `<cluster>-barman-mirror`, with read only on
+      `<cluster>-barman`. A script bug cannot delete the real backups.
+    - `R2_*`: an R2 API token with Object Read & Write on the `<cluster>-barman` R2 bucket only, so
+      it cannot reach kopiur's bucket or the other cluster's. The buckets and tokens were made in
+      the Cloudflare dashboard. No key we hold can create R2 buckets.
 - Buckets follow `<cluster>-<tool>`, one per cluster and backup tool, in both Garage and R2.
 - The rclone remotes are `garage` and `r2`, set with `RCLONE_CONFIG_<NAME>_*` env vars. Those
   names cannot express a hyphen in a remote name.
@@ -383,7 +393,7 @@ List the prefixes against a live listing before you believe any inventory in thi
 ssh root@10.10.99.100 docker exec ix-garage-garage-1 /garage bucket info artemis-barman
 ```
 
-Or list it with rclone and the `garage-barman` key (`terraform.md` § Garage on atlas). After the
+Or list it with rclone and the `GARAGE_*` key of the `barman` item (`terraform.md` § Garage on atlas). After the
 cutover, `pg19/` is the live server and `postgres-19/` is the copied history from R2.
 
 The gate for a purge is a backup, not a waiting period. The old prefix stops being the rollback
