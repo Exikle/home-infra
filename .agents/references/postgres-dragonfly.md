@@ -286,7 +286,7 @@ The whole cluster lives in `kube/base/database/postgres/cluster/`: the `garage-s
 (`s3://${CLUSTER}-barman/`), the `barman-garage` ExternalSecret and the certificates. The
 ExternalSecret reads the `garage-barman` item. Each cluster's store reads its own vault first, so
 each cluster gets its own key. The cluster folders hold only the real differences: sizing and
-storage, `serverCASecret: root-ca` and 14d retention on Frostlink, and the Grafana dashboard on
+storage, `serverCASecret: root-ca` on Frostlink, and the Grafana dashboard on
 Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys, are in
 `terraform.md` § Garage on atlas. The path to it is in `networking.md` § Garage.
 
@@ -326,16 +326,16 @@ problem.
 WAL now lives on its own 8Gi volume (added 2026-09-01, #1916). A stalled archive fills that volume,
 not the data volume, and `CNPGWalArchiveBacklog` pages before it matters.
 
-`archive_timeout: 900s` controls the number of objects, not the number of bytes. It forces a
-segment upload even when the segment is not full. The old 300s value therefore put a hard floor of
-288 uploads a day under the bucket, whatever the activity. That is why WAL objects outnumbered
-everything else 100:1. The unused tail of a force-switched segment is zero-padding that compresses
-to almost nothing. So a higher value saves operations far more than storage. The cost is
-archive RPO: the archive can be up to 15 minutes stale. Local durability does not change. `postgres-19` runs
-`instances: 2` with streaming replication, so the archive is the copy for when both nodes are lost. It is
-not the first line of recovery.
+`archive_timeout` controls the number of objects, not the number of bytes. It forces a segment
+upload even when the segment is not full. Both clusters use the CNPG default of `5min`, so the
+archive is at most 5 minutes stale. That puts a floor of 288 uploads a day under each bucket,
+whatever the activity. The unused tail of a force-switched segment is zero-padding that
+compresses to almost nothing, so the cost is object count, not storage. Artemis ran `900s` while
+the archive was on R2 and paid per operation. Garage on atlas has no per-operation cost, so the
+tighter RPO won (2026-12-22). `postgres-19` runs `instances: 2` with streaming replication, so
+the archive is the copy for when both nodes are lost. It is not the first line of recovery.
 
-Retention on the `garage-store` ObjectStore is `7d` (Frostlink `14d`).
+Retention on the `garage-store` ObjectStore is `14d` on both clusters (2026-12-22).
 
 ### Orphaned prefixes are never reclaimed by `retentionPolicy`
 

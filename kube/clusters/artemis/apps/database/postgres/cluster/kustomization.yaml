@@ -20,7 +20,6 @@ patches:
           extensions:
             - name: vchord
           parameters:
-            archive_timeout: 900s
             checkpoint_timeout: 30min
             maintenance_work_mem: 128MB
             max_connections: "200"

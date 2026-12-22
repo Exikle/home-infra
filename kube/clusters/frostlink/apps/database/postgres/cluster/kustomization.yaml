@@ -35,11 +35,3 @@ patches:
         storage:
           size: 10Gi
           storageClass: openebs-zfs
-  - target:
-      group: barmancloud.cnpg.io
-      kind: ObjectStore
-      name: garage-store
-    patch: |-
-      - op: replace
-        path: /spec/retentionPolicy
-        value: 14d
