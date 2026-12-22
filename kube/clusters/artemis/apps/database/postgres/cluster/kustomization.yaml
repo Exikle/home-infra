@@ -4,9 +4,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../../../../../base/database/postgres/cluster
-  - ./certificate.yaml
   - ./grafanadashboard.yaml
-  - ./prometheusrule.yaml
 patches:
   - target:
       group: postgresql.cnpg.io
@@ -28,8 +26,6 @@ patches:
             max_connections: "200"
             max_wal_size: 2GB
             shared_buffers: 256MB
-          pg_hba:
-            - hostssl all all all scram-sha-256
           shared_preload_libraries:
             - vchord
         resources:

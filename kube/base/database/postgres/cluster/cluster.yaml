@@ -21,7 +21,7 @@ spec:
       plugin:
         name: barman-cloud.cloudnative-pg.io
         parameters:
-          barmanObjectName: r2-store
+          barmanObjectName: garage-store
           serverName: pg19
   imageCatalogRef:
     apiGroup: postgresql.cnpg.io
@@ -33,9 +33,11 @@ spec:
     - isWALArchiver: true
       name: barman-cloud.cloudnative-pg.io
       parameters:
-        barmanObjectName: r2-store
+        barmanObjectName: garage-store
         serverName: pg19
   postgresql:
+    pg_hba:
+      - hostssl all all all scram-sha-256
     synchronous:
       dataDurability: preferred
       method: any

@@ -4,7 +4,6 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../../../../../base/database/postgres/cluster
-  - ./certificate.yaml
 patches:
   - target:
       group: postgresql.cnpg.io
@@ -27,9 +26,6 @@ patches:
         affinity:
           enablePodAntiAffinity: true
           podAntiAffinityType: preferred
-        postgresql:
-          pg_hba:
-            - hostssl all all all scram-sha-256
         resources:
           requests:
             cpu: 100m
@@ -40,17 +36,9 @@ patches:
           size: 10Gi
           storageClass: openebs-zfs
   - target:
-      group: external-secrets.io
-      kind: ExternalSecret
-      name: barman-r2
-    patch: |-
-      - op: replace
-        path: /spec/dataFrom/0/extract/key
-        value: cloudflare-frostlink
-  - target:
       group: barmancloud.cnpg.io
       kind: ObjectStore
-      name: r2-store
+      name: garage-store
     patch: |-
       - op: replace
         path: /spec/retentionPolicy

@@ -140,10 +140,11 @@ went wrong once. Recovery worked only because the deleted item was still in the 
 
 ### barman WAL retention
 
-The shared Postgres cluster archives WAL to the same bucket, under `barman/`
-(`kube/base/database/postgres/cluster/objectstore.yaml`). Frostlink patches it to
+The shared Postgres cluster archives WAL to Garage on atlas, not to R2 (`s3://frostlink-barman/`,
+`kube/base/database/postgres/cluster/objectstore.yaml`, `postgres-dragonfly.md` § Backups to
+Garage). Frostlink patches it to
 `retentionPolicy: 14d` in `kube/clusters/frostlink/apps/database/postgres/cluster/kustomization.yaml`. That gives enough PITR for a single-node homelab VPS. It also cuts both the
-size of `barman/` and its object count roughly in half. WAL segments are most of the object count of
+size of the archive and its object count roughly in half. WAL segments are most of the object count of
 the bucket, but only a small part of its bytes. `data.compression` is `gzip`. The CRD enum is
 `[bzip2, gzip, lz4, snappy]`, so zstd is not available for that field. It is available for
 `wal.compression`, which uses it.
@@ -474,7 +475,7 @@ The gaps are on purpose:
 
 - `database/postgres-*` is not backed up by kopiur. A filesystem snapshot of a running Postgres data
   directory is not a consistent backup. barman (WAL and base backups to
-  `s3://frostlink-kopiur/barman/`) already makes one. Do not "fix" the gap with a kopiur policy.
+  Garage, `s3://frostlink-barman/`) already makes one. Do not "fix" the gap with a kopiur policy.
 - `observability/alertmanager` and `observability/gatus-sidecar` have no backup at all. They hold
   silence buffers and gatus history. If you lose them, you lose alert-suppression state and a graph,
   not data.

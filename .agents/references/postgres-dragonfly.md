@@ -35,8 +35,8 @@ Each further app migration is its own session. Use this doc when you do one.
   `--cluster_mode=emulated --lock_on_hashtags --default_lua_flags=allow-undeclared-keys` so that
   most clients work with it. It has no auth and no persistence. For consumers, see the index table
   below.
-- Backups: barman-cloud → Cloudflare R2 (`s3://artemis-kopiur/barman/`, folder `pg19`), with a daily schedule
-  and on-demand `Backup` CRs. A restore from backup worked live (into a scratch cluster, which the
+- Backups: barman-cloud → Garage on atlas (`s3://artemis-barman/` at `https://garage.dcunha.io`,
+  folder `pg19`), with a daily schedule and on-demand `Backup` CRs (§ Backups to Garage). A restore from backup worked live (into a scratch cluster, which the
   team deleted after).
 - CA chain on Artemis: the `postgres-server-ca` and `postgres-client-ca` ClusterIssuers in
   `cert-manager`. trust-manager `Bundle`s with the same names (`postgres-server-ca`,
@@ -66,7 +66,7 @@ Barman archives to `serverName: pg19` on both clusters, one folder per major ver
 
 ### Restore by default
 
-The Cluster bootstraps with `bootstrap.recovery` from its own `r2-store` archive (`externalClusters`
+The Cluster bootstraps with `bootstrap.recovery` from its own `garage-store` archive (`externalClusters`
 entry `postgres-backup`). CNPG reads `bootstrap` only when it creates a cluster, so this does
 nothing to a running one. A rebuilt cluster restores instead of starting empty. The
 `cnpg.io/skipEmptyWalArchiveCheck` annotation lets the restored cluster archive into the folder it
@@ -279,7 +279,30 @@ Dragonfly this way with no gates.
     union, so `dragonfly-clients` is what widens it. If you skip this step, the app fails with
     connect timeouts, not refusals. The symptom does not point at a policy.
 
-## R2 backup sizing — why the WAL settings are what they are
+## Backups to Garage
+
+Since 2026-12-22 (#3977), both clusters send barman to Garage on atlas, not to Cloudflare R2.
+The whole cluster lives in `kube/base/database/postgres/cluster/`: the `garage-store` ObjectStore
+(`s3://${CLUSTER}-barman/`), the `barman-garage` ExternalSecret and the certificates. The
+ExternalSecret reads the `garage-barman` item. Each cluster's store reads its own vault first, so
+each cluster gets its own key. The cluster folders hold only the real differences: sizing and
+storage, `serverCASecret: root-ca` and 14d retention on Frostlink, and the Grafana dashboard on
+Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys, are in
+`terraform.md` § Garage on atlas. The path to it is in `networking.md` § Garage.
+
+- The R2 history up to the cutover was copied into the Garage buckets, so `pg19/` holds both. The
+  old prefixes `postgres-19/` (Artemis) and `postgres-pg19/` (Frostlink) came along too.
+- There is no off-site copy until the Garage → R2 mirror exists (#3977). The old R2 folders
+  `<cluster>-kopiur/barman/` are not written any more.
+- The barman plugin's Role names the ObjectStore and its Secret. CNPG rewrites it only when it
+  reconciles the Cluster. If WAL archiving fails with `cannot get resource "objectstores"` right
+  after a rename, the Cluster is stuck on something else (on 2026-12-22, the server certificate),
+  and the Role keeps the old name.
+- The server certificate lists only the `.database.svc` and `.database.svc.cluster.local`
+  names. The Artemis server CA has name constraints that do not allow the short `postgres-19-rw`
+  names. CNPG then refuses the certificate and stops reconciling the Cluster.
+
+## Backup sizing — why the WAL settings are what they are
 
 An audit on 2026-08-05 found that WAL, not base backups, was about 73% of the `artemis-kopiur`
 bucket. The whole `postgres` cluster holds only about 320 MB of actual data across all databases.
@@ -307,33 +330,28 @@ not the data volume, and `CNPGWalArchiveBacklog` pages before it matters.
 segment upload even when the segment is not full. The old 300s value therefore put a hard floor of
 288 uploads a day under the bucket, whatever the activity. That is why WAL objects outnumbered
 everything else 100:1. The unused tail of a force-switched segment is zero-padding that compresses
-to almost nothing. So a higher value saves operations far more than storage. The cost is off-site
-RPO: R2 can now be up to 15 minutes stale. Local durability does not change. `postgres-19` runs
-`instances: 2` with streaming replication, so R2 is the copy for when both nodes are lost. It is
+to almost nothing. So a higher value saves operations far more than storage. The cost is
+archive RPO: the archive can be up to 15 minutes stale. Local durability does not change. `postgres-19` runs
+`instances: 2` with streaming replication, so the archive is the copy for when both nodes are lost. It is
 not the first line of recovery.
 
-Retention on the `r2-store` ObjectStore is `7d`.
+Retention on the `garage-store` ObjectStore is `7d` (Frostlink `14d`).
 
 ### Orphaned prefixes are never reclaimed by `retentionPolicy`
 
 Barman expires only servers that it still manages. A prefix of a retired cluster therefore stays
-in R2 forever, with no ObjectStore, Cluster or repo reference that points at it. After a
+in the bucket forever, with no ObjectStore, Cluster or repo reference that points at it. After a
 major-version migration or a restore test, delete the old prefix by hand. Nothing in the cluster
 does it for you.
 
-The bucket must contain exactly one prefix, `barman/postgres-19/`. Make sure of this against a live
-listing before you believe any inventory in this file:
+List the prefixes against a live listing before you believe any inventory in this file:
 
 ```bash
-kubectl run r2ls -n database --rm -i --restart=Never --image=amazon/aws-cli:latest \
-  --env=AWS_ACCESS_KEY_ID="$(kubectl get secret -n database barman-r2 -o jsonpath='{.data.ACCESS_KEY_ID}' | base64 -d)" \
-  --env=AWS_SECRET_ACCESS_KEY="$(kubectl get secret -n database barman-r2 -o jsonpath='{.data.SECRET_ACCESS_KEY}' | base64 -d)" \
-  --env=AWS_DEFAULT_REGION=auto \
-  -- s3 ls s3://artemis-kopiur/barman/ --endpoint-url https://cb8e9b25dc436d997f232269a3597c61.r2.cloudflarestorage.com
+ssh root@10.10.99.100 docker exec ix-garage-garage-1 /garage bucket info artemis-barman
 ```
 
-The workstation has no `r2:` rclone remote, so `rclone` recipes for this bucket do not work as
-written. Go through the `barman-r2` Secret as above.
+Or list it with rclone and the `garage-barman` key (`terraform.md` § Garage on atlas). After the
+cutover, `pg19/` is the live server and `postgres-19/` is the copied history from R2.
 
 The gate for a purge is a backup, not a waiting period. The old prefix stops being the rollback
 when the _new_ lineage holds a base backup that actually contains the app. Take an on-demand
