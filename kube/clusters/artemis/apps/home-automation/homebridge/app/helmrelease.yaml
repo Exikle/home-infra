@@ -59,7 +59,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/nightport/homebridge
-              tag: 5.31.0@sha256:b457e133361a54e9c87c7ef09f24dcba4e29a92ae38c61e9ffa4ff3dd3b9c326
+              tag: 5.31.0@sha256:7a886190d48e23dc7d3d1695b539166fee5cd7c84f1565fda176d6318651c241
             env:
               HOMEBRIDGE_WEBPORT: &port 8581
             probes:
