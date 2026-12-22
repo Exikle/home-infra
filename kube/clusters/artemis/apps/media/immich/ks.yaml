@@ -16,7 +16,7 @@ spec:
     name: immich
   interval: 1h
   components:
-    - ../../../../components/postgres/app
+    - ../../../../../../components/postgres
     - ../../../../components/oidc/app
   postBuild:
     substitute:

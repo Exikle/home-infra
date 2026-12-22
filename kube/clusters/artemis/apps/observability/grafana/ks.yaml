@@ -38,7 +38,7 @@ spec:
   dependsOn:
     - name: grafana
   components:
-    - ../../../../components/postgres/app
+    - ../../../../../../components/postgres
   postBuild:
     substitute:
       APP: grafana

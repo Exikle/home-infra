@@ -39,7 +39,7 @@ The retention here is deeper than the retention of Frostlink on purpose. Frostli
 because R2 is metered (`openebs-zfs.md` § Schedule and retention).
 
 The substitute var is `${APP}`, not `${KOPIUR_APP}`. The component of Frostlink uses
-`${KOPIUR_APP}`. The component of Artemis uses `${APP}`. `components/postgres/app` now also uses
+`${KOPIUR_APP}`. The component of Artemis uses `${APP}`. `kube/components/postgres` also uses
 `${APP}` as its default (`${PG_APP:=${APP}}`). Set `PG_APP` only when the database name differs.
 If you copy a `postBuild.substitute` block between the two repos, a var silently stays
 unsubstituted.

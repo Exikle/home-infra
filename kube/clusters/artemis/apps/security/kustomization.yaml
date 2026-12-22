@@ -7,7 +7,6 @@ namespace: security
 components:
   - ../../../../components/alerts
   - ../../components/kopiur/secret
-  - ../../components/postgres/tenants
 
 resources:
   - ./zitadel/ks.yaml

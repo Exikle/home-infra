@@ -7,7 +7,6 @@ namespace: observability
 components:
   - ../../../../components/alerts
   - ../../components/oidc/clients
-  - ../../components/postgres/tenants
 
 resources:
   - ./blackbox-exporter/ks.yaml

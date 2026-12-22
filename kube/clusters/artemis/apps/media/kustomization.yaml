@@ -8,7 +8,6 @@ components:
   - ../../../../components/alerts
   - ../../components/kopiur/secret
   - ../../components/oidc/clients
-  - ../../components/postgres/tenants
 
 resources:
   - ./alcove/ks.yaml

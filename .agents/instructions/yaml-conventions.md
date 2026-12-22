@@ -82,7 +82,7 @@ Keep these, although they look like defaults:
 | `layerSelector` (inline chart)             | Unverified. A Helm OCI artifact can carry more than one layer. Do not delete it without a test.            |
 
 A script that iterates over top-level documents does not see a resource templated inside a Flux
-`ResourceSet` (for example `components/postgres/tenants/resourceset.yaml`). Read ResourceSet
+`ResourceSet` (for example `components/oidc/clients/resourceset.yaml`). Read ResourceSet
 bodies when you sweep for a field.
 
 ## No Comments in Manifests

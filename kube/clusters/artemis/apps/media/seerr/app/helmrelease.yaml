@@ -143,7 +143,7 @@ spec:
                         {
                           "apiVersion": "postgresql.cnpg.io/v1",
                           "kind": "Database",
-                          "name": "seerr-19",
+                          "name": "postgres-seerr",
                           "namespace": "database",
                           "expression": "resource.status.applied"
                         }

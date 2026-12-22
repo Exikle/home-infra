@@ -7,4 +7,3 @@ namespace: fediverse
 components:
   - ../../../../components/alerts
   - ../../components/kopiur/secret
-  - ../../components/postgres/tenants

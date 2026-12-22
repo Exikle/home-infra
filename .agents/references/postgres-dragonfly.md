@@ -4,9 +4,9 @@ The cluster has one shared CNPG Postgres cluster and one shared Dragonfly. Both 
 `database` namespace. They are the default data layer for new apps. See
 `.agents/instructions/cluster-conventions.md` § Deployment Philosophy.
 
-Shared Postgres cluster: every app that carries `components/postgres/app`, with `APP` set in the
+Shared Postgres cluster: every app that carries `kube/components/postgres`, with `APP` set in the
 `postBuild` of its `ks.yaml`, is on it. This file has no roster on purpose, because the roster
-changes with every onboarding. Run `grep -rln 'components/postgres' kube/clusters/artemis/apps/`
+changes with every onboarding. Run `grep -rln 'components/postgres' kube/clusters/artemis/apps/ kube/base/`
 for the tree. Run `kubectl get database -n database --context artemis` for what actually reconciled.
 
 Shared Dragonfly: the index table further down is the authoritative list of which app uses which
@@ -85,75 +85,57 @@ cluster that was created with `initdb`.
 
 ## Onboarding an app onto shared Postgres
 
-1. Wire the `ks.yaml` of the app to use the onboarding component:
+One component, `kube/components/postgres/`, serves every app. It replaced the Artemis
+`components/postgres/app` + `tenants` pair and the shared `postgres-artemis` password in issue
+[#3968](https://git.dcunha.io/Exikle/home-infra/issues/3968) Phase 2. Frostlink still uses its own
+cert-based components until Phase 3.
+
+1. Wire the `ks.yaml` of the app:
 
     ```yaml
     components:
-        - ../../../../components/postgres/app
+        - ../../../../../../components/postgres
     postBuild:
         substitute:
             APP: *app
     ```
 
-    Use four `../`, not three. `../../../components/postgres/app` resolves outside the kustomize
-    root, and the build fails. Every live consumer uses `../../../../`, the same depth as
-    `../../../../components/kopiur/statefulset`.
+    The path climbs to `kube/components/`, the same depth as `components/alerts`. Every app must
+    set `APP`, because Flux envsubst is strict and evaluates both halves of `${PG_APP:=${APP}}`.
 
-    `PG_APP` is optional. It defaults to `${APP}`. Set it only when the database name is different
-    from the app name. But every app must set `APP`, also an app that does not use kopiur. The
-    envsubst of Flux is strict and evaluates both halves of `${PG_APP:=${APP}}`. An app that sets
-    only `PG_APP` fails its whole post-build with `variable not set (strict mode): "APP"`. That
-    failure also stops everything that has `dependsOn` on the app.
+    Optional substitutions:
 
-2. Add `components/postgres/tenants` to the namespace in
-   `kube/clusters/artemis/apps/<ns>/kustomization.yaml`, in the same way as
-   `components/kopiur/secret`. It creates one `ResourceSet` per namespace. That `ResourceSet`
-   watches for the input providers that the app component emits. It templates the `DatabaseRole`
-   CR, the `Database` CR and the role Secret into `database`.
+    | Variable           | Default              | Use                                                            |
+    | ------------------ | -------------------- | -------------------------------------------------------------- |
+    | `PG_APP`           | `${APP}`             | The database name, when it differs from the app name           |
+    | `DATABASE_OWNER`   | `${PG_APP}`          | The role name, when it differs from the database name          |
+    | `POSTGRES_SERVICE` | `postgres-19-rw`     | The host Service                                               |
+    | `POSTGRES_CA`      | `postgres-server-ca` | The CA Secret mounted at `/var/run/secrets/postgres-server-ca` |
 
-    The `inputsFrom` of a `ResourceSet` selects providers in its own namespace only. For that
-    reason the ResourceSet lives beside the apps and writes _across_ to `database`, not the
-    reverse.
+2. Nothing goes in the namespace `kustomization.yaml`. The component emits a Flux Kustomization
+   `<app>-postgres` in the namespace of the app. It points at `kube/components/postgres/database`
+   through the app's own `ExternalArtifact` (the `apps` ArtifactGenerator copies
+   `kube/components/**` into every app artifact), targets `database`, and creates:
 
-    There are two traps:
+    - `Database/postgres-<db>` and `DatabaseRole/postgres-<owner>`, both `retain`.
+    - The role uses `password.mode: generate`. CNPG writes the password into the
+      `kubernetes.io/basic-auth` Secret `postgres-<owner>-password` (`username`, `password`,
+      `pgpass`) and owns it.
+    - `PushSecret/postgres-<owner>` copies `password` to the 1Password item `postgres-<owner>`
+      through the existing `onepassword-connect` ClusterSecretStore. The item lands in the
+      cluster's own vault (`artemis`), the store's first vault by priority.
 
-    1. A namespace that carries `tenants` with no app that uses it yet has a ResourceSet with zero
-       inputs. `flate` then fails the _entire namespace_ with `map has no entry for key "name"`.
-    2. Never name a component-generated input provider bare `${APP}`. An app can already own one
-       with its own name (`cortex/memini` once did), so the postgres provider is `${APP}-postgres`.
+    `apply-ks <ns> <app>` creates the Kustomization. Flux then reconciles it, so the root does not
+    need applying. While the root is suspended, a suspended `<app>-postgres` will not resume
+    (`resume-ks` refuses); apply its render by hand instead.
 
-    You cannot test the first postgres app in a namespace with `apply-ks` on the app alone. The
-    `tenants` ResourceSet is a resource of the namespace. It belongs to the root Kustomization
-    (`flux-system/flux-system`, path `./kube/clusters/<cluster>/apps`), not to the Kustomization of
-    the app. `mise run //kube/clusters/artemis:apply-ks <ns> <app>` renders only the app path. The
-    result:
+3. In the namespace of the app the component creates:
 
-    - The ResourceSet never appears.
-    - No `Database` CR is templated, and no role Secret is created.
-    - The pod of the app stays on the `k8s.ksgate.org/database-applied` scheduling gate forever.
+    - An `<app>-postgres` ExternalSecret that reads `postgres-<owner>` back from 1Password
+      (`refreshInterval: 5m`).
+    - An `<app>-postgres` ConfigMap with the libpq SSL env (`PGSSLMODE`, `PGSSLROOTCERT`).
 
-    So apply the root as well: `mise run //kube/clusters/artemis:apply-ks flux-system
-    flux-system`. It renders about 300 objects. All of them are control-plane objects
-    (Kustomization CRs, namespaces, alerts, ExternalSecrets, Databases, ResourceSets). It has no
-    HelmReleases and no workloads, so nothing restarts. First make sure that your checkout matches
-    `origin/main`. If it does not, the apply silently reverts apps that you did not touch to your
-    stale tree. You do not need this step for a second app in a namespace that already has
-    `tenants`.
-
-3. The component creates these objects in the namespace of the app:
-
-    - A `ResourceSetInputProvider` (`<app>-postgres`).
-    - A `<app>-postgres` Secret with the credentials and DSNs.
-    - A `<app>-postgres` ConfigMap with the libpq SSL env.
-
-    Through the namespace ResourceSet, it also creates three objects in `database`: a
-    `DatabaseRole` CR named `<app>`, a `Database` CR named `<app>`, and a `<app>-postgres` role
-    Secret.
-
-    Connect with the Secret, not the ConfigMap. The Secret and the ConfigMap have the same name.
-    The ConfigMap holds only the libpq SSL env (`PGSSLMODE`, `PGSSLROOTCERT`).
-
-    There are three DSN keys, because three drivers do not agree. Pick the key by driver:
+    Connect with the Secret, not the ConfigMap. Pick the DSN key by driver:
 
     | Key          | For                       | Shape                                                                        |
     | ------------ | ------------------------- | ---------------------------------------------------------------------------- |
@@ -162,78 +144,59 @@ cluster that was created with `initdb`.
     | `url_prisma` | Prisma                    | `?sslmode=verify-full&sslcert=<CA path>`. Here `sslcert` means the root cert |
 
     `mise run //kube/clusters/artemis:check-postgres <ns> <app>` tests only the `url` key, on
-    purpose. psql is libpq. It reads the Prisma `sslcert=` as a _client_ cert, and it has no CA at
-    all for the postgres-js shape. A psql pass on those two keys gives false confidence about
-    the failure below. All three keys carry the same credentials, host and database. So the check
-    still proves the credential, the CA and `verify-full` for every app, whatever the driver. It
-    cannot prove that an app uses the right key for its driver. It is a static check, not a
-    connectivity check.
+    purpose. psql is libpq. It reads the Prisma `sslcert=` as a _client_ cert, and it has no CA for
+    the postgres-js shape. All three keys carry the same credentials, so the check still proves
+    the credential, the CA and `verify-full`. It cannot prove that the app uses the right key.
 
     A wrong key is a hard failure. postgres-js sends unknown connection-string parameters to the
-    server as startup parameters. A libpq-shaped DSN then gets
-    `unrecognized configuration parameter "sslrootcert"`, and the app never connects. This caused
-    an outage of streamystats. Prisma does the opposite. It silently drops what it does not
-    recognise, so a wrong DSN there fails _open_: it connects without verification.
+    server as startup parameters, so a libpq-shaped DSN gets
+    `unrecognized configuration parameter "sslrootcert"`. This caused an outage of streamystats.
+    Prisma silently drops what it does not recognise, so a wrong DSN there fails _open_.
 
-    The Secret also holds discrete fields (`POSTGRES_HOST`/`PORT`/`DATABASE`/`USERNAME`/`PASSWORD`)
-    for apps that take host, user and password separately and not as a URL.
+    The Secret also holds discrete fields (`POSTGRES_HOST`/`PORT`/`DATABASE`/`USERNAME`/`PASSWORD`).
 
-    `<owner>` is `${DATABASE_OWNER}`, which defaults to `${PG_APP:=${APP}}`. Set it only when the
-    role name is different from the database name.
+    On first onboarding the app pod can start before the PushSecret has created the 1Password
+    item. The ExternalSecret then reports `SecretSyncedError` until the next refresh (at most 5m);
+    the `database-applied` gate keeps the pod waiting either way.
 
-### Roles are templated, not listed
+4. The pod does not start until Postgres is ready. The component adds `ksgate` scheduling gates to
+   every HelmRelease without `postgres.dcunha.io/skip-patch`: the Cluster has a ready instance, the
+   Service exists, and `Database/postgres-<db>` reports `status.applied: true`. A
+   `SchedulingGated` pod during that wait is expected.
 
-Roles moved out of `spec.managed.roles` in `cluster.yaml` on 2026-09-02. The `postgres-tenants`
-ResourceSet now emits them as `DatabaseRole` CRs, one per tenant. When you add or remove an app,
-there is nothing to edit in `cluster.yaml`. The input provider that the app component emits is the
-only place that declares a tenant. The `managed` stanza is gone from the Cluster entirely.
+5. Password changes need a pod restart. Apps with `reloader.stakater.com/auto` restart on their
+   own when the ExternalSecret updates. apoci and grafana have no reloader annotation; restart them
+   by hand after a rotation.
 
-`DatabaseRole` is a CNPG 1.30 CRD. Know these three facts before you touch one:
+6. Some apps keep the DSN in a config file on their PVC. That wiring is not in git. For example,
+   `recorder.db_url` of Home Assistant lives in `/config/configuration.yaml` on the PVC. Inject
+   the DSN as an env var from the component Secret, reference the env var from the config file
+   (HA: `db_url: !env_var RECORDER_DB_URL`) so that the credential never lands on disk, and keep a
+   backup of the pre-migration config beside it. A PVC restore from before the migration silently
+   points the app back at its old database.
 
-- It adopts, and adoption is destructive to omitted attributes. If you point a `DatabaseRole` at a
-  role that already exists, it rewrites _every_ attribute to match the manifest. This includes the
-  attributes that the manifest does not mention. It revokes memberships that are not in
-  `inRoles`. An omitted `connectionLimit` resets to `-1`, and an omitted `validUntil` becomes
-  `infinity`. The template is minimal on purpose (`login`, `superuser`, `passwordSecret`),
-  because every tenant role is minimal. If a role needs `inRoles` or a connection limit, the
-  template must have it. If it does not, the next reconcile removes it.
-- `databaseRoleReclaimPolicy: retain` is set explicitly and must stay that way. If you delete the
-  `ks.yaml` of an app, that removes its input provider, which removes the `DatabaseRole`. Under
-  `delete`, CNPG then tries a `DROP ROLE`. Under `retain`, the role and everything it owns stay.
-  The default is already `retain`, but the manifest writes it out. This field is the only thing
-  between a manifest deletion and data loss, and manifests here carry no comments to say so.
-- It does not repair drift the way the inline stanza did. CNPG reconciles a `DatabaseRole` when
-  its spec or its password Secret changes. It does not find or revert a manual `ALTER ROLE` in the
-  database. CNPG compared inline `managed.roles` against the catalogue at intervals. Now, drift
-  from a hand edit of a role in psql stays.
+### Roles: what to know about `DatabaseRole`
 
-If a role name is declared in both places at once, the Cluster spec wins. The `DatabaseRole` then
-reports `status.applied: false` with `database role is already managed by the CNPG
-cluster`. That message means that a stale `managed.roles` entry came back.
+- It adopts, and adoption is destructive to omitted attributes. Pointing a `DatabaseRole` at an
+  existing role rewrites _every_ attribute to match the manifest, revokes memberships that are not
+  in `inRoles`, resets an omitted `connectionLimit` to `-1` and an omitted `validUntil` to
+  `infinity`. If a role needs `inRoles` or a connection limit, write it into the manifest.
+- `databaseRoleReclaimPolicy: retain` (and `databaseReclaimPolicy: retain` on the `Database`) is
+  written out and must stay. Deleting the `ks.yaml` of an app deletes the CRs; under `retain` the
+  role, the database and its data stay. The Phase 2 cutover deleted every old `<app>-19` CR and
+  recreated them as `postgres-<app>` with no data loss because of this.
+- It does not repair drift. CNPG reconciles a `DatabaseRole` when its spec or its password Secret
+  changes, not when someone runs `ALTER ROLE` by hand.
+- Switching a role to `mode: generate` replaces its password immediately. Every consumer must read
+  the generated one.
+- CNPG reads the generated Secret with the Cluster's own service account. If a `DatabaseRole`
+  reports `secrets "postgres-<owner>-password" is forbidden`, the role was created before CNPG had
+  added that Secret to the Cluster's RBAC; it clears on the next Cluster reconcile.
 
-4. The pod does not start until Postgres is ready. The component adds `ksgate`
-   (`k8s.ksgate.org/*`) scheduling gates. The pod of the app stays `SchedulingGated` until all of
-   these are true:
-
-    - The shared Cluster has at least 1 ready instance.
-    - The `postgres-19-rw` Service exists.
-    - The `Database` CR of the app shows `status.applied: true`.
-
-    This is expected. It is not a stuck pod.
-
-5. Some apps keep the DSN in a config file on their PVC. That wiring is not in git, because the
-   HelmRelease does not configure the app at all. For example, `recorder.db_url` of Home Assistant
-   lives in `/config/configuration.yaml` on the PVC. Follow these steps:
-
-    1. Inject the DSN as an env var from the component Secret.
-    2. Reference the env var from the config file (HA: `db_url: !env_var RECORDER_DB_URL`), so
-       that the credential never lands on disk.
-    3. Keep a backup of the pre-migration config beside it (`configuration.yaml.pre-postgres`).
-    4. After a PVC restore on such an app, look at the config again.
-
-    Know the consequence. If you restore that PVC from a kopiur snapshot from before the
-    migration, the app silently goes back to its old database. No manifest change shows it. The
-    HelmRelease still passes the DSN in, and the app ignores it.
+Roles that the component does not cover live beside the app with the same pattern, a
+`password.mode: generate` role plus a PushSecret: `kritika` and `kritika_app`
+(`kube/clusters/artemis/apps/kritika/kritika/database/`) and `sparkyfitness-app`
+(`kube/clusters/artemis/apps/default/sparkyfitness/db/`).
 
 ## There are no pgbouncer sidecars
 
@@ -243,16 +206,14 @@ Servarr has no `SslMode` option, but Npgsql negotiates TLS against a `hostssl` l
 
 Servarr logs its connection string, password included, at Info level on every startup
 (`MigrationController: *** Migrating Database=...;Password=... ***`). Pod logs go to
-VictoriaLogs. The fleet currently shares one password, so that one log line is the credential for
-every role. The team accepted this on purpose for a LAN homelab. Remember it before you treat
-log access as low-sensitivity.
+VictoriaLogs. Each role has its own generated password, so one log line exposes only that app's
+role. Remember it before you treat log access as low-sensitivity.
 
 ### CR-based apps get the Database CR, but not the pod patch
 
-`components/postgres/app/patch` targets `kind: HelmRelease` only. An app that is deployed as a
-custom resource still gets everything that the ResourceSet makes: the `Database` CR, the role
-Secret, its own input provider and the Secret in the namespace of the app. These are plain
-resources, not patches. The app does not get the ksgate scheduling gates or the server-CA volume
+The patch in `kube/components/postgres` targets `kind: HelmRelease` only. An app that is deployed
+as a custom resource still gets the `<app>-postgres` Kustomization (Database, role, PushSecret) and
+the Secret in the namespace of the app. These are plain resources, not patches. The app does not get the ksgate scheduling gates or the server-CA volume
 mount.
 
 So a CR app declares its own mount. `observability/grafana` (a `Grafana` CR) does. If an app
@@ -260,7 +221,8 @@ does not have the mount, nothing tells you: `verify-full` has no CA to check aga
 
 A HelmRelease can also opt out of the gates and the mount. The patch skips any HelmRelease that
 carries the annotation `postgres.dcunha.io/skip-patch` (`annotationSelector` in
-`components/postgres/app/patch/kustomization.yaml`).
+`kube/components/postgres/kustomization.yaml`). seerr and zitadel do, and write the gates
+themselves; their `database-applied` gate names `postgres-<app>`.
 
 ## Onboarding an app onto shared Dragonfly
 
@@ -423,8 +385,8 @@ server becomes an orphan (see § Orphaned prefixes).
 
 This list is here because the next consolidation will look the same:
 
-- Create the extensions before the restore. The tenants template has no `extensions` field (see
-  Gotchas), so run `CREATE EXTENSION` by hand on the new database. A dump loads index
+- Create the extensions before the restore. The component's `Database` has no `extensions` field
+  (see Gotchas), so run `CREATE EXTENSION` by hand on the new database. A dump loads index
   definitions that reference extension types. Without the extensions, the restore fails midway.
 - Use dump and restore, not logical replication. It rebuilds the vector indexes, which you want
   across a pgvector version change anyway.
@@ -499,7 +461,7 @@ commit. If you do, follow these rules:
 
 - `xbrowsersyncgo` runs as `PG_APP: signet`. Its database, role and `signet-postgres` secret keep
   the old app name, Signet. If you rename them, the app starts on an empty database.
-- The `Database` template of the `postgres-tenants` ResourceSet has no `extensions` field, so the
+- The `Database` in `kube/components/postgres/database` has no `extensions` field, so the
   component cannot create extensions. Use one of two ways:
     - Run `CREATE EXTENSION` once as superuser on the database of the app, right after the
       `Database` CR applies. Extensions persist, and barman backups are physical, so the

@@ -101,7 +101,7 @@ spec:
               SPARKY_FITNESS_APP_DB_PASSWORD:
                 valueFrom:
                   secretKeyRef:
-                    name: sparkyfitness-postgres
+                    name: sparkyfitness-app-postgres
                     key: POSTGRES_PASSWORD
               SPARKY_FITNESS_APP_DB_USER: sparkyfitness-app
               SPARKY_FITNESS_DB_HOST:

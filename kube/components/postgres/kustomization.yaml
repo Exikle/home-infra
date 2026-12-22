@@ -29,14 +29,14 @@ patches:
                 {
                   "apiVersion": "v1",
                   "kind": "Service",
-                  "name": "postgres-19-rw",
+                  "name": "${POSTGRES_SERVICE:=postgres-19-rw}",
                   "namespace": "database"
                 }
               k8s.ksgate.org/database-applied: |
                 {
                   "apiVersion": "postgresql.cnpg.io/v1",
                   "kind": "Database",
-                  "name": "${PG_APP:=${APP}}-19",
+                  "name": "postgres-${PG_APP:=${APP}}",
                   "namespace": "database",
                   "expression": "resource.status.applied"
                 }
@@ -47,7 +47,11 @@ patches:
           persistence:
             postgres-server-ca:
               type: secret
-              name: "postgres-server-ca"
+              name: "${POSTGRES_CA:=postgres-server-ca}"
               defaultMode: 0440
               globalMounts:
                 - path: /var/run/secrets/postgres-server-ca
+resources:
+  - ./configmap.yaml
+  - ./externalsecret.yaml
+  - ./ks.yaml

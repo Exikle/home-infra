@@ -75,7 +75,7 @@ components:
 
 ```yaml
 components:
-    - ../../../../components/postgres/app
+    - ../../../../../../components/postgres
 postBuild:
     substitute:
         APP: *app
@@ -121,11 +121,10 @@ spec:
 working example. `kopiur/statefulset` renders a `Restore`, a `SnapshotPolicy` and a
 `SnapshotSchedule`.
 
-Two Artemis components also need a component in the namespace `kustomization.yaml`:
-
-- `kopiur/statefulset` needs `../../components/kopiur/secret` (`.agents/references/kopiur.md` § Backing up an app).
-- `postgres/app` needs `../../components/postgres/tenants` (`postgres-dragonfly.md` § Onboarding
-  an app onto shared Postgres).
+One Artemis component also needs a component in the namespace `kustomization.yaml`:
+`kopiur/statefulset` needs `../../components/kopiur/secret` (`.agents/references/kopiur.md` § Backing up an app).
+`kube/components/postgres` needs nothing there (`postgres-dragonfly.md` § Onboarding an app onto
+shared Postgres).
 
 Component paths are relative to `spec.path`, which is `<app>/app/`. Four `../` from there reaches
 `kube/clusters/<cluster>/components/`. A wrong count is the most common failure here. With three

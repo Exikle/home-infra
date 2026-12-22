@@ -3,7 +3,7 @@
 apiVersion: postgresql.cnpg.io/v1
 kind: Database
 metadata:
-  name: kritika-19
+  name: postgres-kritika
 spec:
   cluster:
     name: postgres-19

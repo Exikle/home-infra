@@ -72,11 +72,11 @@ HelmRelease uses a standalone `httproute.yaml` (for example `flux-webhook` and
 New apps use the shared data layer in the `database` namespace. Frostlink also shares one, wired
 differently (`frostlink.md` § Database and cache).
 
-| Need                  | Approach                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| Relational DB         | Shared CNPG cluster via `postgres-19-rw` (add `components/postgres/app` + an `APP` substitution) |
-| Redis / queue / cache | Shared Dragonfly at `dragonfly.database.svc.cluster.local:6379`, no auth, no persistence         |
-| Multi-component apps  | Separate Kustomizations (for example Immich: app / microservices / machine-learning)             |
+| Need                  | Approach                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| Relational DB         | Shared CNPG cluster via `postgres-19-rw` (add `kube/components/postgres` + an `APP` substitution) |
+| Redis / queue / cache | Shared Dragonfly at `dragonfly.database.svc.cluster.local:6379`, no auth, no persistence          |
+| Multi-component apps  | Separate Kustomizations (for example Immich: app / microservices / machine-learning)              |
 
 `postgres-dragonfly.md` has the onboarding steps, the three DSN keys and the per-driver gotchas.
 Before you assume that an app needs its own instance, check what the shared cluster offers:

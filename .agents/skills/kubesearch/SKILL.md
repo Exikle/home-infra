@@ -93,15 +93,15 @@ Show the fetched YAML, and give the source URL. Find the key patterns:
 
 Adapt the result to the home-infra conventions:
 
-| Theirs                                  | Artemis equivalent                                                                                                                                                                                 |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HelmRepository` + `chart:`             | Inline `spec.chart` → `oci://ghcr.io/bjw-s-labs/helm/app-template` at the current fleet tag (command in `AGENTS.md` § Writing docs)                                                                |
-| Any `TZ:` env var                       | Remove it. k8tz sets the timezone for the whole cluster                                                                                                                                            |
-| `secretRef` / `envFrom`                 | `ExternalSecret` via `onepassword-connect` ClusterSecretStore                                                                                                                                      |
-| `Ingress`                               | `HTTPRoute` inline in helmrelease values via `internal-gateway` (LAN) or `edge-gateway` (public)                                                                                                   |
-| `dependsOn: mariadb` / per-app Postgres | Shared CNPG cluster via `postgres-19-rw`. Add `../../../../components/postgres/app` and the `APP: *app` substitution (see `postgres-dragonfly.md`). `PG_APP` is only an optional override of `APP` |
-| `dependsOn: dragonfly-cluster` / Redis  | Shared Dragonfly at `dragonfly.database.svc.cluster.local:6379`                                                                                                                                    |
-| Any namespace                           | Use the namespace that the user picked for this cluster                                                                                                                                            |
+| Theirs                                  | Artemis equivalent                                                                                                                                                                                   |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HelmRepository` + `chart:`             | Inline `spec.chart` → `oci://ghcr.io/bjw-s-labs/helm/app-template` at the current fleet tag (command in `AGENTS.md` § Writing docs)                                                                  |
+| Any `TZ:` env var                       | Remove it. k8tz sets the timezone for the whole cluster                                                                                                                                              |
+| `secretRef` / `envFrom`                 | `ExternalSecret` via `onepassword-connect` ClusterSecretStore                                                                                                                                        |
+| `Ingress`                               | `HTTPRoute` inline in helmrelease values via `internal-gateway` (LAN) or `edge-gateway` (public)                                                                                                     |
+| `dependsOn: mariadb` / per-app Postgres | Shared CNPG cluster via `postgres-19-rw`. Add `../../../../../../components/postgres` and the `APP: *app` substitution (see `postgres-dragonfly.md`). `PG_APP` is only an optional override of `APP` |
+| `dependsOn: dragonfly-cluster` / Redis  | Shared Dragonfly at `dragonfly.database.svc.cluster.local:6379`                                                                                                                                      |
+| Any namespace                           | Use the namespace that the user picked for this cluster                                                                                                                                              |
 
 If the source already uses `app-template`, keep its `controllers`, `containers` and `persistence`
 structure. Change only the image and the secrets pattern.

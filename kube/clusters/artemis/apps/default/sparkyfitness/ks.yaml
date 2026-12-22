@@ -34,7 +34,7 @@ spec:
     name: sparkyfitness
   interval: 1h
   components:
-    - ../../../../components/postgres/app
+    - ../../../../../../components/postgres
     - ../../../../components/kopiur/statefulset
     - ../../../../components/oidc/app
   postBuild:

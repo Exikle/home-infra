@@ -18,7 +18,7 @@ spec:
   components:
     - ../../../../components/zeroscaler
     - ../../../../components/kopiur/statefulset
-    - ../../../../components/postgres/app
+    - ../../../../../../components/postgres
     - ../../../../components/oidc/app
   postBuild:
     substitute:

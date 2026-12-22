@@ -1,0 +1,29 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ${APP}-postgres
+spec:
+  targetNamespace: database
+  path: ./kube/components/postgres/database
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: ${APP}
+  interval: 1h
+  retryInterval: 2m
+  timeout: 5m
+  dependsOn:
+    - name: postgres-cluster
+      namespace: database
+  postBuild:
+    substitute:
+      APP: ${PG_APP:=${APP}}
+      OWNER: ${DATABASE_OWNER:=${PG_APP:=${APP}}}
+  wait: false
+  healthChecks:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Database
+      name: postgres-${PG_APP:=${APP}}
+      namespace: database

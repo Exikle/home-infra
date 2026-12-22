@@ -275,7 +275,7 @@ Silo replaced Jellyfin on 2026-10-27. It serves `jellyfin.dcunha.io`, together w
 silo, or the gateway rule in front of it. The `jellyfin` kopiur lineage still holds the old
 Jellyfin configuration (`kopiur.md` § Retiring an app does not purge its backups).
 
-All of the state of silo is in shared Postgres (`components/postgres/app`). So it has no PVC and no
+All of the state of silo is in shared Postgres (`kube/components/postgres`). So it has no PVC and no
 kopiur backup. If the pod is lost, nothing is lost that is not in Postgres or that silo cannot make
 again.
 

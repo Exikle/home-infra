@@ -16,7 +16,7 @@ spec:
     name: prowlarr
   interval: 1h
   components:
-    - ../../../../components/postgres/app
+    - ../../../../../../components/postgres
   postBuild:
     substitute:
       APP: *app
