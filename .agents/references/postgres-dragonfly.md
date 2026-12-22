@@ -105,35 +105,38 @@ pooler components in Phase 3. Frostlink apps also set `POSTGRES_CA: root-ca`.
 
     Optional substitutions:
 
-    | Variable           | Default              | Use                                                            |
-    | ------------------ | -------------------- | -------------------------------------------------------------- |
-    | `PG_APP`           | `${APP}`             | The database name, when it differs from the app name           |
-    | `DATABASE_OWNER`   | `${PG_APP}`          | The role name, when it differs from the database name          |
-    | `POSTGRES_SERVICE` | `postgres-19-rw`     | The host Service                                               |
-    | `POSTGRES_CA`      | `postgres-server-ca` | The CA Secret mounted at `/var/run/secrets/postgres-server-ca` |
+    | Variable              | Default              | Use                                                            |
+    | --------------------- | -------------------- | -------------------------------------------------------------- |
+    | `PG_APP`              | `${APP}`             | The database name, when it differs from the app name           |
+    | `DATABASE_OWNER`      | `${PG_APP}`          | The role name, when it differs from the database name          |
+    | `POSTGRES_SERVICE`    | `postgres-19-rw`     | The host Service                                               |
+    | `POSTGRES_CA`         | `postgres-server-ca` | The CA Secret mounted at `/var/run/secrets/postgres-server-ca` |
+    | `POSTGRES_EXTENSIONS` | (none)               | Extensions on the `Database`, `;`-separated (`vector;vchord`)  |
 
-2. Nothing goes in the namespace `kustomization.yaml`. The component emits a Flux Kustomization
-   `<app>-postgres` in the namespace of the app. It points at `kube/components/postgres/database`
-   through the app's own `ExternalArtifact` (the `apps` ArtifactGenerator copies
-   `kube/components/**` into every app artifact), targets `database`, and creates:
-
-    - `Database/postgres-<db>` and `DatabaseRole/postgres-<owner>`, both `retain`.
-    - The role uses `password.mode: generate`. CNPG writes the password into the
-      `kubernetes.io/basic-auth` Secret `postgres-<owner>-password` (`username`, `password`,
-      `pgpass`) and owns it.
-    - `PushSecret/postgres-<owner>` copies `password` to the 1Password item `postgres-<owner>`
-      through the existing `onepassword-connect` ClusterSecretStore. The item lands in the
-      cluster's own vault (`artemis` or `frostlink`), the store's first vault by priority.
-
-    `apply-ks <ns> <app>` creates the Kustomization. Flux then reconciles it, so the root does not
-    need applying. While the root is suspended, a suspended `<app>-postgres` will not resume
-    (`resume-ks` refuses); apply its render by hand instead.
+2. The namespace `kustomization.yaml` carries `../../../../components/postgres/roles` in its
+   `components`. It adds the `postgres-roles` ResourceSet to that namespace.
 
 3. In the namespace of the app the component creates:
 
-    - An `<app>-postgres` ExternalSecret that reads `postgres-<owner>` back from 1Password
-      (`refreshInterval: 5m`).
+    - A `Password` generator `<app>-postgres` (64 characters, no symbols).
+    - An `<app>-postgres` ExternalSecret that generates the password once
+      (`refreshPolicy: CreatedOnce`) and builds the Secret `<app>-postgres`. Nothing stores the
+      password outside the cluster. A rebuild generates a new one and CNPG sets it on the role.
+    - A `ResourceSetInputProvider` `<app>-postgres` labelled `postgres.dcunha.io/role: "true"`.
     - An `<app>-postgres` ConfigMap with the libpq SSL env (`PGSSLMODE`, `PGSSLROOTCERT`).
+
+    The `postgres-roles` ResourceSet reads every provider in its namespace and creates in
+    `database`:
+
+    - A Secret `postgres-<owner>-auth`, copied from `<app>-postgres`
+      (`fluxcd.controlplane.io/copyFrom`). The source Secret carries
+      `reconcile.fluxcd.io/watch: Enabled`, so a change reaches the copy at once.
+    - `DatabaseRole/postgres-<owner>` with `password.mode: secret` reading that copy, `retain`.
+    - `Database/postgres-<db>`, `retain`, with the extensions from `POSTGRES_EXTENSIONS`. vchord
+      gets its pinned version in `kube/components/postgres/roles/resourceset.yaml`.
+
+    Underscores in the owner become dashes in object names (`kritika_app` →
+    `postgres-kritika-app`). A provider without `database` creates only the role.
 
     Connect with the Secret, not the ConfigMap. Pick the DSN key by driver:
 
@@ -155,18 +158,17 @@ pooler components in Phase 3. Frostlink apps also set `POSTGRES_CA: root-ca`.
 
     The Secret also holds discrete fields (`POSTGRES_HOST`/`PORT`/`DATABASE`/`USERNAME`/`PASSWORD`).
 
-    On first onboarding the app pod can start before the PushSecret has created the 1Password
-    item. The ExternalSecret then reports `SecretSyncedError` until the next refresh (at most 5m);
-    the `database-applied` gate keeps the pod waiting either way.
+    Never delete the `<app>-postgres` Secret. The ExternalSecret generates a new password and the
+    role follows, but pods keep the old one until they restart.
 
 4. The pod does not start until Postgres is ready. The component adds `ksgate` scheduling gates to
    every HelmRelease without `postgres.dcunha.io/skip-patch`: the Cluster has a ready instance, the
    Service exists, and `Database/postgres-<db>` reports `status.applied: true`. A
    `SchedulingGated` pod during that wait is expected.
 
-5. Password changes need a pod restart. Apps with `reloader.stakater.com/auto` restart on their
-   own when the ExternalSecret updates. apoci and grafana have no reloader annotation; restart them
-   by hand after a rotation.
+5. Password changes need a pod restart. Reloader does not see a recreated Secret (only an update
+   to one), and apoci and grafana have no reloader annotation. Restart the app by hand after a new
+   password.
 
 6. Some apps keep the DSN in a config file on their PVC. That wiring is not in git. For example,
    `recorder.db_url` of Home Assistant lives in `/config/configuration.yaml` on the PVC. Inject
@@ -187,16 +189,16 @@ pooler components in Phase 3. Frostlink apps also set `POSTGRES_CA: root-ca`.
   recreated them as `postgres-<app>` with no data loss because of this.
 - It does not repair drift. CNPG reconciles a `DatabaseRole` when its spec or its password Secret
   changes, not when someone runs `ALTER ROLE` by hand.
-- Switching a role to `mode: generate` replaces its password immediately. Every consumer must read
-  the generated one.
-- CNPG reads the generated Secret with the Cluster's own service account. If a `DatabaseRole`
-  reports `secrets "postgres-<owner>-password" is forbidden`, the role was created before CNPG had
-  added that Secret to the Cluster's RBAC; it clears on the next Cluster reconcile.
+- CNPG reads the password Secret with the Cluster's own service account. If a `DatabaseRole`
+  reports `secrets "postgres-<owner>-auth" is forbidden`, the role was created before CNPG had
+  added that Secret to the Cluster's RBAC; it clears on the next Cluster reconcile
+  (`kubectl annotate cluster postgres-19 -n database cnpg.io/reconciliationLoop=$(date +%s) --overwrite`).
+- A role cannot go back from `password.mode: secret`/`generate` to a plain password field.
 
-Roles that the component does not cover live beside the app with the same pattern, a
-`password.mode: generate` role plus a PushSecret: `kritika` and `kritika_app`
-(`kube/clusters/artemis/apps/kritika/kritika/database/`) and `sparkyfitness-app`
-(`kube/clusters/artemis/apps/default/sparkyfitness/db/`).
+Extra roles live beside the app with the same pieces: a `Password` generator (or the component's),
+an ExternalSecret with `refreshPolicy: CreatedOnce`, and a `ResourceSetInputProvider` with
+`owner` and `secret`. `kritika` and `kritika_app` (`kube/clusters/artemis/apps/kritika/kritika/app/`)
+and `sparkyfitness-app` (`kube/clusters/artemis/apps/default/sparkyfitness/app/`) do this.
 
 ## There are no pgbouncer sidecars
 
@@ -212,8 +214,8 @@ role. Remember it before you treat log access as low-sensitivity.
 ### CR-based apps get the Database CR, but not the pod patch
 
 The patch in `kube/components/postgres` targets `kind: HelmRelease` only. An app that is deployed
-as a custom resource still gets the `<app>-postgres` Kustomization (Database, role, PushSecret) and
-the Secret in the namespace of the app. These are plain resources, not patches. The app does not get the ksgate scheduling gates or the server-CA volume
+as a custom resource still gets the Secret and the input provider, so the ResourceSet creates its
+Database and role. These are plain resources, not patches. The app does not get the ksgate scheduling gates or the server-CA volume
 mount.
 
 So a CR app declares its own mount. `observability/grafana` (a `Grafana` CR) does. If an app
@@ -461,13 +463,9 @@ commit. If you do, follow these rules:
 
 - `xbrowsersyncgo` runs as `PG_APP: signet`. Its database, role and `signet-postgres` secret keep
   the old app name, Signet. If you rename them, the app starts on an empty database.
-- The `Database` in `kube/components/postgres/database` has no `extensions` field, so the
-  component cannot create extensions. Use one of two ways:
-    - Run `CREATE EXTENSION` once as superuser on the database of the app, right after the
-      `Database` CR applies. Extensions persist, and barman backups are physical, so the
-      extensions survive restores.
-    - Own a `Database` CR with `spec.extensions`, as `kritika` does
-      (`kube/clusters/artemis/apps/kritika/kritika/database/database.yaml`).
+- Extensions come from `POSTGRES_EXTENSIONS` (or `extensions` on an input provider). An extension
+  that needs a library image (vchord) also needs it in the Cluster's `postgresql.extensions`; only
+  Artemis has vchord.
 - Do not remove old-DB keys from the ExternalSecret of the app in the same cutover apply. If the
   new pods do not go ready, helm-controller rolls back to the previous release. The pods of that
   release still use `envFrom` on the secret. With the old `DATABASE_URL` and password gone, the

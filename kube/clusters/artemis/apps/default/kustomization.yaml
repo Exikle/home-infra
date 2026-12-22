@@ -8,6 +8,7 @@ components:
   - ../../../../components/alerts
   - ../../components/kopiur/secret
   - ../../components/oidc/clients
+  - ../../../../components/postgres/roles
 
 resources:
   - ./atuin/ks.yaml

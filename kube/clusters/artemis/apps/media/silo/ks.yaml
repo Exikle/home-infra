@@ -24,4 +24,5 @@ spec:
       OIDC_CALLBACKS: /api/v2/auth/oauth/5/callback;/api/v2/auth/oauth/callback
       OIDC_GROUPS: app-admin;app-ops;app-users
       OIDC_LOGOUTS: /login
+      POSTGRES_EXTENSIONS: citext;pg_trgm;vector
   wait: false

@@ -54,4 +54,5 @@ patches:
 resources:
   - ./configmap.yaml
   - ./externalsecret.yaml
-  - ./ks.yaml
+  - ./inputprovider.yaml
+  - ./password.yaml

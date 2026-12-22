@@ -138,16 +138,17 @@ onto shared Postgres. Read both. This is what they set today:
 - Auth is a password over TLS. The live `pg_hba` is `hostssl all all all scram-sha-256`. There are
   no client certificates, no pooler and no pgbouncer sidecars
   (`postgres-dragonfly.md` § There are no pgbouncer sidecars). Do not recommend a sidecar.
-- `kube/components/postgres` creates a `<app>-postgres` Secret in the namespace of the app, from the
-  1Password item `postgres-<owner>`, which holds that role's own CNPG-generated password. The Secret holds three DSN keys (`url`, `url_node`,
+- `kube/components/postgres` creates a `<app>-postgres` Secret in the namespace of the app, from a
+  `Password` generator (`refreshPolicy: CreatedOnce`). The password is stored nowhere else. The Secret holds three DSN keys (`url`, `url_node`,
   `url_prisma`) and the discrete fields `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DATABASE`,
   `POSTGRES_USERNAME` and `POSTGRES_PASSWORD`. Every DSN points at
   `postgres-19-rw.database.svc:5432` with `sslmode=verify-full`.
 - It also creates a `<app>-postgres` ConfigMap with `PGSSLMODE: verify-full` and `PGSSLROOTCERT`.
   The app connects with the Secret, not the ConfigMap.
-- It emits a Flux Kustomization `<app>-postgres` that creates `Database/postgres-<db>`,
-  `DatabaseRole/postgres-<owner>` (`password.mode: generate`) and a PushSecret to 1Password. All
-  three are in the `database` namespace, not in the namespace of the app.
+- It emits a `ResourceSetInputProvider` `<app>-postgres`. The `postgres-roles` ResourceSet (from
+  `components/postgres/roles` in the namespace `kustomization.yaml`) turns it into a copied Secret
+  `postgres-<owner>-auth`, `DatabaseRole/postgres-<owner>` (`password.mode: secret`) and
+  `Database/postgres-<db>`. All three are in the `database` namespace, not in the namespace of the app.
 - Its patch targets a `HelmRelease` only. It adds three ksgate
   scheduling gates and mounts the `postgres-server-ca` Secret at
   `/var/run/secrets/postgres-server-ca`. It skips a HelmRelease that carries the annotation

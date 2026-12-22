@@ -23,4 +23,5 @@ spec:
     substitute:
       APP: memini
       PG_APP: memini
+      POSTGRES_EXTENSIONS: vector;vchord
   wait: false

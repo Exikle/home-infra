@@ -25,6 +25,7 @@ spec:
       OIDC_GROUPS: app-admin;app-ops
       OIDC_HOST: photos.dcunha.io
       OIDC_LOGOUTS: ;/auth/login?autoLaunch=0
+      POSTGRES_EXTENSIONS: cube;earthdistance;pg_trgm;unaccent;uuid-ossp;vector;vchord
   wait: false
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json

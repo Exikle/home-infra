@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: sparkyfitness-app-postgres
+  labels:
+    postgres.dcunha.io/role: "true"
+spec:
+  type: Static
+  defaultValues:
+    owner: sparkyfitness-app
+    secret: sparkyfitness-app-postgres
