@@ -11,7 +11,7 @@ spec:
   rules:
     - matches:
         - path:
-            value: /v0/management
+            value: /v8/management
       backendRefs:
         - name: cliproxyapi
           port: 8317

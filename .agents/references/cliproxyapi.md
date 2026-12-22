@@ -56,8 +56,10 @@ A live streaming request returned a signed thinking event on this model ID.
 ## Configuration
 
 The gateway and CLIProxyAPI ExternalSecrets read `CLIPROXYAPI_API_KEY` from the `cliproxyapi`
-1Password item. CLIProxyAPI accepts that key from agentgateway. Its management API and control
-panel are off. A NetworkPolicy allows ingress on TCP 8317 from agentgateway pods in `cortex`.
+1Password item. CLIProxyAPI accepts that key from agentgateway. Its control panel is off. Its
+management API is on, and agentgateway sends `/v8/management` to it, but only for the `ops` key
+(the HTTPRoute and AgentgatewayPolicy in `agentgateway/models/management.yaml`).
+A NetworkPolicy allows ingress on TCP 8317 from agentgateway pods in `cortex`.
 
 CLIProxyAPI pauses Claude and Codex requests by model after a rate limit. Other models can
 still serve requests. It sends a stream keepalive every 15 seconds and retries once before
