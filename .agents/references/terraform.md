@@ -199,8 +199,9 @@ the barman backups of both clusters (#3977). It is a created resource, not an im
   `10.10.99.100` only.
 - Buckets, keys and the layout are not in tofu. Make them with the CLI:
   `ssh root@10.10.99.100 docker exec ix-garage-garage-1 /garage <cmd>`. Each cluster has one
-  bucket (`<cluster>-barman`) and one key, allowed only on its own bucket. The key is the
-  `garage-barman` item in the cluster's vault.
+  bucket (`<cluster>-barman`) and two keys, both allowed only on its own bucket: `<cluster>-barman`
+  (read and write, for barman, the `garage-barman` item) and `<cluster>-barman-mirror` (read only,
+  for the R2 mirror, the `barman-mirror` item). Both items are in the cluster's vault.
 
 How `garage.dcunha.io` reaches it, and the traps on the way, are in `networking.md` § Garage.
 

@@ -36,18 +36,16 @@ spec:
               tag: 1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
             command: ["/bin/sh", "/scripts/mirror.sh"]
             env:
+              CLUSTER: ${CLUSTER}
               HOME: /tmp
-              RCLONE_CONFIG_GARAGE_ENDPOINT: http://10.10.99.100:3900
+              RCLONE_CONFIG_GARAGE_ENDPOINT: https://garage.dcunha.io
               RCLONE_CONFIG_GARAGE_FORCE_PATH_STYLE: "true"
               RCLONE_CONFIG_GARAGE_PROVIDER: Other
               RCLONE_CONFIG_GARAGE_REGION: garage
               RCLONE_CONFIG_GARAGE_TYPE: s3
-              RCLONE_CONFIG_R2ARTEMIS_ENDPOINT: &r2 https://cb8e9b25dc436d997f232269a3597c61.r2.cloudflarestorage.com
-              RCLONE_CONFIG_R2ARTEMIS_PROVIDER: Cloudflare
-              RCLONE_CONFIG_R2ARTEMIS_TYPE: s3
-              RCLONE_CONFIG_R2FROSTLINK_ENDPOINT: *r2
-              RCLONE_CONFIG_R2FROSTLINK_PROVIDER: Cloudflare
-              RCLONE_CONFIG_R2FROSTLINK_TYPE: s3
+              RCLONE_CONFIG_R2_ENDPOINT: https://cb8e9b25dc436d997f232269a3597c61.r2.cloudflarestorage.com
+              RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+              RCLONE_CONFIG_R2_TYPE: s3
             envFrom:
               - secretRef:
                   name: barman-mirror
@@ -62,34 +60,19 @@ spec:
               capabilities: { drop: ["ALL"] }
     externalSecrets:
       app:
-        data:
-          - remoteRef:
-              key: garage-barman-mirror
-              property: GARAGE_ACCESS_KEY_ID
-            secretKey: RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID
-          - remoteRef:
-              key: garage-barman-mirror
-              property: GARAGE_SECRET_ACCESS_KEY
-            secretKey: RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY
-          - remoteRef:
-              key: cloudflare
-              property: CLOUDFLARE_R2_ACCESS_KEY
-            secretKey: RCLONE_CONFIG_R2ARTEMIS_ACCESS_KEY_ID
-          - remoteRef:
-              key: cloudflare
-              property: CLOUDFLARE_R2_SECRET_ACCESS_KEY
-            secretKey: RCLONE_CONFIG_R2ARTEMIS_SECRET_ACCESS_KEY
-          - remoteRef:
-              key: cloudflare-frostlink
-              property: CLOUDFLARE_R2_ACCESS_KEY
-            secretKey: RCLONE_CONFIG_R2FROSTLINK_ACCESS_KEY_ID
-          - remoteRef:
-              key: cloudflare-frostlink
-              property: CLOUDFLARE_R2_SECRET_ACCESS_KEY
-            secretKey: RCLONE_CONFIG_R2FROSTLINK_SECRET_ACCESS_KEY
+        dataFrom:
+          - extract:
+              key: barman-mirror
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
+        target:
+          template:
+            data:
+              RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID: "{{ .GARAGE_ACCESS_KEY_ID }}"
+              RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY: "{{ .GARAGE_SECRET_ACCESS_KEY }}"
+              RCLONE_CONFIG_R2_ACCESS_KEY_ID: "{{ .R2_ACCESS_KEY_ID }}"
+              RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: "{{ .R2_SECRET_ACCESS_KEY }}"
     persistence:
       scripts:
         type: configMap

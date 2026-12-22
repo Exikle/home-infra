@@ -10,4 +10,6 @@ configMapGenerator:
     files:
       - mirror.sh=./resources/mirror.sh
 generatorOptions:
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
   disableNameSuffixHash: true

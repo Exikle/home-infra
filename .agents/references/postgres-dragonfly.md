@@ -292,7 +292,7 @@ Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys
 
 - The R2 history up to the cutover was copied into the Garage buckets, so `pg19/` holds both. The
   old prefixes `postgres-19/` (Artemis) and `postgres-pg19/` (Frostlink) came along too.
-- The off-site copy is the `barman-mirror` CronJob on Artemis (§ Off-site mirror to R2).
+- The off-site copy is the `barman-mirror` CronJob on each cluster (§ Off-site mirror to R2).
 - The barman plugin's Role names the ObjectStore and its Secret. CNPG rewrites it only when it
   reconciles the Cluster. If WAL archiving fails with `cannot get resource "objectstores"` right
   after a rename, the Cluster is stuck on something else (on 2026-12-22, the server certificate),
@@ -303,9 +303,9 @@ Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys
 
 ### Off-site mirror to R2
 
-`kube/clusters/artemis/apps/database/barman-mirror/` runs daily at 02:00, after the 00:30 base
-backup. For each cluster it syncs `garage:<cluster>-barman/pg19/` to
-`<cluster>-kopiur/barman/pg19/` in R2 (2026-12-22, #3977). R2 keeps a short window, not the
+`kube/base/database/barman-mirror/` runs on each cluster daily at 02:00 local, after the 00:30
+base backup. Each cluster syncs only its own backups, `garage:${CLUSTER}-barman/pg19/` to
+`${CLUSTER}-kopiur/barman/pg19/` in R2 (2026-12-22, #3977). R2 keeps a short window, not the
 full 14 days:
 
 - The newest 3 base backups (`KEEP_BACKUPS`), picked by name.
@@ -317,16 +317,23 @@ It is `rclone sync --include-from ... --delete-excluded`, so anything that leave
 deleted from R2. Do not replace it with an R2 lifecycle rule: an age cut ignores which base
 backup the WAL depends on.
 
-- The Garage side uses the read-only `barman-mirror` key (1Password
-  `infrastructure/garage-barman-mirror`) over the LAN, `http://10.10.99.100:3900`.
-- The R2 side uses each cluster's R2 key, `cloudflare` and `cloudflare-frostlink`.
-- The rclone remotes are `garage`, `r2artemis` and `r2frostlink`. They are set with
-  `RCLONE_CONFIG_<NAME>_*` env vars, which cannot express a hyphen in a remote name.
+- Both clusters read Garage at `https://garage.dcunha.io`, the same endpoint barman writes to.
+- The keys come from the 1Password item `barman-mirror` in each cluster's own vault:
+    - `GARAGE_ACCESS_KEY_ID` / `GARAGE_SECRET_ACCESS_KEY`: the Garage key `<cluster>-barman-mirror`,
+      with read only on `<cluster>-barman`. A script bug cannot delete the real backups.
+    - `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`: a copy of the cluster's R2 key from `cloudflare`
+      (Artemis) or `cloudflare-frostlink` (Frostlink). Those items have different names, so the
+      shared manifest cannot read them directly. If the R2 key rotates, update this copy too, or
+      `BarmanMirrorJobFailed` fires.
+- The rclone remotes are `garage` and `r2`, set with `RCLONE_CONFIG_<NAME>_*` env vars. Those
+  names cannot express a hyphen in a remote name.
+- The script ConfigMap carries `kustomize.toolkit.fluxcd.io/substitute: disabled`, so Flux leaves
+  the shell `${...}` in it alone. `CLUSTER` reaches the script as an env var.
 - `frostlink-kopiur` also holds the kopiur repository at its root. Only ever sync or purge its
   `barman/` folder.
 - `BarmanMirrorJobFailed` and `BarmanMirrorStale` (no success in 26 h) alert on it.
-- To test the script locally without writing, export the same env vars and run it with
-  `RCLONE_DRY_RUN=true`.
+- To test the script locally without writing, export `CLUSTER` and the same env vars and run it
+  with `RCLONE_DRY_RUN=true`.
 
 ## Backup sizing — why the WAL settings are what they are
 

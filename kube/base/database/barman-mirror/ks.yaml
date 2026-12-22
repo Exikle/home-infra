@@ -9,12 +9,16 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/artemis/apps/database/barman-mirror/app
+  path: ./kube/base/database/barman-mirror/app
   prune: true
   sourceRef:
-    kind: ExternalArtifact
-    name: barman-mirror
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
   interval: 1h
   retryInterval: 2m
   timeout: 5m
+  postBuild:
+    substitute:
+      CLUSTER: ${CLUSTER}
   wait: false
