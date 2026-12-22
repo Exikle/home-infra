@@ -10,3 +10,4 @@ spec:
   selector:
     matchLabels:
       cnpg.io/cluster: postgres-19
+      cnpg.io/podRole: instance
