@@ -3,9 +3,44 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - ../../../../../../base/database/postgres/cluster
   - ./certificate.yaml
-  - ./cluster.yaml
   - ./grafanadashboard.yaml
-  - ./podmonitor.yaml
   - ./prometheusrule.yaml
-  - ./scheduledbackup.yaml
+patches:
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+      name: postgres-19
+    patch: |-
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: postgres-19
+      spec:
+        postgresql:
+          extensions:
+            - name: vchord
+          parameters:
+            archive_timeout: 900s
+            checkpoint_timeout: 30min
+            maintenance_work_mem: 128MB
+            max_connections: "200"
+            max_wal_size: 2GB
+            shared_buffers: 256MB
+          pg_hba:
+            - hostssl all all all scram-sha-256
+          shared_preload_libraries:
+            - vchord
+        resources:
+          requests:
+            cpu: 500m
+            memory: 2Gi
+          limits:
+            memory: 4Gi
+        storage:
+          size: 40Gi
+          storageClass: miroir
+        walStorage:
+          size: 8Gi
+          storageClass: miroir

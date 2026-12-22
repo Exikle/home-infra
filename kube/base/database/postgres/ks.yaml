@@ -9,7 +9,7 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/frostlink/apps/database/postgres/cluster
+  path: ./kube/clusters/${CLUSTER}/apps/database/postgres/cluster
   prune: true
   sourceRef:
     kind: ExternalArtifact
@@ -17,8 +17,11 @@ spec:
   interval: 1h
   timeout: 10m
   dependsOn:
-    - name: cnpg
+    - name: cnpg-catalog
       namespace: cnpg-system
     - name: plugin-barman-cloud
       namespace: cnpg-system
+  postBuild:
+    substitute:
+      CLUSTER: ${CLUSTER}
   wait: true

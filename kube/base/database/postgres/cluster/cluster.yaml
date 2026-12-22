@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/cluster_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres-19
+  annotations:
+    cnpg.io/skipEmptyWalArchiveCheck: enabled
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  bootstrap:
+    recovery:
+      source: postgres-backup
+  certificates:
+    clientCASecret: postgres-client-ca
+    replicationTLSSecret: postgres-replication-cert
+    serverCASecret: postgres-server-ca
+    serverTLSSecret: postgres-19-server-cert
+  externalClusters:
+    - name: postgres-backup
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: r2-store
+          serverName: pg19
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    major: 19
+    name: postgresql
+  instances: 2
+  plugins:
+    - isWALArchiver: true
+      name: barman-cloud.cloudnative-pg.io
+      parameters:
+        barmanObjectName: r2-store
+        serverName: pg19
+  primaryUpdateMethod: switchover

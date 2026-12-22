@@ -21,8 +21,8 @@ Each further app migration is its own session. Use this doc when you do one.
   It imports the data with `bootstrap.initdb.import` of type `monolith`. Then you point the apps at
   it and remove the old cluster. Do not change the image of `postgres-19` to another major version.
   Both instances run on nodes in zone `pantheon` (VMs on one Proxmox host), so a pantheon outage
-  takes both down. R2 is the copy that survives that. `.spec.imageName` is the live image. Renovate
-  moves it, so do not trust a version written here. The cluster loads VectorChord through
+  takes both down. R2 is the copy that survives that. The image comes from the `postgresql`
+  `ClusterImageCatalog` (`kube/base/cnpg-system/cnpg/catalog/`). Renovate moves it, so do not trust a version written here. The cluster opts in to the catalog's VectorChord entry through
   `postgresql.extensions`, so vector-search apps do not need a separate cluster fork. Here an image
   bump is a switchover. Clients see a short break in the connection, not an outage. Frostlink also
   runs two instances, on its one node, behind a pgbouncer Pooler. `database.md` wins for Frostlink.
@@ -35,7 +35,7 @@ Each further app migration is its own session. Use this doc when you do one.
   `--cluster_mode=emulated --lock_on_hashtags --default_lua_flags=allow-undeclared-keys` so that
   most clients work with it. It has no auth and no persistence. For consumers, see the index table
   below.
-- Backups: barman-cloud → Cloudflare R2 (`s3://artemis-kopiur/barman/`), with a daily schedule
+- Backups: barman-cloud → Cloudflare R2 (`s3://artemis-kopiur/barman/`, folder `pg19`), with a daily schedule
   and on-demand `Backup` CRs. A restore from backup worked live (into a scratch cluster, which the
   team deleted after).
 - CA chain on Artemis: the `postgres-server-ca` and `postgres-client-ca` ClusterIssuers in
@@ -44,6 +44,40 @@ Each further app migration is its own session. Use this doc when you do one.
   Bundles. Each Bundle output is a cluster-wide Secret that holds only the public cert. Never
   reflect the raw CA secrets (see Gotchas). Frostlink has its own Bundles. To list them, run
   `kubectl get bundle -A --context frostlink`. `database.md` wins for Frostlink.
+
+## Where the server manifests live
+
+Both clusters share one server definition in `kube/base/database/postgres/` (issue
+[#3968](https://git.dcunha.io/Exikle/home-infra/issues/3968)). The image and the vchord image come
+from the `postgresql` `ClusterImageCatalog` in `kube/base/cnpg-system/cnpg/catalog/`. Each
+cluster's `kube/clusters/<cluster>/apps/database/postgres/cluster/kustomization.yaml` patches in
+what differs: size, storage class, `pg_hba`, extensions, the server cert and, on Frostlink, the
+pooler and the old `postgres` name.
+
+The Cluster CR carries `kustomize.toolkit.fluxcd.io/prune: disabled`. No Flux change, rename or
+deleted `ks.yaml` can garbage-collect the database. To remove a Cluster, delete it by hand.
+
+Barman archives to `serverName: pg19` on both clusters, one folder per major version, because
+`pg_upgrade` and a new cluster both restart the timeline. The next major gets `pg20`.
+
+### Restore by default
+
+The Cluster bootstraps with `bootstrap.recovery` from its own `r2-store` archive (`externalClusters`
+entry `postgres-backup`). CNPG reads `bootstrap` only when it creates a cluster, so this does
+nothing to a running one. A rebuilt cluster restores instead of starting empty. The
+`cnpg.io/skipEmptyWalArchiveCheck` annotation lets the restored cluster archive into the folder it
+came from.
+
+A brand-new cluster with no backup yet adds the component
+`kube/base/database/postgres/initdb` to its `kustomization.yaml`. It switches to `initdb` and removes
+the annotation. Its `PostgresInitdbBootstrap` alert fires once a base backup exists. Then remove the
+component, or a later rebuild starts empty.
+
+CNPG writes `bootstrap.initdb` into the spec at creation, and Flux does not own that field. Applying
+`recovery` over it then fails with `spec.bootstrap: Forbidden: Only one bootstrap method can be
+specified at a time`. The live clusters were switched once with a JSON-patch `replace` of
+`/spec/bootstrap` under `--field-manager=kustomize-controller` (2026-12-21). Do the same on any
+cluster that was created with `initdb`.
 
 ## Onboarding an app onto shared Postgres
 
@@ -365,7 +399,7 @@ skill taught "one Cluster per app, never shared" with `username`/`password` Exte
 shared cluster above replaces that policy. The team retired the skill on 2026-08-21.
 
 The fleet has exactly one CNPG `Cluster`. `kubectl get cluster -A --context artemis` lists it. Read
-`.spec.imageName` for the live version, because Renovate moves it. Storage is `40Gi` data + `8Gi`
+the `postgresql` `ClusterImageCatalog` for the live version, because Renovate moves it. Storage is `40Gi` data + `8Gi`
 WAL, with the `r2-store` ObjectStore at `s3://artemis-kopiur/barman/`.
 
 ### Check the shared cluster before forking one
@@ -495,11 +529,13 @@ commit. If you do, follow these rules:
   cluster.spec.monitoring.enablePodMonitor` says "Deprecated: This feature will be removed in an
   upcoming release. If you need this functionality, you can create a PodMonitor manually." The
   operator and the `cloudnative-pg` chart have separate versions. Do not mix them up.
-- `Cluster.spec.imageName` has no `@sha256` digest on both clusters, on purpose. It is the one
-  exception to the digest rule in `cluster-conventions.md`. CloudNativePG rebuilds each Postgres
-  tag every week. With a digest, each rebuild was a Renovate PR that restarted every database. A
-  cluster now keeps the build that it pulled until Renovate bumps the minor version. Do not add
-  the digest back. The `pg-client` init container of silo keeps its digest, because its restart
+- The Postgres image and every extension image (vchord) carry no `@sha256` digest, on purpose.
+  They live in the `postgresql` `ClusterImageCatalog`, not in `Cluster.spec.imageName`. This is the
+  one exception to the digest rule in `cluster-conventions.md`. CloudNativePG and home-operations
+  rebuild these tags every week. With a digest, each rebuild was a Renovate PR that restarted every
+  database. A cluster now keeps the build that it pulled until Renovate bumps the version. Do not
+  add a digest back, in the catalog or in a `Cluster`. Renovate never adds one itself: no preset
+  turns on `docker:pinDigests`. The `pg-client` init container of silo keeps its digest, because its restart
   touches only silo.
 - The ScheduledBackup cron runs in the local timezone of the pod (k8tz), not UTC. To test, start
   an on-demand `Backup` CR. Do not assume that a schedule is overdue.

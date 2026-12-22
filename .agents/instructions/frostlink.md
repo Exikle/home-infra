@@ -47,7 +47,7 @@ Frostlink has one shared CNPG `Cluster/postgres` with `Pooler/pooler-rw`, and on
   DSN. Auth is by client certificate, so there is no password. The app reads the DSN from the
   ConfigMap. `ksgate` holds the app pod until the `Database` CR is applied.
 - The `DatabaseRole` of the component makes the role of the app. Do not add the role to
-  `spec.managed.roles` in `kube/clusters/frostlink/apps/database/postgres/cluster/cluster.yaml`.
+  `spec.managed.roles` in the Cluster patch in `kube/clusters/frostlink/apps/database/postgres/cluster/kustomization.yaml`.
   That list holds only `pooler-rw`.
 - If the app gets `role "<app>" does not exist (SQLSTATE 42704)`, the `DatabaseRole` did not
   reconcile. Read its state with `kubectl get databaseroles -n database --context frostlink`.

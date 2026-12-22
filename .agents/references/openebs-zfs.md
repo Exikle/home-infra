@@ -141,8 +141,8 @@ went wrong once. Recovery worked only because the deleted item was still in the 
 ### barman WAL retention
 
 The shared Postgres cluster archives WAL to the same bucket, under `barman/`
-(`kube/clusters/frostlink/apps/database/postgres/cluster/objectstore.yaml`). The setting is
-`retentionPolicy: 14d`. That gives enough PITR for a single-node homelab VPS. It also cuts both the
+(`kube/base/database/postgres/cluster/objectstore.yaml`). Frostlink patches it to
+`retentionPolicy: 14d` in `kube/clusters/frostlink/apps/database/postgres/cluster/kustomization.yaml`. That gives enough PITR for a single-node homelab VPS. It also cuts both the
 size of `barman/` and its object count roughly in half. WAL segments are most of the object count of
 the bucket, but only a small part of its bytes. `data.compression` is `gzip`. The CRD enum is
 `[bzip2, gzip, lz4, snappy]`, so zstd is not available for that field. It is available for

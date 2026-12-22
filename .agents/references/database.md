@@ -16,7 +16,7 @@ kubectl --context frostlink -n database get pod -l cnpg.io/cluster=postgres,cnpg
 
 ## Why clients must tolerate a primary change
 
-The usual trigger is a Renovate bump of `Cluster.spec.imageName`. Flux reconciles, the instances
+The usual trigger is a Renovate bump of the `postgresql` `ClusterImageCatalog`. Flux reconciles, the instances
 roll, and the primary switches over or is recreated, at any time of day. The design target is
 clients that survive the short break, not a database that never breaks.
 
@@ -47,11 +47,11 @@ instances. Nobody measured these numbers again against a switchover.
 
 ## Settings that exist only for this, and must not be "tidied" back
 
-| Where                                               | Setting                                    | Why                                                                                                                                                                                    |
-| --------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/database/postgres/cluster/pooler.yaml`        | `server_login_retry: "0"`                  | Stops pgbouncer from giving a cached login failure after the primary returns. At the default `15`, the bridges crash-loop for the whole window.                                        |
-| `apps/matrix/mautrix-{signal,whatsapp}` helmrelease | `timeoutSeconds: 5`, `failureThreshold: 6` | The liveness probe is a bare TCP connect with `periodSeconds: 30`. Unset, it uses a 1s timeout and 3 failures. That is 90s of tolerance, less than a Postgres restart. Now it is 180s. |
-| `.renovate/frostlink.json5`                         | CNPG group, `schedule: ["* 4-6 * * 6"]`    | Puts the bumps that roll the primary into one weekly window. So the break is predictable and rare. It does not prevent the break.                                                      |
+| Where                                                                | Setting                                    | Why                                                                                                                                                                                    |
+| -------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kube/clusters/frostlink/apps/database/postgres/cluster/pooler.yaml` | `server_login_retry: "0"`                  | Stops pgbouncer from giving a cached login failure after the primary returns. At the default `15`, the bridges crash-loop for the whole window.                                        |
+| `apps/matrix/mautrix-{signal,whatsapp}` helmrelease                  | `timeoutSeconds: 5`, `failureThreshold: 6` | The liveness probe is a bare TCP connect with `periodSeconds: 30`. Unset, it uses a 1s timeout and 3 failures. That is 90s of tolerance, less than a Postgres restart. Now it is 180s. |
+| `.renovate/frostlink.json5`                                          | CNPG group, `schedule: ["* 4-6 * * 6"]`    | Puts the bumps that roll the primary into one weekly window. So the break is predictable and rare. It does not prevent the break.                                                      |
 
 A liveness probe is for a deadlock, not for a dependency outage. A database that is gone for a
 short time is a readiness matter. The probes stay, with looser values, because the bridges do not

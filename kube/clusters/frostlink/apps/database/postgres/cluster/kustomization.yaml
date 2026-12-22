@@ -3,10 +3,94 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - ../../../../../../base/database/postgres/cluster
   - ./certificate.yaml
-  - ./cluster.yaml
-  - ./externalsecret.yaml
-  - ./objectstore.yaml
   - ./podmonitor.yaml
   - ./pooler.yaml
-  - ./scheduledbackup.yaml
+patches:
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+      name: postgres-19
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: postgres
+      - op: replace
+        path: /spec/certificates/serverCASecret
+        value: root-ca
+      - op: replace
+        path: /spec/certificates/serverTLSSecret
+        value: postgres-server-cert
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+      name: postgres-19
+    patch: |-
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: postgres-19
+      spec:
+        affinity:
+          enablePodAntiAffinity: true
+          podAntiAffinityType: preferred
+        managed:
+          roles:
+            - name: pooler-rw
+              ensure: present
+              login: true
+              superuser: false
+              disablePassword: true
+        postgresql:
+          pg_hba:
+            - hostssl all all all cert clientcert=verify-full map=pooler-map
+          pg_ident:
+            - pooler-map pooler-rw all
+        resources:
+          requests:
+            cpu: 100m
+            memory: 1Gi
+          limits:
+            memory: 1Gi
+        storage:
+          size: 10Gi
+          storageClass: openebs-zfs
+  - target:
+      group: postgresql.cnpg.io
+      kind: ScheduledBackup
+      name: postgres-19-backup
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: postgres-backup
+      - op: replace
+        path: /spec/cluster/name
+        value: postgres
+  - target:
+      group: monitoring.coreos.com
+      kind: PodMonitor
+      name: postgres-19
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: postgres
+      - op: replace
+        path: /spec/selector/matchLabels/cnpg.io~1cluster
+        value: postgres
+  - target:
+      group: external-secrets.io
+      kind: ExternalSecret
+      name: barman-r2
+    patch: |-
+      - op: replace
+        path: /spec/dataFrom/0/extract/key
+        value: cloudflare-frostlink
+  - target:
+      group: barmancloud.cnpg.io
+      kind: ObjectStore
+      name: r2-store
+    patch: |-
+      - op: replace
+        path: /spec/retentionPolicy
+        value: 14d
