@@ -36,8 +36,8 @@ Each further app migration is its own session. Use this doc when you do one.
   most clients work with it. It has no auth and no persistence. For consumers, see the index table
   below.
 - Backups: barman-cloud → Garage on atlas (`s3://artemis-barman/` at `https://garage.dcunha.io`,
-  folder `pg19`), with a daily schedule and on-demand `Backup` CRs (§ Backups to Garage). A restore from backup worked live (into a scratch cluster, which the
-  team deleted after).
+  folder `pg19`), with a daily schedule and on-demand `Backup` CRs (§ Backups to Garage). Restores
+  from both copies worked live on 2026-12-22 (§ Restore test).
 - CA chain on Artemis: the `postgres-server-ca` and `postgres-client-ca` ClusterIssuers in
   `cert-manager`. trust-manager `Bundle`s with the same names (`postgres-server-ca`,
   `postgres-client-ca`) distribute them. Run `kubectl get bundle -A --context artemis` to list the
@@ -465,6 +465,35 @@ One fact made the immich rollback worth less than it looked: a barman prefix hol
 database. The Immich library is NFS on atlas (`/mnt/atlas/media/photos`). A restore of an old
 prefix puts the metadata out of sync with the files already on disk. Before you keep a
 prefix, weigh it against what it can actually restore.
+
+### Restore test
+
+A restore test bootstraps a throwaway one-instance Cluster from the backups and compares it with
+live. Apply it by hand with `kubectl apply`, not through git, and leave `postgres-19` alone:
+
+- `bootstrap.recovery` from an `externalClusters` entry with the plugin, `serverName: pg19`.
+- No `plugins:` WAL archiver. Otherwise the scratch cluster archives into the same store.
+- Same `imageCatalogRef` as live. On Artemis, also the `vchord` extension and
+  `shared_preload_libraries`, to match the data that live holds.
+- Artemis: `storageClass: miroir-local` and a `nodeSelector` on a node with free `nvme` space
+  (#3979).
+- From R2: a temporary Secret with the `R2_*` fields of the `barman` item (`REGION=auto`) and a
+  temporary ObjectStore with `destinationPath: s3://<cluster>-barman/` and the `R2_ENDPOINT`.
+
+Compare `count(*)` of every table in the app's database (quote the names with `quote_ident`;
+the arr apps use mixed case) and the newest rows of a few real tables. Then delete the Cluster
+and any temporary ObjectStore and Secret. CNPG deletes the PVC with the Cluster.
+
+Results on 2026-12-22 (#3977):
+
+| Cluster   | Source | Database   | Result                                                              |
+| --------- | ------ | ---------- | ------------------------------------------------------------------- |
+| Frostlink | R2     | gotosocial | 68 of 69 tables equal; `tombstones` short by rows written since     |
+| Artemis   | Garage | sonarr     | 40 of 41 tables equal; `Commands` (a job queue) churned; ~5 min lag |
+
+Both replayed to the newest archived WAL from the newest base backup, then opened on a new
+timeline (one above live). Ready in about 2 minutes on Frostlink and 6 on Artemis. Neither test
+restored from an older backup across a timeline switch.
 
 ## Dedicated CNPG clusters — there are none
 
