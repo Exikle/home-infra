@@ -35,4 +35,9 @@ spec:
       parameters:
         barmanObjectName: r2-store
         serverName: pg19
+  postgresql:
+    synchronous:
+      dataDurability: preferred
+      method: any
+      number: 1
   primaryUpdateMethod: switchover

@@ -6,7 +6,7 @@ metadata:
   name: postgres-${APP}
 spec:
   cluster:
-    name: postgres
+    name: postgres-19
   extensions: ${DATABASE_EXTENSIONS:=[]}
   name: ${APP}
   owner: ${OWNER}

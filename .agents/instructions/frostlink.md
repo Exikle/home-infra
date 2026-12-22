@@ -34,7 +34,7 @@ rules in this file win over any rule that those files label (Artemis). Tasks are
 
 ## Database and cache
 
-Frostlink has one shared CNPG `Cluster/postgres` with `Pooler/pooler-rw`, and one shared
+Frostlink has one shared CNPG `Cluster/postgres-19` with `Pooler/pooler-rw`, and one shared
 `Dragonfly`. Both are in the `database` namespace. No app runs its own Postgres, Redis or Valkey.
 `.agents/references/database.md` has the full detail and wins over this section.
 

@@ -6,7 +6,7 @@ metadata:
   name: pooler-rw
 spec:
   cluster:
-    name: postgres
+    name: postgres-19
   instances: 1
   type: rw
   pgbouncer:

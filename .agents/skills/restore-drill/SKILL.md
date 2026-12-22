@@ -28,8 +28,8 @@ A healthy backup list ends in recent `completed` entries. If the list is empty, 
 ## Step 2: Check Cluster Status
 
 ```bash
-kubectl describe cluster postgres -n database --context artemis   # the only CNPG cluster since 2026-09-01
-kubectl -n database get objectstore r2-store -o jsonpath='{.status.serverRecoveryWindow.postgres}' --context artemis
+kubectl describe cluster postgres-19 -n database --context artemis   # the only CNPG cluster since 2026-09-01
+kubectl -n database get objectstore r2-store -o jsonpath='{.status.serverRecoveryWindow.pg19}' --context artemis
 ```
 
 In the `describe` output, look for these items:
@@ -48,7 +48,7 @@ Select the primary by label. The primary can move to another instance, and a rep
 `pg_current_wal_lsn()`:
 
 ```bash
-kubectl -n database get pods -l cnpg.io/cluster=postgres,cnpg.io/instanceRole=primary --context artemis
+kubectl -n database get pods -l cnpg.io/cluster=postgres-19,cnpg.io/instanceRole=primary --context artemis
 kubectl exec -n database <primary-pod> --context artemis -- \
   psql -U postgres -c "SELECT pg_walfile_name(pg_current_wal_lsn());"
 ```
@@ -94,7 +94,7 @@ Read the `SnapshotPolicy` status for a recent successful snapshot. Make sure tha
 PITR (point-in-time recovery) restores the database to any moment inside the recovery window.
 
 ```bash
-kubectl -n database get objectstore r2-store -o jsonpath='retention={.spec.retentionPolicy}{"\n"}{.status.serverRecoveryWindow.postgres}{"\n"}' --context artemis
+kubectl -n database get objectstore r2-store -o jsonpath='retention={.spec.retentionPolicy}{"\n"}{.status.serverRecoveryWindow.pg19}{"\n"}' --context artemis
 ```
 
 The PITR window runs from `firstRecoverabilityPoint` to now. The `retentionPolicy` of the
@@ -117,7 +117,7 @@ Recovery path: VIABLE. RPO is at most <archive_timeout> (WAL switch interval).
 ```
 
 RPO (recovery point objective) is the most data that a restore can lose. Read `<archive_timeout>`
-with `kubectl -n database get cluster postgres -o jsonpath='{.spec.postgresql.parameters.archive_timeout}' --context artemis`.
+with `kubectl -n database get cluster postgres-19 -o jsonpath='{.spec.postgresql.parameters.archive_timeout}' --context artemis`.
 
 If you find issues, report them like this:
 

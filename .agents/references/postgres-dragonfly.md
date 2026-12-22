@@ -52,7 +52,11 @@ Both clusters share one server definition in `kube/base/database/postgres/` (iss
 from the `postgresql` `ClusterImageCatalog` in `kube/base/cnpg-system/cnpg/catalog/`. Each
 cluster's `kube/clusters/<cluster>/apps/database/postgres/cluster/kustomization.yaml` patches in
 what differs: size, storage class, `pg_hba`, extensions, the server cert and, on Frostlink, the
-pooler and the old `postgres` name.
+pooler. Both clusters are named `postgres-19`.
+
+The base sets `postgresql.synchronous: {method: any, number: 1, dataDurability: preferred}`. A
+commit waits for one replica while one is healthy, and falls back to async when none is, so a
+replica outage never blocks writes. Changing it is a reload, not a restart.
 
 The Cluster CR carries `kustomize.toolkit.fluxcd.io/prune: disabled`. No Flux change, rename or
 deleted `ks.yaml` can garbage-collect the database. To remove a Cluster, delete it by hand.

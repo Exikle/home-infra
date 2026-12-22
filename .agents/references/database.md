@@ -1,6 +1,6 @@
 # Database — shared Postgres and surviving a primary change
 
-Frostlink runs one CNPG `Cluster/postgres` with `instances: 2` and
+Frostlink runs one CNPG `Cluster/postgres-19` with `instances: 2` and
 `primaryUpdateMethod: switchover`. `Pooler/pooler-rw` sits in front of it. Both are in the
 `database` namespace. The onboarding steps are in `.agents/instructions/frostlink.md` § Database
 and cache. This file holds the reasons behind them. It also covers the other half: what every
@@ -11,7 +11,7 @@ Both instances run on the one node, so a node reboot still takes the whole datab
 primary can move between the two pods. So never hardcode a pod name. Select the primary like this:
 
 ```bash
-kubectl --context frostlink -n database get pod -l cnpg.io/cluster=postgres,cnpg.io/instanceRole=primary
+kubectl --context frostlink -n database get pod -l cnpg.io/cluster=postgres-19,cnpg.io/instanceRole=primary
 ```
 
 ## Why clients must tolerate a primary change
@@ -63,7 +63,7 @@ half of that argument. They do not mean that the probe is right.
 Delete the primary and watch the clients. This is the only test that runs the real path:
 
 ```bash
-kubectl --context frostlink -n database delete pod -l cnpg.io/cluster=postgres,cnpg.io/instanceRole=primary
+kubectl --context frostlink -n database delete pod -l cnpg.io/cluster=postgres-19,cnpg.io/instanceRole=primary
 kubectl --context frostlink -n matrix get pods -w
 ```
 
@@ -149,7 +149,7 @@ Two results to keep in mind:
   the stale `certificate signed by unknown authority` with no end. Force it:
 
     ```bash
-    kubectl annotate cluster postgres -n database --context frostlink cnpg.io/reconciliationLoop="$(date +%s)" --overwrite
+    kubectl annotate cluster postgres-19 -n database --context frostlink cnpg.io/reconciliationLoop="$(date +%s)" --overwrite
     ```
 
     The words "only references" matter in that sentence. Every Certificate in
@@ -160,6 +160,12 @@ Two results to keep in mind:
     `cnpg.io/reload` label with it. Without the label, CNPG does not see even a plain renewal until
     the next resync.
 
+- The server CA carries `nameConstraints` that list the short Service names pgbouncer dials
+  (`host=postgres-19-rw`). A new Cluster name needs its `-r`, `-ro` and `-rw` names added in
+  `kube/clusters/frostlink/apps/cert-manager/postgres-ca/app/kustomization.yaml`. After the CA is
+  re-signed, `pooler-server-cert` still holds the old CA in its `ca.crt`, and pgbouncer fails with
+  `certificate verify failed`. Run `cmctl renew -n database pooler-server-cert --context frostlink`,
+  then restart the pooler with `kubectl rollout restart deploy/pooler-rw -n database --context frostlink`.
 - `spec.monitoring.enablePodMonitor` is deprecated in the CNPG API itself
   (`kubectl explain cluster.spec.monitoring.enablePodMonitor --context frostlink`). The
   `PodMonitor` is written by hand instead: `cluster/podmonitor.yaml` and the second document in

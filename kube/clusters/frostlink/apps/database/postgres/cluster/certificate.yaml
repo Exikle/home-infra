@@ -3,24 +3,24 @@
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: postgres-server-cert
+  name: postgres-19-server-cert
 spec:
-  commonName: postgres-rw
+  commonName: postgres-19-rw
   dnsNames:
-    - postgres-r
-    - postgres-r.database.svc
-    - postgres-r.database.svc.cluster.local
-    - postgres-ro
-    - postgres-ro.database.svc
-    - postgres-ro.database.svc.cluster.local
-    - postgres-rw
-    - postgres-rw.database.svc
-    - postgres-rw.database.svc.cluster.local
+    - postgres-19-r
+    - postgres-19-r.database.svc
+    - postgres-19-r.database.svc.cluster.local
+    - postgres-19-ro
+    - postgres-19-ro.database.svc
+    - postgres-19-ro.database.svc.cluster.local
+    - postgres-19-rw
+    - postgres-19-rw.database.svc
+    - postgres-19-rw.database.svc.cluster.local
   issuerRef:
     group: cert-manager.io
     kind: ClusterIssuer
     name: postgres-server-ca
-  secretName: postgres-server-cert
+  secretName: postgres-19-server-cert
   secretTemplate:
     labels:
       cnpg.io/reload: ""

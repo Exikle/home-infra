@@ -6,7 +6,7 @@ metadata:
   name: postgres-${OWNER}
 spec:
   cluster:
-    name: postgres
+    name: postgres-19
   name: ${OWNER}
   ensure: present
   login: true

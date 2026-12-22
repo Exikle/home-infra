@@ -5,10 +5,10 @@ the MCP k8s tools act on Artemis. Frostlink has one node, and the Postgres repli
 too. So a replica is not a backup. You must check two paths: CNPG with barman to R2 for the
 database, and Kopiur snapshots to R2 for PVCs.
 
-| Path     | Resources                                                                                                                                        | Destination                                             |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| Database | `Cluster/postgres` + `ScheduledBackup/postgres-backup` in `database`, via the `barman-cloud.cloudnative-pg.io` plugin and `ObjectStore/r2-store` | `s3://frostlink-kopiur/barman/`, `retentionPolicy: 14d` |
-| PVCs     | Kopiur `SnapshotPolicy`/`SnapshotSchedule`/`Restore` from `components/kopiur`                                                                    | `ClusterRepository/r2` (Cloudflare R2)                  |
+| Path     | Resources                                                                                                                                              | Destination                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Database | `Cluster/postgres-19` + `ScheduledBackup/postgres-19-backup` in `database`, via the `barman-cloud.cloudnative-pg.io` plugin and `ObjectStore/r2-store` | `s3://frostlink-kopiur/barman/`, `retentionPolicy: 14d` |
+| PVCs     | Kopiur `SnapshotPolicy`/`SnapshotSchedule`/`Restore` from `components/kopiur`                                                                          | `ClusterRepository/r2` (Cloudflare R2)                  |
 
 Apps with Kopiur: `grep -rl components/kopiur kube/clusters/frostlink/apps/`.
 
@@ -19,16 +19,16 @@ kubectl -n database get scheduledbackup --context frostlink
 kubectl -n database get backups.postgresql.cnpg.io --sort-by=.metadata.creationTimestamp --context frostlink
 ```
 
-`ScheduledBackup/postgres-backup` runs at 00:30 daily. A healthy list ends in recent `completed`
+`ScheduledBackup/postgres-19-backup` runs at 00:30 daily. A healthy list ends in recent `completed`
 entries. If the list is empty, or all entries are `failed`, there is no recovery path. Escalate
 at once.
 
 ## Step 2: Cluster health and WAL archiving
 
 ```bash
-kubectl -n database get cluster postgres --context frostlink
-kubectl -n database describe cluster postgres --context frostlink | grep -iA2 'archiv\|last.*backup\|phase'
-kubectl -n database get objectstore r2-store -o jsonpath='{.status.serverRecoveryWindow.postgres}' --context frostlink
+kubectl -n database get cluster postgres-19 --context frostlink
+kubectl -n database describe cluster postgres-19 --context frostlink | grep -iA2 'archiv\|last.*backup\|phase'
+kubectl -n database get objectstore r2-store -o jsonpath='{.status.serverRecoveryWindow.pg19}' --context frostlink
 ```
 
 Look for these items:
@@ -43,7 +43,7 @@ Make sure that WAL moves. Select the primary by label, because the primary can m
 instance and a replica errors on `pg_current_wal_lsn()`:
 
 ```bash
-kubectl -n database get pods -l cnpg.io/cluster=postgres,cnpg.io/instanceRole=primary --context frostlink
+kubectl -n database get pods -l cnpg.io/cluster=postgres-19,cnpg.io/instanceRole=primary --context frostlink
 kubectl -n database exec <primary-pod> --context frostlink -- psql -U postgres -c "SELECT pg_walfile_name(pg_current_wal_lsn());"
 ```
 
@@ -97,7 +97,7 @@ Until it passes, the rest of the Kopiur report rests only on what Kopiur says ab
 PITR (point-in-time recovery) restores the database to any moment inside the recovery window.
 
 ```bash
-kubectl -n database get objectstore r2-store -o jsonpath='retention={.spec.retentionPolicy}{"\n"}{.status.serverRecoveryWindow.postgres}{"\n"}' --context frostlink
+kubectl -n database get objectstore r2-store -o jsonpath='retention={.spec.retentionPolicy}{"\n"}{.status.serverRecoveryWindow.pg19}{"\n"}' --context frostlink
 ```
 
 The PITR window runs from `firstRecoverabilityPoint` to now. The `retentionPolicy` of the

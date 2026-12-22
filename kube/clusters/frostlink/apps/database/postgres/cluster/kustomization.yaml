@@ -14,14 +14,8 @@ patches:
       name: postgres-19
     patch: |-
       - op: replace
-        path: /metadata/name
-        value: postgres
-      - op: replace
         path: /spec/certificates/serverCASecret
         value: root-ca
-      - op: replace
-        path: /spec/certificates/serverTLSSecret
-        value: postgres-server-cert
   - target:
       group: postgresql.cnpg.io
       kind: Cluster
@@ -56,28 +50,6 @@ patches:
         storage:
           size: 10Gi
           storageClass: openebs-zfs
-  - target:
-      group: postgresql.cnpg.io
-      kind: ScheduledBackup
-      name: postgres-19-backup
-    patch: |-
-      - op: replace
-        path: /metadata/name
-        value: postgres-backup
-      - op: replace
-        path: /spec/cluster/name
-        value: postgres
-  - target:
-      group: monitoring.coreos.com
-      kind: PodMonitor
-      name: postgres-19
-    patch: |-
-      - op: replace
-        path: /metadata/name
-        value: postgres
-      - op: replace
-        path: /spec/selector/matchLabels/cnpg.io~1cluster
-        value: postgres
   - target:
       group: external-secrets.io
       kind: ExternalSecret
