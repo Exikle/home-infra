@@ -137,3 +137,48 @@ spec:
   timeout:
     tcp:
       connectTimeout: 3s
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: artemis-garage
+  annotations:
+    external-dns.kubernetes.io/controller: none
+    gatus.home-operations.com/enabled: "false"
+spec:
+  parentRefs:
+    - name: external-gateway
+      namespace: network
+      sectionName: https
+  hostnames:
+    - garage.dcunha.io
+  rules:
+    - backendRefs:
+        - name: artemis-backhaul
+          port: 443
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/backendtrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: artemis-garage
+spec:
+  connection:
+    bufferLimit: 8Mi
+  healthCheck:
+    active:
+      interval: 5s
+      tcp: {}
+      timeout: 2s
+      type: TCP
+      unhealthyThreshold: 2
+  http1: {}
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: artemis-garage
+  tcpKeepalive: {}
+  timeout:
+    http:
+      requestTimeout: 0s

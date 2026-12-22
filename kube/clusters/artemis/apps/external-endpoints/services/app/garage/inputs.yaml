@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: garage
+  labels:
+    external-endpoint.dcunha.io/template: http
+spec:
+  type: Static
+  defaultValues:
+    name: garage
+    ip: 10.10.99.100
+    port: 3900
+    backendName: garage
+    backendPort: 3900
+    hostname: garage.dcunha.io
+    protocol: http
+    gatus: http://10.10.99.100:3903/health
+    gateways:
+      - name: edge-gateway
+        namespace: network
+        sectionName: https-dcunha

@@ -123,6 +123,32 @@ the port mismatch. Route `parentRefs` use `group: gateway.networking.k8s.io` and
 `kind: ListenerSet`. Do not use the old `gateway.networking.x-k8s.io` group. Its `xlistenersets`
 CRD is a leftover.
 
+### Garage — S3 and its web UI on one public hostname
+
+`garage.dcunha.io` is the Garage S3 store on atlas (`terraform.md` § Garage on atlas). It is public
+on `edge-gateway`, so Frostlink can write its barman backups there. The files are in
+`kube/clusters/artemis/apps/external-endpoints/services/app/garage/`.
+
+- The path picks the backend. `/ui`, `/v2`, `/oauth2/callback` and `/logout` go to the admin port
+  (3903), behind Zitadel SSO (`app-admin`). Every other path goes to S3 (3900). Gateway API picks
+  the more specific path, so S3 clients never meet SSO. A bucket named `ui`, `v2` or `oauth2`
+  would collide with these paths.
+- After SSO, an `HTTPRouteFilter` (`credentialInjection`) adds a Garage admin token to every
+  request. The token is a separate one named `ui-sso` (field `ui_token` in the 1Password item
+  `garage`). It has full scope, so passing SSO makes you a full Garage admin. If the UI shows its
+  own login screen, type anything. Envoy replaces it.
+- No compression on these routes, on either side. S3 clients sign the `Accept-Encoding` header.
+  The compression filter strips it, and Garage then rejects the request with
+  `signed header accept-encoding is not present`. So each side has its own
+  BackendTrafficPolicy without compression. On Artemis it is `garage`, on the two garage routes.
+  On Frostlink it is `artemis-garage`, on its own `artemis-garage` route in `home-backhaul`. Both
+  copy the rest of the policy they replace.
+- CrowdSec on Frostlink skips the bot challenge for requests to this host that carry an
+  `AWS4-HMAC-SHA256` Authorization header (`s3-signed-request`). Browsers still get the
+  challenge. Presigned URLs (no header) would be challenged.
+- Gatus checks `http://10.10.99.100:3903/health` on the LAN, because S3 answers 403 to any
+  anonymous request.
+
 ### Do not rename `compression` to `compressor` on Envoy Gateway 1.9.x
 
 The CRD marks `BackendTrafficPolicy.spec.compression` as _"Deprecated: Use Compressor instead"_.

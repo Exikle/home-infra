@@ -185,6 +185,25 @@ something that you did not intend, the resource block is wrong. Fix it, and do n
   required, and the import cannot fill it. That update sends every port setting again. Do not do
   that to sfp1 (UCG uplink) or sfp8 (pantheon) in the daytime.
 
+## Garage on atlas
+
+`terraform/stacks/truenas/garage.tf` runs Garage as a TrueNAS custom app. It is the S3 store for
+the barman backups of both clusters (#3977). It is a created resource, not an imported one.
+
+- It is a custom app, not the community catalog app, so it can run the newest Garage release.
+  TrueNAS has native S3 only from version 27, and atlas runs 25.10.
+- The secrets go in through `custom_compose_config_string_wo`, so they never land in state. Bump
+  `custom_compose_config_string_wo_version` to send them again after a rotation. They come from
+  the 1Password item `garage` (vault `infrastructure`).
+- S3 (3900) is published on every interface. The admin API and web UI (3903) bind to
+  `10.10.99.100` only.
+- Buckets, keys and the layout are not in tofu. Make them with the CLI:
+  `ssh root@10.10.99.100 docker exec ix-garage-garage-1 /garage <cmd>`. Each cluster has one
+  bucket (`<cluster>-barman`) and one key, allowed only on its own bucket. The key is the
+  `garage-barman` item in the cluster's vault.
+
+How `garage.dcunha.io` reaches it, and the traps on the way, are in `networking.md` § Garage.
+
 ## Renovate
 
 `.renovaterc.json5` scopes the `terraform` manager to `terraform/**/*.tf` and the `ansible-galaxy`

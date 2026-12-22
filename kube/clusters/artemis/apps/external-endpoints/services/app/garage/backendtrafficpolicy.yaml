@@ -1,0 +1,35 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/backendtrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: garage
+spec:
+  connection:
+    bufferLimit: 8Mi
+  rateLimit:
+    local:
+      rules:
+        - clientSelectors:
+            - sourceCIDR:
+                type: Distinct
+                value: 0.0.0.0/0
+          limit:
+            requests: 1200
+            unit: Minute
+  retry:
+    retryOn:
+      triggers:
+        - connect-failure
+        - reset-before-request
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: garage
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: garage-ui
+  tcpKeepalive: {}
+  timeout:
+    http:
+      requestTimeout: 0s
