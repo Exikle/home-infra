@@ -2,13 +2,14 @@
 
 This drill is read-only. It runs no restore. Every `kubectl` pins `--context frostlink`, because
 the MCP k8s tools act on Artemis. Frostlink has one node, and the Postgres replicas live on it
-too. So a replica is not a backup. You must check two paths: CNPG with barman to R2 for the
-database, and Kopiur snapshots to R2 for PVCs.
+too. So a replica is not a backup. You must check two paths: CNPG with barman for the
+database, and Kopiur snapshots to R2 for PVCs. Barman writes to Garage on atlas, and
+`barman-mirror` copies the newest 3 backups to R2 (`postgres-dragonfly.md` § Off-site mirror to R2).
 
-| Path     | Resources                                                                                                                                              | Destination                                             |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| Database | `Cluster/postgres-19` + `ScheduledBackup/postgres-19-backup` in `database`, via the `barman-cloud.cloudnative-pg.io` plugin and `ObjectStore/r2-store` | `s3://frostlink-kopiur/barman/`, `retentionPolicy: 14d` |
-| PVCs     | Kopiur `SnapshotPolicy`/`SnapshotSchedule`/`Restore` from `components/kopiur`                                                                          | `ClusterRepository/r2` (Cloudflare R2)                  |
+| Path     | Resources                                                                                                                                                  | Destination                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Database | `Cluster/postgres-19` + `ScheduledBackup/postgres-19-backup` in `database`, via the `barman-cloud.cloudnative-pg.io` plugin and `ObjectStore/garage-store` | `s3://frostlink-barman/` on Garage, `retentionPolicy: 14d`; R2 `frostlink-barman` keeps 3 backups |
+| PVCs     | Kopiur `SnapshotPolicy`/`SnapshotSchedule`/`Restore` from `components/kopiur`                                                                              | `ClusterRepository/r2` (Cloudflare R2)                                                            |
 
 Apps with Kopiur: `grep -rl components/kopiur kube/clusters/frostlink/apps/`.
 
@@ -28,7 +29,7 @@ at once.
 ```bash
 kubectl -n database get cluster postgres-19 --context frostlink
 kubectl -n database describe cluster postgres-19 --context frostlink | grep -iA2 'archiv\|last.*backup\|phase'
-kubectl -n database get objectstore r2-store -o jsonpath='{.status.serverRecoveryWindow.pg19}' --context frostlink
+kubectl -n database get objectstore garage-store -o jsonpath='{.status.serverRecoveryWindow.pg19}' --context frostlink
 ```
 
 Look for these items:
@@ -57,7 +58,7 @@ kubectl -n database exec <primary-pod> --context frostlink -- df -h /var/lib/pos
 ## Step 3: The barman object store is reachable
 
 ```bash
-kubectl -n database get objectstore r2-store -o yaml --context frostlink | grep -A5 status
+kubectl -n database get objectstore garage-store -o yaml --context frostlink | grep -A5 status
 kubectl -n cnpg-system logs deploy/plugin-barman-cloud --tail=50 --context frostlink
 ```
 
@@ -97,7 +98,7 @@ Until it passes, the rest of the Kopiur report rests only on what Kopiur says ab
 PITR (point-in-time recovery) restores the database to any moment inside the recovery window.
 
 ```bash
-kubectl -n database get objectstore r2-store -o jsonpath='retention={.spec.retentionPolicy}{"\n"}{.status.serverRecoveryWindow.pg19}{"\n"}' --context frostlink
+kubectl -n database get objectstore garage-store -o jsonpath='retention={.spec.retentionPolicy}{"\n"}{.status.serverRecoveryWindow.pg19}{"\n"}' --context frostlink
 ```
 
 The PITR window runs from `firstRecoverabilityPoint` to now. The `retentionPolicy` of the

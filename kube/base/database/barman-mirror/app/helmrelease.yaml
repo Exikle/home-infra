@@ -43,7 +43,6 @@ spec:
               RCLONE_CONFIG_GARAGE_PROVIDER: Other
               RCLONE_CONFIG_GARAGE_REGION: garage
               RCLONE_CONFIG_GARAGE_TYPE: s3
-              RCLONE_CONFIG_R2_ENDPOINT: https://cb8e9b25dc436d997f232269a3597c61.r2.cloudflarestorage.com
               RCLONE_CONFIG_R2_PROVIDER: Cloudflare
               RCLONE_CONFIG_R2_TYPE: s3
             envFrom:
@@ -63,6 +62,8 @@ spec:
         dataFrom:
           - extract:
               key: barman-mirror
+          - extract:
+              key: r2-barman
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
@@ -72,6 +73,8 @@ spec:
               RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID: "{{ .GARAGE_ACCESS_KEY_ID }}"
               RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY: "{{ .GARAGE_SECRET_ACCESS_KEY }}"
               RCLONE_CONFIG_R2_ACCESS_KEY_ID: "{{ .R2_ACCESS_KEY_ID }}"
+              RCLONE_CONFIG_R2_ENDPOINT: "{{ .R2_ENDPOINT }}"
+              R2_BUCKET: "{{ .R2_BUCKET }}"
               RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: "{{ .R2_SECRET_ACCESS_KEY }}"
     persistence:
       scripts:

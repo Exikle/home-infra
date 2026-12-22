@@ -139,13 +139,13 @@ Most volumes are in R2. List them with
 list with `kubectl get pvc -A --context frostlink`. Each PVC without a policy comes back empty
 after a rebuild:
 
-| PVC                                               | What is lost                                                                                                                                                                |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `database/postgres-1`, `database/postgres-2`      | Nothing, if R2 holds a base backup. The Cluster bootstraps with `bootstrap.recovery` from `r2-store` (`serverName: pg19`). See `postgres-dragonfly.md` § Restore by default |
-| `observability/alertmanager`                      | Silences and the notification log                                                                                                                                           |
-| `observability/gatus-sidecar`                     | The uptime history of the status page                                                                                                                                       |
-| `security/crowdsec-config-pvc`, `crowdsec-db-pvc` | The local database and configuration of CrowdSec                                                                                                                            |
-| `kopiur-system/*-kopia-cache`                     | Nothing. It is a cache                                                                                                                                                      |
+| PVC                                               | What is lost                                                                                                                                                                        |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `database/postgres-1`, `database/postgres-2`      | Nothing, if Garage holds a base backup. The Cluster bootstraps with `bootstrap.recovery` from `garage-store` (`serverName: pg19`). See `postgres-dragonfly.md` § Restore by default |
+| `observability/alertmanager`                      | Silences and the notification log                                                                                                                                                   |
+| `observability/gatus-sidecar`                     | The uptime history of the status page                                                                                                                                               |
+| `security/crowdsec-config-pvc`, `crowdsec-db-pvc` | The local database and configuration of CrowdSec                                                                                                                                    |
+| `kopiur-system/*-kopia-cache`                     | Nothing. It is a cache                                                                                                                                                              |
 
 ## 1Password Items Required
 

@@ -305,7 +305,7 @@ Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys
 
 `kube/base/database/barman-mirror/` runs on each cluster daily at 02:00 local, after the 00:30
 base backup. Each cluster syncs only its own backups, `garage:${CLUSTER}-barman/pg19/` to
-`${CLUSTER}-kopiur/barman/pg19/` in R2 (2026-12-22, #3977). R2 keeps a short window, not the
+`${CLUSTER}-barman/pg19/` in R2 (2026-12-22, #3977). R2 keeps a short window, not the
 full 14 days:
 
 - The newest 3 base backups (`KEEP_BACKUPS`), picked by name.
@@ -318,21 +318,21 @@ deleted from R2. Do not replace it with an R2 lifecycle rule: an age cut ignores
 backup the WAL depends on.
 
 - Both clusters read Garage at `https://garage.dcunha.io`, the same endpoint barman writes to.
-- The keys come from the 1Password item `barman-mirror` in each cluster's own vault:
-    - `GARAGE_ACCESS_KEY_ID` / `GARAGE_SECRET_ACCESS_KEY`: the Garage key `<cluster>-barman-mirror`,
-      with read only on `<cluster>-barman`. A script bug cannot delete the real backups.
-    - `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`: a copy of the cluster's R2 key from `cloudflare`
-      (Artemis) or `cloudflare-frostlink` (Frostlink). Those items have different names, so the
-      shared manifest cannot read them directly. If the R2 key rotates, update this copy too, or
-      `BarmanMirrorJobFailed` fires.
+- The keys come from two 1Password items in each cluster's own vault:
+    - `barman-mirror`: `GARAGE_ACCESS_KEY_ID` / `GARAGE_SECRET_ACCESS_KEY`, the Garage key
+      `<cluster>-barman-mirror`, with read only on `<cluster>-barman`. A script bug cannot delete
+      the real backups.
+    - `r2-barman`: `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. It is
+      an R2 API token with Object Read & Write on the `<cluster>-barman` R2 bucket only, so it
+      cannot reach kopiur's bucket or the other cluster's. The buckets and tokens were made in the
+      Cloudflare dashboard. No key we hold can create R2 buckets.
+- Buckets follow `<cluster>-<tool>`, one per cluster and backup tool, in both Garage and R2.
 - The rclone remotes are `garage` and `r2`, set with `RCLONE_CONFIG_<NAME>_*` env vars. Those
   names cannot express a hyphen in a remote name.
 - The script ConfigMap carries `kustomize.toolkit.fluxcd.io/substitute: disabled`, so Flux leaves
   the shell `${...}` in it alone. `CLUSTER` reaches the script as an env var.
-- `frostlink-kopiur` also holds the kopiur repository at its root. Only ever sync or purge its
-  `barman/` folder.
 - `BarmanMirrorJobFailed` and `BarmanMirrorStale` (no success in 26 h) alert on it.
-- To test the script locally without writing, export `CLUSTER` and the same env vars and run it
+- To test the script locally without writing, export `CLUSTER`, `R2_BUCKET` and the same env vars and run it
   with `RCLONE_DRY_RUN=true`.
 
 ## Backup sizing — why the WAL settings are what they are
@@ -419,7 +419,7 @@ shared cluster above replaces that policy. The team retired the skill on 2026-08
 
 The fleet has exactly one CNPG `Cluster`. `kubectl get cluster -A --context artemis` lists it. Read
 the `postgresql` `ClusterImageCatalog` for the live version, because Renovate moves it. Storage is `40Gi` data + `8Gi`
-WAL, with the `r2-store` ObjectStore at `s3://artemis-kopiur/barman/`.
+WAL, with the `garage-store` ObjectStore at `s3://artemis-barman/` on Garage (§ Backups to Garage).
 
 ### Check the shared cluster before forking one
 

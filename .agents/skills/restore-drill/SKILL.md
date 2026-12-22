@@ -10,7 +10,7 @@ This skill is a read-only check. It makes sure that CNPG database backups exist 
 recovery path is viable. It does not run a restore.
 
 Both clusters back up Postgres with the barman-cloud plugin to R2. The plugin keeps its backup
-status on the `ObjectStore/r2-store` in `database`, not on the `Cluster`. On Frostlink, read
+status on the `ObjectStore/garage-store` in `database`, not on the `Cluster`. On Frostlink, read
 `frostlink.md` in this folder first. Frostlink has no separate WAL volume, and it adds a
 deep-verify check. The steps below are for Artemis. Every `kubectl` command pins
 `--context artemis`.
@@ -29,7 +29,7 @@ A healthy backup list ends in recent `completed` entries. If the list is empty, 
 
 ```bash
 kubectl describe cluster postgres-19 -n database --context artemis   # the only CNPG cluster since 2026-09-01
-kubectl -n database get objectstore r2-store -o jsonpath='{.status.serverRecoveryWindow.pg19}' --context artemis
+kubectl -n database get objectstore garage-store -o jsonpath='{.status.serverRecoveryWindow.pg19}' --context artemis
 ```
 
 In the `describe` output, look for these items:
@@ -70,7 +70,7 @@ not alert on `seconds_since_last_archival`. An idle database skips the WAL switc
 Then make sure that the barman object store is reachable:
 
 ```bash
-kubectl -n database get objectstore r2-store -o yaml --context artemis | grep -A5 status
+kubectl -n database get objectstore garage-store -o yaml --context artemis | grep -A5 status
 kubectl -n cnpg-system logs deploy/plugin-barman-cloud --tail=50 --context artemis
 ```
 
@@ -94,7 +94,7 @@ Read the `SnapshotPolicy` status for a recent successful snapshot. Make sure tha
 PITR (point-in-time recovery) restores the database to any moment inside the recovery window.
 
 ```bash
-kubectl -n database get objectstore r2-store -o jsonpath='retention={.spec.retentionPolicy}{"\n"}{.status.serverRecoveryWindow.pg19}{"\n"}' --context artemis
+kubectl -n database get objectstore garage-store -o jsonpath='retention={.spec.retentionPolicy}{"\n"}{.status.serverRecoveryWindow.pg19}{"\n"}' --context artemis
 ```
 
 The PITR window runs from `firstRecoverabilityPoint` to now. The `retentionPolicy` of the

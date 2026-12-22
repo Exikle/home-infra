@@ -6,7 +6,7 @@ cluster="${CLUSTER:?CLUSTER is not set}"
 keep="${KEEP_BACKUPS:-3}"
 server="${BARMAN_SERVER:-pg19}"
 src="garage:${cluster}-barman/${server}"
-dst="r2:${cluster}-kopiur/barman/${server}"
+dst="r2:${R2_BUCKET:?R2_BUCKET is not set}/${server}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
