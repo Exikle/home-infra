@@ -12,7 +12,9 @@ spec:
           annotations:
             summary: >-
               barman-mirror job {{ $labels.job_name }} failed — the R2 off-site
-              copy of the Postgres backups is not being updated
+              copy of the Postgres backups is not being updated. Lines starting
+              with CHAIN in the job log mean a backup in Garage cannot be
+              restored; fix that first
           expr: |-
             kube_job_status_failed{namespace="database", job_name=~"barman-mirror-.*"} > 0
           for: 15m

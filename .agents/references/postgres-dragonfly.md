@@ -329,6 +329,46 @@ It is `rclone sync --include-from ... --delete-excluded`, so anything that leave
 deleted from R2. Do not replace it with an R2 lifecycle rule: an age cut ignores which base
 backup the WAL depends on.
 
+Before it syncs, the script checks that Garage holds a restorable chain. If any check fails, it
+prints `CHAIN:` lines, exits 1 and does not touch R2, so R2 keeps its last good copy and
+`BarmanMirrorJobFailed` fires:
+
+- Every kept backup has `status=DONE`, and its `begin_wal` and `end_wal` segments exist.
+- From the oldest kept `begin_wal` on, each timeline has no missing segment, and each new timeline
+  starts where the last one ended (its `.partial` counts as the end).
+- Every timeline in that range has its `<timeline>.history` file.
+
+The script runs on busybox (the rclone image), which has no hex functions in `awk`. The WAL
+position comes from shell arithmetic, `$((0x...))`.
+
+### Fixing a CHAIN failure
+
+Act the same day. Postgres recycles WAL segments from `pg_wal` within hours of archiving them, so
+a missing segment can only come from another copy.
+
+- A missing `.history` file is always recoverable. Postgres keeps every timeline history file in
+  `pg_wal` for good, on every instance:
+
+    ```bash
+    kubectl -n database exec postgres-19-1 -c postgres --context <cluster> -- \
+      cat /var/lib/postgresql/data/pgdata/pg_wal/<timeline>.history > <timeline>.history
+    zstd <timeline>.history   # barman stores WAL as .zst
+    ```
+
+    Upload it to `<cluster>-barman/pg19/wals/` with the `GARAGE_*` key of the `barman` item.
+
+- A missing segment: look in an older prefix of the same bucket (`postgres-19/`, `postgres-pg19/`),
+  then in the R2 copy, then in `pg_wal` on both instances. Copy it into place under the same name.
+  If no copy exists, that backup cannot be restored. Take an on-demand backup (§ Orphaned
+  prefixes) so a good one exists, and keep the broken one out of the count until it ages out.
+
+On 2026-12-22 Frostlink's oldest backup was missing its first segment and two history files. The
+`postgres-pg19/` to `pg19/` rename split them: one segment was archived to the old folder a minute
+before the first backup in the new one began. Separately, `00000004.history` was marked archived
+on the primary but never reached any bucket (cause unknown). The copies of the old folder and the
+pods supplied all three. The `R2 → Garage` copy had matched file for file, which proved only that
+the copy was faithful, not that the chain was whole.
+
 - Both clusters read Garage at `https://garage.dcunha.io`, the same endpoint barman writes to.
 - The keys come from the `barman` item in each cluster's own vault (§ The `barman` 1Password item):
     - `GARAGE_MIRROR_*`: the Garage key `<cluster>-barman-mirror`, with read only on
@@ -395,6 +435,11 @@ ssh root@10.10.99.100 docker exec ix-garage-garage-1 /garage bucket info artemis
 
 Or list it with rclone and the `GARAGE_*` key of the `barman` item (`terraform.md` § Garage on atlas). After the
 cutover, `pg19/` is the live server and `postgres-19/` is the copied history from R2.
+
+Before you delete an old prefix after a rename or a move, the new prefix must pass the mirror's
+chain check (§ Off-site mirror to R2) and a restore test. A prefix change can leave the first
+segment of the first new backup, or a timeline history file, only in the old prefix. Deleting it
+then breaks that backup for good.
 
 The gate for a purge is a backup, not a waiting period. The old prefix stops being the rollback
 when the _new_ lineage holds a base backup that actually contains the app. Take an on-demand
