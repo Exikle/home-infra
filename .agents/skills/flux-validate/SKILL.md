@@ -45,7 +45,7 @@ Run it without `--allow-missing-kinds Secret` first. flate already skips a missi
 in-repo ExternalSecret declares with a static target name (see Notes).
 
 Use `--allow-missing-kinds Secret` only as a fallback, when a failure names a Secret that exists
-only in the live cluster. On Artemis, `cert-manager/cloudflare-bootstrap` is one. The flag
+only in the live cluster. The flag
 tolerates every missing Secret input. So it can hide a real error, such as a wrong `valuesFrom`
 name. If you use it, say so in your report:
 

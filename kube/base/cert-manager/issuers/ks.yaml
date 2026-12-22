@@ -9,7 +9,7 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/artemis/apps/cert-manager/issuers/app
+  path: ./kube/clusters/${CLUSTER}/apps/cert-manager/issuers/app
   prune: true
   sourceRef:
     kind: ExternalArtifact
@@ -17,10 +17,6 @@ spec:
   interval: 1h
   dependsOn:
     - name: cert-manager
-  postBuild:
-    substituteFrom:
-      - kind: Secret
-        name: cloudflare-bootstrap
   wait: true
   healthCheckExprs:
     - apiVersion: cert-manager.io/v1

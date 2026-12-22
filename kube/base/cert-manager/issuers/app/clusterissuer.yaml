@@ -17,6 +17,11 @@ spec:
             apiTokenSecretRef:
               name: cloudflare-dns
               key: CF_TOKEN
-        selector:
-          dnsZones:
-            - "frostlink.dev"
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/clusterissuer_v1.json
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-issuer
+spec:
+  selfSigned: {}

@@ -47,15 +47,6 @@ spec:
         kind: Kustomization
         name: flux-webhook
     - patch: |-
-        - op: add
-          path: /spec/dependsOn
-          value:
-            - name: cert-manager
-      target:
-        group: kustomize.toolkit.fluxcd.io
-        kind: Kustomization
-        name: postgres-ca
-    - patch: |-
         - op: replace
           path: /spec/wait
           value: false

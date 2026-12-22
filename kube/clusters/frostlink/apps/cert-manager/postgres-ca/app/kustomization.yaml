@@ -4,22 +4,11 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../../../../../base/cert-manager/postgres-ca/app
-  - ./clusterissuer.yaml
 patches:
-  - target:
-      kind: Certificate
-      name: postgres-client-ca
-    patch: |-
-      - op: replace
-        path: /spec/issuerRef/name
-        value: selfsigned
   - target:
       kind: Certificate
       name: postgres-server-ca
     patch: |-
-      - op: replace
-        path: /spec/issuerRef/name
-        value: selfsigned
       - op: add
         path: /spec/nameConstraints/permitted/dnsDomains/-
         value: postgres-19-r
