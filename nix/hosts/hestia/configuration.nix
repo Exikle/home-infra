@@ -5,7 +5,7 @@ let
   haosSource = "10.10.99.25/32";
   labBridge = "br-lab";
 in
-{ lib, ... }:
+{ lib, pkgs, ... }:
 {
   imports = [
     ./disk-config.nix
@@ -37,6 +37,18 @@ in
         ];
       };
       br-iot.vlanId = 1152;
+    };
+  };
+
+  systemd.services.eno1-offload = {
+    description = "Turn off TSO and GSO on eno1";
+    wantedBy = [ "multi-user.target" ];
+    bindsTo = [ "sys-subsystem-net-devices-eno1.device" ];
+    after = [ "sys-subsystem-net-devices-eno1.device" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.ethtool}/bin/ethtool -K eno1 tso off gso off";
     };
   };
 

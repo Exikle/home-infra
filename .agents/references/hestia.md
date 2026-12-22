@@ -24,6 +24,14 @@ key on hestia and replace the read-only deploy key in Forgejo with the new publi
 `eno1` is the trunk: it carries both tagged networks. `br-lab` uses `eno1.1099` and holds the host
 address `10.10.99.204`. `br-iot` uses `eno1.1152` and has no host address.
 
+`eno1` is the onboard Intel NIC (e1000e). On 2026-12-22 it logged `Detected Hardware Unit Hang` every
+2 seconds and stopped sending, which took hestia and Forgejo off the network until a reboot. This is a
+known e1000e fault that TCP segmentation offload sets off. The `eno1-offload` unit in
+`nix/hosts/hestia/configuration.nix` runs `ethtool -K eno1 tso off gso off` at boot. It is a
+systemd unit and not a `.link` file, because a `.link` file that matches `eno1` replaces
+`99-default.link` and its naming rules. To check it, run `ethtool -k eno1` and look for
+`tcp-segmentation-offload: off`.
+
 The NixOS Incus module loads `br_netfilter`. Keep `net.bridge.bridge-nf-call-iptables`,
 `net.bridge.bridge-nf-call-ip6tables` and `net.bridge.bridge-nf-call-arptables` at `0`. Traffic
 that only crosses a bridge then bypasses the host firewall, which otherwise drops IoT IPv6 router
