@@ -4,12 +4,14 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app vm-operator
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   targetNamespace: observability
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/artemis/apps/observability/victoria/operator
+  path: ./kube/base/observability/victoria/operator
   prune: true
   sourceRef:
     kind: ExternalArtifact
@@ -24,12 +26,14 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: vm-agent
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   targetNamespace: observability
   commonMetadata:
     labels:
       app.kubernetes.io/name: vm-operator
-  path: ./kube/clusters/artemis/apps/observability/victoria/agent
+  path: ./kube/clusters/${CLUSTER}/apps/observability/victoria/agent
   prune: true
   sourceRef:
     kind: ExternalArtifact
@@ -39,6 +43,31 @@ spec:
   timeout: 5m
   dependsOn:
     - name: vm-operator
+  postBuild:
+    substitute:
+      CLUSTER: ${CLUSTER}
+  wait: false
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app vm-scrapes
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  targetNamespace: kube-system
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kube/base/observability/victoria/scrapes
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: victoria
+  interval: 1h
+  retryInterval: 1m
+  timeout: 5m
   wait: false
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
@@ -46,12 +75,14 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app vm-single
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   targetNamespace: observability
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/artemis/apps/observability/victoria/app
+  path: ./kube/clusters/${CLUSTER}/apps/observability/victoria/app
   prune: true
   sourceRef:
     kind: ExternalArtifact
@@ -66,12 +97,14 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app vm-alert
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   targetNamespace: observability
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/artemis/apps/observability/victoria/alert
+  path: ./kube/clusters/${CLUSTER}/apps/observability/victoria/alert
   prune: true
   sourceRef:
     kind: ExternalArtifact
@@ -79,22 +112,6 @@ spec:
   interval: 1h
   retryInterval: 1m
   timeout: 5m
-  wait: true
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: &app victoria-logs
-spec:
-  targetNamespace: observability
-  commonMetadata:
-    labels:
-      app.kubernetes.io/name: *app
-  path: ./kube/clusters/artemis/apps/observability/victoria/logs
-  prune: true
-  sourceRef:
-    kind: ExternalArtifact
-    name: victoria
-  interval: 1h
+  dependsOn:
+    - name: vm-operator
   wait: true

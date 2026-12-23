@@ -9,7 +9,3 @@ components:
 
 resources:
   - ./gatus-sidecar/ks.yaml
-  - ./vm-alert/ks.yaml
-  - ./vm-operator/ks.yaml
-  - ./vm-scrapes/ks.yaml
-  - ./vm-single/ks.yaml

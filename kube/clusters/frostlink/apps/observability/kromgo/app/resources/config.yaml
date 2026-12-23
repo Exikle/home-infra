@@ -11,7 +11,7 @@ badges:
     icon: si:talos
   - title: Kubernetes
     id: kubernetes_version
-    query: label_replace(kubernetes_build_info{service="kubernetes"}, "git_version", "$1", "git_version", "v(.+)")
+    query: label_replace(kubernetes_build_info{job="kube-apiserver"}, "git_version", "$1", "git_version", "v(.+)")
     valueExpr: labels["git_version"]
     icon: si:kubernetes
   - title: Flux

@@ -37,7 +37,7 @@ Two examples from the tree:
 - All the immich Kustomizations label `immich`, because the components are one product.
   `dependsOn` between them uses the `<app>-<component>` names.
 - `observability/victoria` labels each component, because they are separate deployables. Its
-  names (`vm-operator`, `vm-single`, `victoria-logs`) are a known exception to
+  names (`vm-operator`, `vm-agent`, `vm-single`, `vm-alert`) are a known exception to
   `<app>-<component>`.
 
 ### Operator and operand
@@ -61,7 +61,7 @@ kube/clusters/artemis/apps/security/zitadel/
 ```
 
 Same shape:
-`observability/victoria/{operator,app,agent,alert,logs}`,
+`observability/victoria/{operator,agent,scrapes,app,alert}` (shared, in `kube/base/`),
 `observability/grafana/{app,instance}`, `cortex/llmkube/{app,models}`.
 
 ### CR collections

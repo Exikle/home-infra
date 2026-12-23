@@ -5,7 +5,7 @@ kind: Service
 metadata:
   name: vm-coredns
   labels:
-    app.kubernetes.io/name: vm-coredns
+    app.kubernetes.io/component: coredns
 spec:
   clusterIP: None
   ports:
@@ -20,7 +20,7 @@ kind: Service
 metadata:
   name: vm-controller-manager
   labels:
-    app.kubernetes.io/name: vm-controller-manager
+    app.kubernetes.io/component: kube-controller-manager
 spec:
   clusterIP: None
   ports:
@@ -35,7 +35,7 @@ kind: Service
 metadata:
   name: vm-scheduler
   labels:
-    app.kubernetes.io/name: vm-scheduler
+    app.kubernetes.io/component: kube-scheduler
 spec:
   clusterIP: None
   ports:
@@ -50,11 +50,26 @@ kind: Service
 metadata:
   name: vm-etcd
   labels:
-    app.kubernetes.io/name: vm-etcd
+    app.kubernetes.io/component: etcd
 spec:
   clusterIP: None
   ports:
     - name: http-metrics
       port: 2381
+  selector:
+    component: kube-apiserver
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/core/service_v1.json
+apiVersion: v1
+kind: Service
+metadata:
+  name: vm-apiserver
+  labels:
+    app.kubernetes.io/component: kube-apiserver
+spec:
+  clusterIP: None
+  ports:
+    - name: https
+      port: 6443
   selector:
     component: kube-apiserver

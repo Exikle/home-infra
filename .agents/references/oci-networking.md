@@ -202,7 +202,7 @@ Talos rule must also allow it.
 ### Egress budget alerts
 
 `OciEgressBudgetHigh` (7 to 9 TB) and `OciEgressBudgetCritical` (over 9 TB) are in
-`observability/vm-alert/app/vmrule.yaml`. They watch the transmit bytes of `enp0s6` over 28d,
+`kube/clusters/frostlink/apps/observability/victoria/alert/vmrule.yaml`. They watch the transmit bytes of `enp0s6` over 28d,
 against the 10 TB Always Free allowance. `enp0s6` is the closest proxy for what Oracle bills. It
 over-counts, which is the safe direction.
 

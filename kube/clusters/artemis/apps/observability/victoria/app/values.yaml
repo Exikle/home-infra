@@ -1,0 +1,19 @@
+server:
+  retentionPeriod: 14d
+  persistentVolume:
+    size: 50Gi
+    storageClassName: miroir
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+  route:
+    enabled: true
+    hostnames:
+      - vmsingle.dcunha.io
+    parentRefs:
+      - name: internal-gateway
+        namespace: network
+        sectionName: https

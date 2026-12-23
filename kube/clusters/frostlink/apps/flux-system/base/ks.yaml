@@ -71,3 +71,24 @@ spec:
         group: kustomize.toolkit.fluxcd.io
         kind: Kustomization
         name: apoci
+    - patch: |-
+        - op: add
+          path: /spec/components
+          value:
+            - ../../../../components/kopiur
+        - op: add
+          path: /spec/postBuild
+          value:
+            substitute:
+              KOPIUR_APP: server-volume-victoria-metrics-server-0
+              KOPIUR_CAPACITY: 10Gi
+              KOPIUR_SCHEDULE: H 3 * * *
+              KOPIUR_KEEP_LATEST: "1"
+              KOPIUR_KEEP_HOURLY: "0"
+              KOPIUR_KEEP_DAILY: "7"
+              KOPIUR_KEEP_WEEKLY: "0"
+              KOPIUR_KEEP_MONTHLY: "0"
+      target:
+        group: kustomize.toolkit.fluxcd.io
+        kind: Kustomization
+        name: vm-single

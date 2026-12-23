@@ -11,3 +11,4 @@ resources:
   - ./kromgo/ks.yaml
   - ./kube-state-metrics/ks.yaml
   - ./node-exporter/ks.yaml
+  - ./victoria/ks.yaml

@@ -1,0 +1,10 @@
+server:
+  retentionPeriod: 30d
+  persistentVolume:
+    existingClaim: server-volume-victoria-metrics-server-0
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi

@@ -8,11 +8,12 @@ spec:
   selectAllByDefault: true
   scrapeInterval: 30s
   externalLabels:
-    cluster: frostlink
+    cluster: ${CLUSTER}
   remoteWrite:
     - url: http://victoria-metrics-server.observability.svc.cluster.local:8428/api/v1/write
   extraArgs:
     loggerFormat: json
+    promscrape.maxScrapeSize: 64MiB
     promscrape.suppressDuplicateScrapeTargetErrors: "true"
   resources:
     requests:

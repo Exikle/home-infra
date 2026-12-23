@@ -63,18 +63,51 @@ To recover, do these steps:
 
 ## What the metrics stack actually is
 
-Metrics are VictoriaMetrics, put together piece by piece under `observability/victoria/`. The VM
-operator watches `ServiceMonitor`, `PodMonitor` and `PrometheusRule`. It copies each one into its
-own `VMServiceScrape`, `VMPodScrape` or `VMRule`. So both APIs are live, and a chart that ships
+Metrics are VictoriaMetrics, put together piece by piece. Both clusters run the same stack. It
+is a shared app in `kube/base/observability/victoria/`, and each cluster keeps its differences in
+`kube/clusters/<cluster>/apps/observability/victoria/` (no `ks.yaml`). The VM operator watches
+`ServiceMonitor`, `PodMonitor` and `PrometheusRule`. It copies each one into its own
+`VMServiceScrape`, `VMPodScrape` or `VMRule`. So both APIs are live, and a chart that ships
 either one works with no change.
 
-| Directory   | What it is                                                                                                          | Resulting workload                    |
-| ----------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `operator/` | `victoria-metrics-operator` chart                                                                                   | Deployment `vm-operator`              |
-| `agent/`    | plain manifests, no HelmRelease: a `VMAgent` CR plus the kubelet `VMNodeScrape`s and the pantheon `VMStaticScrape`s | Deployment `vmagent-vmagent`          |
-| `app/`      | `victoria-metrics-single` chart                                                                                     | StatefulSet `victoria-metrics-server` |
-| `alert/`    | plain manifests, no HelmRelease: a `VMAlert` CR plus the `cluster-baseline` `VMRule`                                | Deployment `vmalert-vmalert`          |
-| `logs/`     | `victoria-logs-single` chart                                                                                        | StatefulSet `victoria-logs-server`    |
+| Kustomization | Base folder                                                                                                                                                            | Cluster folder                                                                                     | Resulting workload                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `vm-operator` | `operator/`: `victoria-metrics-operator` chart                                                                                                                         | none                                                                                               | Deployment `vm-operator`              |
+| `vm-agent`    | `agent/`: the `VMAgent` CR (`cluster: ${CLUSTER}`), the kubelet `VMNodeScrape`s, and the apiserver, etcd, scheduler, controller-manager and CoreDNS `VMServiceScrape`s | `agent/`: Artemis adds the netdata, forgejo, gatus-frostlink and pantheon `VMStaticScrape`s        | Deployment `vmagent-vmagent`          |
+| `vm-scrapes`  | `scrapes/`: headless Services in `kube-system` that the control-plane scrapes select                                                                                   | none                                                                                               | none                                  |
+| `vm-single`   | `app/`: `victoria-metrics-single` chart, shared values only                                                                                                            | `app/values.yaml` (ConfigMap `vm-single-values`): retention, storage, resources, the Artemis route | StatefulSet `victoria-metrics-server` |
+| `vm-alert`    | `alert/`: the `VMAlert` CR plus the shared `cluster-baseline` `VMRule`                                                                                                 | `alert/vmrule.yaml`: the `artemis` or `frostlink` `VMRule`                                         | Deployment `vmalert-vmalert`          |
+
+Logs are not part of it yet. Artemis runs `victoria-logs` as its own app,
+`kube/clusters/artemis/apps/observability/victoria-logs/`.
+
+### Control-plane scrapes
+
+kube-controller-manager, kube-scheduler and etcd are static host-network pods. The scrapes
+reach them through headless Services in `kube-system` (`vm-controller-manager`, `vm-scheduler`,
+`vm-etcd`, `vm-coredns`, `vm-apiserver`), not through hard-coded IPs. `vm-etcd` selects
+`component: kube-apiserver` because the etcd pod carries no label. It sits on every
+control-plane node, and the Talos config makes etcd listen on `0.0.0.0:2381`.
+
+The scrapes select the Services by `app.kubernetes.io/component`, not by
+`app.kubernetes.io/name`. The `commonMetadata` of the Kustomization overwrites the `name` label
+with `vm-scrapes`, so a selector on the name matches nothing. Frostlink had exactly that bug until
+2026-12, and it scraped none of the four.
+
+Each scrape keeps the old job names (`kube-etcd`, `kube-scheduler`, `kube-controller-manager`),
+because `EtcdHighFsyncDurations` uses `job="kube-etcd"`. Each one, kube-apiserver too, sets
+`instance` to the node name from `__meta_kubernetes_endpoint_node_name`, which is `talos-cp-0x`
+on Artemis. The apiserver goes through `vm-apiserver` (selecting the static pods), not the
+`default/kubernetes` Service, because the endpoints of that Service carry no node name.
+
+### Moving a Kustomization without losing the operator
+
+`vm-operator` owns the CRDs, and every VM CR goes with them. If a Kustomization stops listing
+the HelmRelease, or a Kustomization that listed it is deleted, Flux deletes the HelmRelease, and
+helm-controller uninstalls it. The CRDs carry `helm.sh/resource-policy: keep`, but do not rely
+on that. To move one of these Kustomizations, put `kustomize.toolkit.fluxcd.io/prune: disabled`
+on the objects first (Flux then skips them during prune and finalize), let the new Kustomization
+adopt them, and only then delete the old one.
 
 The names suggest a wrong shape. Keep these two facts in mind:
 
@@ -123,7 +156,7 @@ Without them, the cluster has no `container_*` metrics at all. It has no
 `container_memory_working_set_bytes` and no `container_cpu_usage_seconds_total`. So it has no way
 to compute a p95 for any workload. This fault is easy to bring back.
 
-`victoria/agent/vmnodescrape.yaml` supplies them. It holds three `VMNodeScrape` objects,
+`kube/base/observability/victoria/agent/vmnodescrape.yaml` supplies them, on both clusters. It holds three `VMNodeScrape` objects,
 `kubelet`, `kubelet-cadvisor` and `kubelet-resource`, for `/metrics`, `/metrics/cadvisor` and
 `/metrics/resource`. The spec follows the `kubelet` block of the `values.yaml` of the upstream
 chart. When the spec needs an update, look there.
@@ -233,7 +266,7 @@ These facts apply to Artemis and Frostlink:
 
 - `VMAlert.selectAllByDefault: true` evaluates every `VMRule`. This includes the ones that
   vm-operator converts from chart-shipped `PrometheusRule`s (kopiur on both clusters, towonel on
-  Frostlink). Each cluster sets it in its own `vmalert.yaml`.
+  Frostlink). The shared `kube/base/observability/victoria/alert/vmalert.yaml` sets it.
 - kube-state-metrics runs with `honorLabels: true` (`kube/base/observability/kube-state-metrics/`).
   Without it, the target labels of the scrape (`namespace=observability`,
   `pod=kube-state-metrics-*`) overwrite the `namespace` and `pod` labels on every `kube_*` metric.

@@ -3,11 +3,14 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: vmsingle
+  name: vm-single
 spec:
   chart:
     kind: OCIRepository
     spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
       ref:
         tag: 0.54.0
       url: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-single
@@ -19,12 +22,14 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: vm-single-values
+      optional: true
   values:
     fullnameOverride: victoria-metrics
-
     server:
       replicaCount: 1
-      retentionPeriod: 30d
       podSecurityContext:
         enabled: true
         fsGroup: 65532
@@ -38,12 +43,5 @@ spec:
         selfScrapeInterval: 10s
       persistentVolume:
         enabled: true
-        existingClaim: server-volume-victoria-metrics-server-0
-      resources:
-        requests:
-          cpu: 50m
-          memory: 256Mi
-        limits:
-          memory: 1Gi
       serviceMonitor:
         enabled: true

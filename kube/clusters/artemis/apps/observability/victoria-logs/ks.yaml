@@ -3,18 +3,16 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: &app vm-operator
+  name: &app victoria-logs
 spec:
   targetNamespace: observability
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/frostlink/apps/observability/vm-operator/app
+  path: ./kube/clusters/artemis/apps/observability/victoria-logs/app
   prune: true
   sourceRef:
     kind: ExternalArtifact
-    name: vm-operator
+    name: victoria-logs
   interval: 1h
-  retryInterval: 1m
-  timeout: 10m
-  wait: false
+  wait: true

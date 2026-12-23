@@ -1,0 +1,64 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmrule_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: frostlink
+spec:
+  groups:
+    - name: cert-manager.rules
+      rules:
+        - alert: CertManagerCertExpirySoon
+          annotations:
+            description: >-
+              Certificate {{ $labels.namespace }}/{{ $labels.name }} expires in {{ $value | humanizeDuration }}. cert-manager renews 30 days out, so this means renewal has been failing for over a week.
+            summary: Certificate is close to expiry.
+          expr: >-
+            certmanager_certificate_expiration_timestamp_seconds - time() < 21 * 24 * 3600
+          for: 1h
+          labels:
+            severity: warning
+        - alert: CertManagerCertNotReady
+          annotations:
+            description: >-
+              Certificate {{ $labels.namespace }}/{{ $labels.name }} has not been Ready for 30 minutes.
+            summary: Certificate is not ready.
+          expr: >-
+            max by (namespace, name) (certmanager_certificate_ready_status{condition=~"False|Unknown"}) == 1
+          for: 30m
+          labels:
+            severity: warning
+    - name: kopiur-overrides.rules
+      rules:
+        - alert: KopiurPolicyBackupStale
+          annotations:
+            description: >-
+              SnapshotPolicy {{ $labels.namespace }}/{{ $labels.policy }} has had no successful backup for {{ printf "%.0f" $value }}s, past the allowance for its own schedule. The chart's KopiurBackupStale uses one flat threshold for every policy, which cannot hold for a fleet mixing hourly, 6-hourly and daily schedules.
+            summary: No recent successful backup for {{ $labels.namespace }}/{{ $labels.policy }}.
+          expr: >-
+            (time() - kopiur_policy_last_backup_success_timestamp_seconds) > ( (kopiur_policy_last_backup_success_timestamp_seconds{policy="server-volume-victoria-metrics-server-0"} * 0 + 93600) or (kopiur_policy_last_backup_success_timestamp_seconds{policy="apoci-data"} * 0 + 28800) or (kopiur_policy_last_backup_success_timestamp_seconds * 0 + 21600) )
+          for: 30m
+          labels:
+            severity: warning
+    - name: oci.rules
+      rules:
+        - alert: OciEgressBudgetHigh
+          annotations:
+            description: >-
+              {{ printf "%.2f" $value }} TB egressed on the public interface over the last 28 days, past 70% of Oracle's 10 TB Always Free allowance. Check whether Jellyfin streaming is driving it.
+            summary: OCI egress past 70% of the free-tier allowance.
+          expr: >-
+            (sum(increase(node_network_transmit_bytes_total{device="enp0s6"}[28d])) / 1e12 > 7) <= 9
+          for: 1h
+          labels:
+            severity: warning
+        - alert: OciEgressBudgetCritical
+          annotations:
+            description: >-
+              {{ printf "%.2f" $value }} TB egressed on the public interface over the last 28 days, past 90% of Oracle's 10 TB Always Free allowance. Exceeding it starts incurring charges.
+            summary: OCI egress past 90% of the free-tier allowance.
+          expr: >-
+            sum(increase(node_network_transmit_bytes_total{device="enp0s6"}[28d])) / 1e12 > 9
+          for: 1h
+          labels:
+            severity: critical
