@@ -47,7 +47,7 @@ patches:
           persistence:
             postgres-server-ca:
               type: secret
-              name: "${POSTGRES_CA:=postgres-server-ca}"
+              name: postgres-server-trust
               defaultMode: 0440
               globalMounts:
                 - path: /var/run/secrets/postgres-server-ca

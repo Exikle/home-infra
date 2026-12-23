@@ -12,9 +12,9 @@ spec:
     recovery:
       source: postgres-backup
   certificates:
-    clientCASecret: postgres-client-ca
+    clientCASecret: postgres-replication-cert
     replicationTLSSecret: postgres-replication-cert
-    serverCASecret: postgres-server-ca
+    serverCASecret: postgres-19-server-cert
     serverTLSSecret: postgres-19-server-cert
   externalClusters:
     - name: postgres-backup

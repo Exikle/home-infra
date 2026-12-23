@@ -38,12 +38,12 @@ Each further app migration is its own session. Use this doc when you do one.
 - Backups: barman-cloud → Garage on atlas (`s3://artemis-barman/` at `https://garage.dcunha.io`,
   folder `pg19`), with a daily schedule and on-demand `Backup` CRs (§ Backups to Garage). Restores
   from both copies worked live on 2026-12-22 (§ Restore test).
-- CA chain on Artemis: the `postgres-server-ca` and `postgres-client-ca` ClusterIssuers in
-  `cert-manager`. trust-manager `Bundle`s with the same names (`postgres-server-ca`,
-  `postgres-client-ca`) distribute them. Run `kubectl get bundle -A --context artemis` to list the
-  Bundles. Each Bundle output is a cluster-wide Secret that holds only the public cert. Never
-  reflect the raw CA secrets (see Gotchas). Frostlink has its own Bundles. To list them, run
-  `kubectl get bundle -A --context frostlink`. `database.md` wins for Frostlink.
+- CA chain (both clusters): the `postgres-server-ca` and `postgres-client-ca` ClusterIssuers in
+  `cert-manager` (`kube/base/cert-manager/postgres-ca/`). The shared trust-manager Bundle
+  `postgres-server-trust` copies the public server CA into a Secret of that name in every
+  namespace, and apps mount it. CNPG reads the CAs from the `ca.crt` of its own cert-manager
+  Secrets (`postgres-19-server-cert`, `postgres-replication-cert`), not from a Bundle. Never
+  reflect the raw CA secrets (see Gotchas). `database.md` wins for Frostlink.
 
 ## Where the server manifests live
 
@@ -88,7 +88,7 @@ cluster that was created with `initdb`.
 One component, `kube/components/postgres/`, serves every app. It replaced the Artemis
 `components/postgres/app` + `tenants` pair and the shared `postgres-artemis` password in issue
 [#3968](https://git.dcunha.io/Exikle/home-infra/issues/3968) Phase 2, and Frostlink's cert-based
-pooler components in Phase 3. Frostlink apps also set `POSTGRES_CA: root-ca`.
+pooler components in Phase 3.
 
 1. Wire the `ks.yaml` of the app:
 
@@ -105,13 +105,12 @@ pooler components in Phase 3. Frostlink apps also set `POSTGRES_CA: root-ca`.
 
     Optional substitutions:
 
-    | Variable              | Default              | Use                                                            |
-    | --------------------- | -------------------- | -------------------------------------------------------------- |
-    | `PG_APP`              | `${APP}`             | The database name, when it differs from the app name           |
-    | `DATABASE_OWNER`      | `${PG_APP}`          | The role name, when it differs from the database name          |
-    | `POSTGRES_SERVICE`    | `postgres-19-rw`     | The host Service                                               |
-    | `POSTGRES_CA`         | `postgres-server-ca` | The CA Secret mounted at `/var/run/secrets/postgres-server-ca` |
-    | `POSTGRES_EXTENSIONS` | (none)               | Extensions on the `Database`, `;`-separated (`vector;vchord`)  |
+    | Variable              | Default          | Use                                                           |
+    | --------------------- | ---------------- | ------------------------------------------------------------- |
+    | `PG_APP`              | `${APP}`         | The database name, when it differs from the app name          |
+    | `DATABASE_OWNER`      | `${PG_APP}`      | The role name, when it differs from the database name         |
+    | `POSTGRES_SERVICE`    | `postgres-19-rw` | The host Service                                              |
+    | `POSTGRES_EXTENSIONS` | (none)           | Extensions on the `Database`, `;`-separated (`vector;vchord`) |
 
 2. The namespace `kustomization.yaml` carries `../../../../components/postgres/roles` in its
    `components`. It adds the `postgres-roles` ResourceSet to that namespace.
@@ -286,7 +285,7 @@ The whole cluster lives in `kube/base/database/postgres/cluster/`: the `garage-s
 (`s3://${CLUSTER}-barman/`), the `barman-garage` ExternalSecret and the certificates. The
 ExternalSecret reads the `GARAGE_*` fields of the `barman` item. Each cluster's store reads its
 own vault first, so each cluster gets its own key. The cluster folders hold only the real differences: sizing and
-storage, `serverCASecret: root-ca` on Frostlink, and the Grafana dashboard on
+storage, and the Grafana dashboard on
 Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys, are in
 `terraform.md` § Garage on atlas. The path to it is in `networking.md` § Garage.
 
@@ -621,9 +620,10 @@ commit. If you do, follow these rules:
 - Never reflect a cert-manager `isCA: true` secret cluster-wide. It contains `tls.key`, the
   private signing key of the CA, beside `ca.crt`/`tls.crt`. Distribute only the public cert,
   through a trust-manager `Bundle` that copies `tls.crt` into a secret that holds only `ca.crt`.
-- `Cluster.spec.certificates.serverCASecret` must reference a secret in the namespace of the
-  Cluster that contains only `ca.crt`. Point it at the trust-manager bundle output
-  (`postgres-server-ca`), never at the raw CA secret name. A wrong value gives
+- `Cluster.spec.certificates.serverCASecret` and `clientCASecret` must name a Secret in the
+  namespace of the Cluster with a `ca.crt` and no `ca.key`. They point at the cert-manager leaf
+  Secrets (`postgres-19-server-cert`, `postgres-replication-cert`), whose `ca.crt` is the issuing
+  CA. Never point them at the raw CA Secret names in `cert-manager`. A wrong value gives
   `Warning SecretNotFound` from cloudnative-pg. `Cluster.status.conditions[Ready]` then changes to
   `False`/`ClusterIsNotReady`, even though the pods stay `Running`.
 - `monitoring.enablePodMonitor` is deprecated on `Cluster`/`Pooler`. Write a `PodMonitor` by hand

@@ -23,5 +23,4 @@ spec:
   postBuild:
     substitute:
       APP: mautrix-whatsapp
-      POSTGRES_CA: root-ca
   wait: false

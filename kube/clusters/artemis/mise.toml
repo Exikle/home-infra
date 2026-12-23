@@ -120,7 +120,7 @@ overrides="$(cat <<JSON
     "securityContext": { "allowPrivilegeEscalation": false, "capabilities": { "drop": ["ALL"] } },
     "volumeMounts": [{ "name": "ca", "mountPath": "/var/run/secrets/postgres-server-ca", "readOnly": true }]
   }],
-  "volumes": [{ "name": "ca", "secret": { "secretName": "postgres-server-ca", "defaultMode": 292 } }]
+  "volumes": [{ "name": "ca", "secret": { "secretName": "postgres-server-trust", "defaultMode": 292 } }]
 } }
 JSON
 )"

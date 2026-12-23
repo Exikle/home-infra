@@ -150,7 +150,7 @@ onto shared Postgres. Read both. This is what they set today:
   `postgres-<owner>-auth`, `DatabaseRole/postgres-<owner>` (`password.mode: secret`) and
   `Database/postgres-<db>`. All three are in the `database` namespace, not in the namespace of the app.
 - Its patch targets a `HelmRelease` only. It adds three ksgate
-  scheduling gates and mounts the `postgres-server-ca` Secret at
+  scheduling gates and mounts the `postgres-server-trust` Secret at
   `/var/run/secrets/postgres-server-ca`. It skips a HelmRelease that carries the annotation
   `postgres.dcunha.io/skip-patch`.
 
@@ -173,7 +173,7 @@ Then audit the app:
     `check-postgres` task tests the `url` key only, so it cannot prove that the app picked the
     right key.
 
-3. Does the pod mount the server CA? `verify-full` needs `postgres-server-ca` at
+3. Does the pod mount the server CA? `verify-full` needs `postgres-server-trust` at
    `/var/run/secrets/postgres-server-ca`. The patch adds the mount to a HelmRelease. An app that is
    a custom resource, or a HelmRelease with `postgres.dcunha.io/skip-patch`, must declare its own
    mount (`postgres-dragonfly.md` § CR-based apps get the Database CR, but not the pod patch). If

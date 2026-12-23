@@ -62,7 +62,7 @@ The test passes when `restartCount` on both bridges does not change after Postgr
   `certificates.replicationTLSSecret` against `clientCASecret`, because replication is one more
   `clientcert=verify-full` client connection. Only `serverTLSSecret` verifies against
   `serverCASecret`. For this reason, `cluster/certificate.yaml` issues `postgres-replication-cert`
-  from the `postgres-client-ca` ClusterIssuer, while `serverCASecret` is `root-ca`. If you get it
+  from the `postgres-client-ca` ClusterIssuer, and `clientCASecret` is `postgres-replication-cert`. If you get it
   backwards, the configuration looks correct but never connects.
 - CNPG does not watch a cert-manager secret that it only references. It runs `setupPostgresPKI`
   again on a change to the Cluster spec, or on its own resync interval. It does not run it when the

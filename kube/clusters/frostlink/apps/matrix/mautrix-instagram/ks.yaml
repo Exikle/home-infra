@@ -23,5 +23,4 @@ spec:
   postBuild:
     substitute:
       APP: mautrix-instagram
-      POSTGRES_CA: root-ca
   wait: false

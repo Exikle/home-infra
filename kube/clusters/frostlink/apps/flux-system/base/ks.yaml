@@ -64,7 +64,6 @@ spec:
           path: /spec/postBuild/substitute
           value:
             APP: apoci
-            POSTGRES_CA: root-ca
             KOPIUR_APP: apoci-data
             KOPIUR_CAPACITY: 20Gi
             KOPIUR_SCHEDULE: H */6 * * *

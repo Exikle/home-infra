@@ -39,8 +39,7 @@ Frostlink has one shared CNPG `Cluster/postgres-19` and one shared `Dragonfly`. 
 `.agents/references/database.md` has the Frostlink detail and wins over this section.
 
 - Onboarding is the same as Artemis: add `kube/components/postgres` to the app's `ks.yaml`
-  (`.agents/references/postgres-dragonfly.md` § Onboarding an app onto shared Postgres). On
-  Frostlink also set `POSTGRES_CA: root-ca`, the trust-manager bundle in every namespace.
+  (`.agents/references/postgres-dragonfly.md` § Onboarding an app onto shared Postgres).
 - Apps connect straight to `postgres-19-rw.database.svc:5432` with a password over TLS. There is
   no pooler and no client certificate. Read the DSN from the `<app>-postgres` Secret, not the
   ConfigMap. The password is generated in the cluster and stored nowhere else.

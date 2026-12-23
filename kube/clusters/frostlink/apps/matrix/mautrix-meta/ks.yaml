@@ -23,5 +23,4 @@ spec:
   postBuild:
     substitute:
       APP: mautrix-meta
-      POSTGRES_CA: root-ca
   wait: false

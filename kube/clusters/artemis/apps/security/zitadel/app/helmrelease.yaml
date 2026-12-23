@@ -35,7 +35,7 @@ spec:
       - name: postgres-server-ca
         secret:
           defaultMode: 0440
-          secretName: postgres-server-ca
+          secretName: postgres-server-trust
     gateway:
       httpRoute:
         enabled: true

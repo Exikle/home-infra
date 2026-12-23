@@ -64,7 +64,7 @@ spec:
       postgres-server-ca:
         type: secret
         defaultMode: 0440
-        name: postgres-server-ca
+        name: postgres-server-trust
         globalMounts:
           - path: /var/run/secrets/postgres-server-ca
       library:
