@@ -18,7 +18,7 @@ spec:
   values:
     controllerManager:
       leaderElection:
-        enabled: false
+        enabled: true
       replicaCount: 1
       resources:
         limits:
