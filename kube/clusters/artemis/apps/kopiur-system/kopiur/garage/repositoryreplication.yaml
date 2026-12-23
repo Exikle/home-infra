@@ -19,5 +19,6 @@ spec:
   sourceRef:
     kind: ClusterRepository
     name: atlas
+  suspend: true
   sync:
     parallel: 8

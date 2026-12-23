@@ -19,5 +19,6 @@ spec:
   sourceRef:
     kind: ClusterRepository
     name: r2
+  suspend: true
   sync:
     parallel: 8
