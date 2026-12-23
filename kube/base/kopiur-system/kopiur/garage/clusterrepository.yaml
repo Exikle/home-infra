@@ -20,6 +20,7 @@ spec:
     failurePolicy:
       activeDeadlineSeconds: 1800
   catalog:
+    adoption: Ignore
     retain:
       maxAgeDays: 30
       perIdentity: 10
