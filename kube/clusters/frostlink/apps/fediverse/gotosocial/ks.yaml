@@ -16,13 +16,12 @@ spec:
     name: gotosocial
   interval: 1h
   components:
-    - ../../../../components/kopiur-r2
-    - ../../../../components/kopiur-deep-verify
+    - ../../../../components/kopiur
+    - ../../../../../../components/kopiur-deep-verify
     - ../../../../../../components/postgres
   postBuild:
     substitute:
       APP: gotosocial
-      KOPIUR_APP: gotosocial
       KOPIUR_CAPACITY: 10Gi
       KOPIUR_DEEP_VERIFY_CAPACITY: 10Gi
   wait: false

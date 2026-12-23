@@ -16,9 +16,8 @@ spec:
     name: thelounge
   interval: 1h
   components:
-    - ../../../../components/kopiur/statefulset
+    - ../../../../components/kopiur
   postBuild:
     substitute:
       APP: *app
-      KOPIUR_SNAPSHOTCLASS: miroir
   wait: false
