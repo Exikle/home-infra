@@ -11,13 +11,24 @@ then go to these files:
 
 ## Storage Classes
 
-| Class          | Backing          | Modes | Binding                | Reclaim  | Notes                                     |
-| -------------- | ---------------- | ----- | ---------------------- | -------- | ----------------------------------------- |
-| `miroir`       | lvmthin + DRBD9  | RWO   | `WaitForFirstConsumer` | `Delete` | cluster default, 2 replicas               |
-| `miroir-local` | lvmthin, no DRBD | RWO   | `WaitForFirstConsumer` | `Delete` | 1 replica — kopiur caches, staging clones |
+| Class          | Backing          | Modes | Binding                | Reclaim  | Notes                                                    |
+| -------------- | ---------------- | ----- | ---------------------- | -------- | -------------------------------------------------------- |
+| `miroir`       | lvmthin + DRBD9  | RWO   | `WaitForFirstConsumer` | `Delete` | cluster default, 2 replicas                              |
+| `miroir-local` | lvmthin, no DRBD | RWO   | `WaitForFirstConsumer` | `Delete` | 1 replica — kopiur caches, staging clones, the CI caches |
 
 These two classes are all that exist (`kubectl get sc`). Rook-Ceph is gone. `AGENTS.md`
 § "What was deliberately removed" covers that, and it wins.
+
+### Caches go on `miroir-local`
+
+A cache that refills on its own does not need a second copy. On `miroir` it costs two copies in
+the small `nvme` pool. The Forgejo actions cache (`forgejo-runner-cache`) and the buildkit cache
+(`buildkit-cache`) moved to `miroir-local` for this reason
+([#3979](https://git.dcunha.io/Exikle/home-infra/issues/3979)). Their pods follow the one replica,
+because a `miroir-local` PV is pinned to its node. With `storageCapacity` on in the miroir chart,
+the scheduler sends a new claim only to a node whose pool has room. A StorageClass cannot change
+on a bound PVC, so the move gives each claim a new name (`suffix: cache`). Helm deletes the old
+`miroir` claim on upgrade, and the cache starts empty.
 
 There is no RWX StorageClass. An app that needs RWX has nothing to ask for, so use the NFS mount
 below.

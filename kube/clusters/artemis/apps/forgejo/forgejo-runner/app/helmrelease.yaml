@@ -103,7 +103,8 @@ spec:
       cache:
         accessMode: ReadWriteOnce
         size: 64Gi
-        storageClass: miroir
+        storageClass: miroir-local
+        suffix: cache
         advancedMounts:
           runner:
             app:

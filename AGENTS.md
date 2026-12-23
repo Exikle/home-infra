@@ -173,7 +173,7 @@ symlinks, the `@` imports and this index.
 
 - (Artemis) Rook-Ceph, removed in `b9008ac55`. There is no `ceph-block`, no CephFS and no
   CephCluster CRD. The only StorageClasses are `miroir` (the default, 2 replicas, use this one)
-  and `miroir-local` (1 replica, only for kopiur caches and staging clones). Both are RWO, and
+  and `miroir-local` (1 replica, only for caches and staging clones). Both are RWO, and
   neither offers RWX. App data on `miroir-local` is unreplicated. Frostlink has one StorageClass,
   `openebs-zfs`, the default.
 - Dedicated per-app Postgres. immich was the last one, and it moved into the shared cluster on
