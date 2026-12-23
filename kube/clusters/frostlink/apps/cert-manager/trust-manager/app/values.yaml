@@ -1,4 +1,6 @@
+---
 secretTargets:
   authorizedSecrets:
     - postgres-client-ca
+    - postgres-server-trust
     - root-ca

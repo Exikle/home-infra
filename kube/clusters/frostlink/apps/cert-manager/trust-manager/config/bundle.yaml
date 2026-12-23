@@ -4,6 +4,8 @@ apiVersion: trust.cert-manager.io/v1alpha1
 kind: Bundle
 metadata:
   name: postgres-client-ca
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   sources:
     - secret:

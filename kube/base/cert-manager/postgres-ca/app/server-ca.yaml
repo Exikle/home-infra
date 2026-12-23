@@ -21,6 +21,9 @@ spec:
         - postgres-r
         - postgres-ro
         - postgres-rw
+        - postgres-19-r
+        - postgres-19-ro
+        - postgres-19-rw
   privateKey:
     algorithm: ECDSA
     encoding: PKCS8

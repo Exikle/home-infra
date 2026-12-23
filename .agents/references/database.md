@@ -84,7 +84,7 @@ The test passes when `restartCount` on both bridges does not change after Postgr
 - The server CA carries `nameConstraints`. Apps dial `postgres-19-rw.database.svc`, covered by
   `.database.svc`; the short `-r`, `-ro` and `-rw` names are listed for in-cluster tools. A new
   Cluster name needs its short names added in
-  `kube/clusters/frostlink/apps/cert-manager/postgres-ca/app/kustomization.yaml`.
+  `kube/base/cert-manager/postgres-ca/app/server-ca.yaml`.
 - `spec.monitoring.enablePodMonitor` is deprecated in the CNPG API itself
   (`kubectl explain cluster.spec.monitoring.enablePodMonitor --context frostlink`). The
   `PodMonitor` is written by hand in `kube/base/database/postgres/cluster/podmonitor.yaml`. Do not

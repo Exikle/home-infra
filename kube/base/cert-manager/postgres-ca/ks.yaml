@@ -9,11 +9,12 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/${CLUSTER}/apps/cert-manager/postgres-ca/app
+  path: ./kube/base/cert-manager/postgres-ca/app
   prune: true
   sourceRef:
-    kind: ExternalArtifact
-    name: postgres-ca
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
   interval: 1h
   dependsOn:
     - name: issuers
