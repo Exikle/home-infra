@@ -16,11 +16,10 @@ spec:
     name: continuwuity
   interval: 1h
   components:
-    - ../../../../components/kopiur-r2
+    - ../../../../components/kopiur
   postBuild:
     substitute:
       APP: continuwuity
-      KOPIUR_APP: continuwuity
       KOPIUR_CAPACITY: 10Gi
   wait: false
   healthChecks:
