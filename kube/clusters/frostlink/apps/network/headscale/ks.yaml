@@ -18,8 +18,6 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      KOPIUR_APP: *app
-      KOPIUR_CACHE_CAPACITY: 1Gi
       KOPIUR_CAPACITY: 1Gi
       KOPIUR_DEEP_VERIFY_CAPACITY: 1Gi
   wait: false
