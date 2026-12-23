@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kopiur.home-operations.com/repositoryreplication_v1alpha1.json
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: RepositoryReplication
+metadata:
+  name: atlas-to-garage
+spec:
+  destination:
+    s3:
+      auth:
+        secretRef:
+          name: kopiur-garage-secret
+      bucket: artemis-kopiur
+      endpoint: garage.dcunha.io
+      region: garage
+  schedule:
+    cron: H 5 * * *
+    jitter: 30m
+  sourceRef:
+    kind: ClusterRepository
+    name: atlas
+  sync:
+    parallel: 8
