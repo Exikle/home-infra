@@ -52,12 +52,11 @@ spec:
     name: paperless
   interval: 1h
   components:
-    - ../../../../components/kopiur/statefulset
+    - ../../../../components/kopiur
     - ../../../../../../components/postgres
     - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: paperless
-      KOPIUR_SNAPSHOTCLASS: miroir
       OIDC_CALLBACKS: /accounts/oidc/sso/login/callback/
   wait: false

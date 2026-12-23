@@ -17,13 +17,12 @@ spec:
   interval: 1h
   components:
     - ../../../../components/zeroscaler
-    - ../../../../components/kopiur/statefulset
+    - ../../../../components/kopiur
     - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: *app
       CONTROLLER: StatefulSet
-      KOPIUR_SNAPSHOTCLASS: miroir
       OIDC_CALLBACKS: /login/oauth2/code/sso
       OIDC_GROUPS: app-users
   wait: false

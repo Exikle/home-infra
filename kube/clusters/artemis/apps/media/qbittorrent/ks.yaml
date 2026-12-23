@@ -17,10 +17,9 @@ spec:
   interval: 1h
   components:
     - ../../../../components/zeroscaler
-    - ../../../../components/kopiur/statefulset
+    - ../../../../components/kopiur
   postBuild:
     substitute:
       APP: *app
       CONTROLLER: StatefulSet
-      KOPIUR_SNAPSHOTCLASS: miroir
   wait: false

@@ -16,10 +16,9 @@ spec:
     name: seerr
   interval: 1h
   components:
-    - ../../../../components/kopiur/statefulset
+    - ../../../../components/kopiur
     - ../../../../../../components/postgres
   postBuild:
     substitute:
       APP: *app
-      KOPIUR_SNAPSHOTCLASS: miroir
   wait: false

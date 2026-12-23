@@ -18,7 +18,7 @@ spec:
   retryInterval: 1m
   components:
     - ../../../../components/zeroscaler
-    - ../../../../components/kopiur/statefulset
+    - ../../../../components/kopiur
     - ../../../../components/oidc/app
   postBuild:
     substitute:
@@ -26,7 +26,6 @@ spec:
       CONTROLLER: StatefulSet
       KOPIUR_PGID: "100"
       KOPIUR_PUID: "99"
-      KOPIUR_SNAPSHOTCLASS: miroir
       OIDC_CALLBACKS: /api/auth/oidc/callback
       OIDC_GROUPS: app-admin;app-users
   wait: false

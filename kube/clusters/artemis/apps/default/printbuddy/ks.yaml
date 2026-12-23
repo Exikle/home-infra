@@ -16,7 +16,7 @@ spec:
     name: printbuddy
   interval: 1h
   components:
-    - ../../../../components/kopiur/statefulset
+    - ../../../../components/kopiur
     - ../../../../components/oidc/app
   postBuild:
     substitute:

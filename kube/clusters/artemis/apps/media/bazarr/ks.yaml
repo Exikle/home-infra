@@ -17,14 +17,13 @@ spec:
   interval: 1h
   components:
     - ../../../../components/zeroscaler
-    - ../../../../components/kopiur/statefulset
+    - ../../../../components/kopiur
     - ../../../../../../components/postgres
     - ../../../../components/oidc/app
   postBuild:
     substitute:
       APP: *app
       CONTROLLER: StatefulSet
-      KOPIUR_SNAPSHOTCLASS: miroir
       OIDC_GATEWAY: "true"
       OIDC_GROUPS: app-admin;app-ops
       OIDC_ID_KEY: client-id
