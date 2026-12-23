@@ -68,3 +68,4 @@ spec:
       minDuration: 6h
   scheduleDefaults:
     timezone: America/Toronto
+  suspend: true

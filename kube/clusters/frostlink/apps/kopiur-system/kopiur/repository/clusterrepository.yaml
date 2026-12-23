@@ -46,3 +46,4 @@ spec:
     ttlSecondsAfterFinished: 300
   scheduleDefaults:
     timezone: America/Toronto
+  suspend: true
