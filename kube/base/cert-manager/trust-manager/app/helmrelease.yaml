@@ -15,10 +15,8 @@ spec:
         tag: v0.26.0
       url: oci://quay.io/jetstack/charts/trust-manager
   interval: 1h
-  valuesFrom:
-    - kind: ConfigMap
-      name: trust-manager-values
-      optional: true
   values:
     secretTargets:
       enabled: true
+      authorizedSecrets:
+        - postgres-server-trust

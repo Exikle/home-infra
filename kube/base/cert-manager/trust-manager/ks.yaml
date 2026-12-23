@@ -9,11 +9,12 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/${CLUSTER}/apps/cert-manager/trust-manager/app
+  path: ./kube/base/cert-manager/trust-manager/app
   prune: true
   sourceRef:
-    kind: ExternalArtifact
-    name: trust-manager
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
   interval: 1h
   dependsOn:
     - name: cert-manager
@@ -26,11 +27,12 @@ metadata:
   name: trust-manager-config
 spec:
   targetNamespace: cert-manager
-  path: ./kube/clusters/${CLUSTER}/apps/cert-manager/trust-manager/config
+  path: ./kube/base/cert-manager/trust-manager/config
   prune: true
   sourceRef:
-    kind: ExternalArtifact
-    name: trust-manager
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
   interval: 1h
   dependsOn:
     - name: trust-manager
