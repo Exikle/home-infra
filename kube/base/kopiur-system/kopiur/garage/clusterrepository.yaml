@@ -20,10 +20,9 @@ spec:
     failurePolicy:
       activeDeadlineSeconds: 1800
   catalog:
-    adoption: Ignore
     retain:
       maxAgeDays: 30
-      perIdentity: 0
+      perIdentity: 10
   concurrency:
     maxConcurrentJobs: 3
   create:
@@ -43,7 +42,6 @@ spec:
     hostnameExpr: namespace
     usernameExpr: policyName
   maintenance:
-    enabled: false
     failurePolicy:
       activeDeadlineSeconds: 3600
     mover:
@@ -59,7 +57,6 @@ spec:
       quick:
         cron: 0 * * * *
         jitter: 10m
-  mode: ReadOnly
   moverDefaults:
     cache:
       contentCacheSizeMb: 2000
@@ -72,5 +69,8 @@ spec:
       runAsUser: 1000
       runAsGroup: 1000
     ttlSecondsAfterFinished: 300
+  parameters:
+    epoch:
+      minDuration: 6h
   scheduleDefaults:
     timezone: America/Toronto

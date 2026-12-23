@@ -58,7 +58,7 @@ spec:
         - op: replace
           path: /spec/components
           value:
-            - ../../../../components/kopiur
+            - ../../../../components/kopiur-r2
             - ../../../../../../components/postgres
         - op: replace
           path: /spec/postBuild/substitute
@@ -75,7 +75,7 @@ spec:
         - op: add
           path: /spec/components
           value:
-            - ../../../../components/kopiur
+            - ../../../../components/kopiur-r2
         - op: add
           path: /spec/postBuild
           value:

@@ -1,0 +1,58 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kopiur.home-operations.com/snapshotpolicy_v1alpha1.json
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: ${APP}
+spec:
+  compression:
+    compressor: zstd
+    neverCompress:
+      - "*.7z"
+      - "*.avif"
+      - "*.bz2"
+      - "*.gif"
+      - "*.gz"
+      - "*.jpeg"
+      - "*.jpg"
+      - "*.mkv"
+      - "*.mp3"
+      - "*.mp4"
+      - "*.png"
+      - "*.webm"
+      - "*.webp"
+      - "*.xz"
+      - "*.zst"
+  credentialProjection:
+    enabled: true
+  mover:
+    podSecurityContext:
+      fsGroup: ${KOPIUR_PGID:=1000}
+      fsGroupChangePolicy: OnRootMismatch
+    securityContext:
+      runAsUser: ${KOPIUR_PUID:=1000}
+      runAsGroup: ${KOPIUR_PGID:=1000}
+  preflight:
+    checks:
+      - name: backend-reachable
+        expr: repository.backendReachable
+        message: Backend is unreachable; holding the backup rather than spawning a mover that cannot connect.
+    timeout: 30m
+  repository:
+    kind: ClusterRepository
+    name: garage
+  retention:
+    keepLatest: ${KOPIUR_KEEP_LATEST:=5}
+    keepHourly: ${KOPIUR_KEEP_HOURLY:=24}
+    keepDaily: ${KOPIUR_KEEP_DAILY:=30}
+    keepWeekly: ${KOPIUR_KEEP_WEEKLY:=8}
+    keepMonthly: ${KOPIUR_KEEP_MONTHLY:=6}
+  sources:
+    - pvc:
+        name: ${KOPIUR_CLAIM:=config}-${APP}-0
+      sourcePathOverride: /pvc/${APP}
+  verification:
+    quick:
+      schedule:
+        cron: H 4 * * 0
+        jitter: 30m

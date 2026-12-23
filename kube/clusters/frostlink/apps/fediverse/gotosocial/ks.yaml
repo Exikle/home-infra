@@ -16,7 +16,7 @@ spec:
     name: gotosocial
   interval: 1h
   components:
-    - ../../../../components/kopiur
+    - ../../../../components/kopiur-r2
     - ../../../../components/kopiur-deep-verify
     - ../../../../../../components/postgres
   postBuild:
