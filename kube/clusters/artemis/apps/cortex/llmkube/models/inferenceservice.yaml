@@ -5,6 +5,15 @@ kind: InferenceService
 metadata:
   name: gte-reranker
 spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: node.kubernetes.io/gpu-tier
+                operator: NotIn
+                values:
+                  - arc
   batchSize: 2048
   contextSize: 4096
   endpoint:
