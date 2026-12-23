@@ -31,9 +31,8 @@ clusters. Two things differ:
   new one. Because of `WaitForFirstConsumer`, that needs the workload scaled back up. On Artemis,
   the task restores in place into the existing PVC, with the app at 0 (`storage.md` § Binding mode
   decides how a restore is driven).
-- How the pods reach the repository secret. Frostlink uses `credentialProjection` from
-  `kopiur-system`. Artemis uses a `kopiur/secret` component per namespace. The substitute variable
-  is `${KOPIUR_APP}` here and `${APP}` on Artemis (§ Component template).
+- Where the PVC comes from. Here the component makes it (`kube/components/kopiur/pvc/`). On
+  Artemis it is a StatefulSet claim template (`kopiur.md` § Backing up an app).
 
 On Frostlink, deleting a volume also has two layers. A `ZFSVolume` CR in `openebs-system` stays
 after you remove the PV. You must delete it separately (§ Always retain the old volume first).
@@ -45,13 +44,20 @@ it for snapshot-based backups.
 
 ## Backups via Kopiur
 
-Kopiur runs in `kopiur-system`. It snapshots PVCs through ZFS and pushes them to Cloudflare R2
-(`ClusterRepository: r2`).
+Kopiur runs in `kopiur-system`. It snapshots PVCs through ZFS and pushes them to Garage on atlas
+(`ClusterRepository: garage`, bucket `frostlink-kopiur`), reached through towonel. `kopiur.md`
+covers the shared component, the repository and the semantics, and it wins. This section covers
+only what is specific to Frostlink.
+
+The old `ClusterRepository/r2` (Cloudflare R2) is suspended, not deleted. Its `Snapshot` CRs are set
+to `deletionPolicy: Retain` (`kopiur.md` § A suspended repository still loses snapshots). It holds
+the only full copy of Frostlink's history before 2026-12-23 (`kopiur.md` § Catalog adoption pruned Frostlink's
+copied history), and it is the rebuild path until an off-site copy of `garage` exists (#3994).
 
 ### Component template
 
-All stateful apps use the shared component at `kube/clusters/frostlink/components/kopiur/`. Add it
-to `ks.yaml`:
+Apps list the cluster wrapper `kube/clusters/frostlink/components/kopiur/` in `ks.yaml` (or in
+`app/kustomization.yaml` for headscale and towonel):
 
 ```yaml
 spec:
@@ -59,54 +65,30 @@ spec:
         - ../../../../components/kopiur
 ```
 
-Then set `KOPIUR_APP` in `postBuild.substitute`. To see the other variables and their defaults, run
-`grep -rn 'KOPIUR_' kube/clusters/frostlink/components/kopiur`. They cover capacity, storage class,
-snapshot class, cache, schedule and retention. `KOPIUR_APP` names every Kopiur resource: PVC,
-SnapshotPolicy, SnapshotSchedule and Restore.
+Then set `APP` in `postBuild.substitute`. `APP` names every kopiur resource: PVC, SnapshotPolicy,
+SnapshotSchedule and Restore. The wrapper adds `kube/components/kopiur/pvc/` to the shared core,
+so the component creates 4 resources. To see the other variables and their defaults, run
+`grep -rn 'KOPIUR_' kube/components/kopiur`.
 
-The variable is `KOPIUR_APP`, not `APP`. Every resource in `components/kopiur/` interpolates
-`${KOPIUR_APP}` with no default. If an app substitutes `APP` instead, the render keeps the literal
-`${KOPIUR_APP}` in the names. The Kustomization then fails on the invalid resource name. The
-equivalent component on Artemis uses plain `${APP}`. So if you copy a `postBuild.substitute` block
-between the two clusters, exactly this one line is wrong.
+When the PVC name differs from the app name, `APP` is the PVC name. apoci sets `APP: apoci-data`
+and `PG_APP: apoci`. vm-single sets `APP: server-volume-victoria-metrics-server-0`.
 
-The component creates 4 resources: `PersistentVolumeClaim`, `SnapshotPolicy`, `SnapshotSchedule`
-and `Restore`.
+The mover uid is pinned, not inherited. Most apps use the default 1000. vm-single sets
+`KOPIUR_PUID`/`KOPIUR_PGID` `"65532"`, and towonel `"10001"`. apoci is 1000 even though its pod
+`fsGroup` is 999; read the real ownership of the data before you pin a uid.
 
-Three behaviours the component enables that nothing else documents:
-
-- `credentialProjection.enabled: true` is set on both the `SnapshotPolicy` and the `Restore`.
-  `credentialProjection.allowed: true` on `ClusterRepository/r2` matches it. The repository Secret
-  lives in `kopiur-system`. Projection lets a mover in `fediverse` or `matrix` read that Secret. No
-  namespace needs its own copy. If you disable projection on Frostlink, every backed-up namespace
-  needs its own copy of the R2 secret.
-- A `preflight` check named `backend-reachable` (`expr: repository.backendReachable`,
-  `timeout: 30m`). It holds back the mover only when the health probe positively observed that R2
-  is unreachable. `backendReachable` is true when the probe is disabled or has no evidence. So the
-  check fails open. Its purpose is to hold a backup during a short R2 outage, rather than mark the
-  backup `Failed`. That is why the timeout is long.
-- Weekly quick verification: `verification.quick.schedule: H 4 * * 0`, jitter 30m. The time zone
-  comes from the `scheduleDefaults` of the repository. This is a verification at the blob level,
-  not a restore drill. It shows in the `LAST-VERIFIED` column of
-  `kubectl get snapshotpolicy -A --context frostlink`. If `LAST-VERIFIED` is older than about 8
-  days, verification is not running, even if backups are.
-- Monthly deep verify: the optional `kube/clusters/frostlink/components/kopiur-deep-verify` layer
-  (`H 5 1 * *`, jitter 1h). It uses a scratch PVC sized by `KOPIUR_DEEP_VERIFY_CAPACITY`, default
-  `5Gi`. Deep verify is a real restore into scratch space. So it is the only check that proves the
-  data comes back. It is also the only check that costs CPU and disk. To list the apps that use it,
-  run `grep -rln components/kopiur-deep-verify kube/clusters/frostlink/apps`.
+`credentialProjection`, the `backend-reachable` preflight and the weekly quick verification come
+from the shared core (`kopiur.md` § The component). Monthly deep verify is the shared
+`kube/components/kopiur-deep-verify/` add-on. It is a real restore into scratch space, so it is the
+only check that proves the data comes back. To list the apps that use it, run
+`grep -rln components/kopiur-deep-verify kube/clusters/frostlink/apps`.
 
 ### Schedule and retention
 
-The component defaults are:
-
-- Hourly snapshots (`H * * * *`, 2m jitter).
-- Retention: 3 latest, 24 hourly, 7 daily, 4 weekly, 3 monthly.
-- `copyMethod: Snapshot`. This takes ZFS snapshots, not full copies. `Direct` is wrong, because
-  openebs-zfs cannot remount a live volume.
-
-Artemis keeps a different, longer retention, because it writes to NFS and not to a metered R2
-bucket. The two are different on purpose. Do not align them.
+The schedule and retention are the shared defaults (`kopiur.md` § The component): hourly, and
+5/24/30/8/6. Frostlink used shorter retention while it wrote to metered R2; Garage is not metered,
+so both clusters now use the same values. `copyMethod: Snapshot` takes ZFS snapshots, not full
+copies. `Direct` is wrong, because openebs-zfs cannot remount a live volume.
 
 To list the fleet, run `kubectl get snapshotpolicy -A --context frostlink`. The Headscale policy
 matters more than its size suggests. If its restore comes back empty, every device must register
@@ -115,16 +97,18 @@ again (`oci-rebuild.md`).
 You can override the cadence and the retention per app in `postBuild.substitute`
 (`KOPIUR_SCHEDULE`, `KOPIUR_KEEP_LATEST/HOURLY/DAILY/WEEKLY/MONTHLY`). The current overrides:
 
-| App         | Schedule               | Why                                                                                                                                                                                                                         |
-| ----------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vm-single` | `H 3 * * *`, 1/0/7/0/0 | The TSDB of VictoriaMetrics rewrites its parts all the time. Hourly snapshots deduplicated badly and caused most of the churn in the R2 repository. Metrics are the easiest data here to rebuild. Daily, 7 deep, is enough. |
-| `apoci`     | `H */6 * * *`          | Registry blobs are content-addressed and in practice never change. Hourly gave almost nothing more than 6-hourly. Retention stays at the component default (about 30 restore points).                                       |
+| App         | Schedule               | Why                                                                                                                                                                                                                      |
+| ----------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vm-single` | `H 3 * * *`, 1/0/7/0/0 | The TSDB of VictoriaMetrics rewrites its parts all the time. Hourly snapshots deduplicated badly and caused most of the churn in the repository. Metrics are the easiest data here to rebuild. Daily, 7 deep, is enough. |
+| `apoci`     | `H */6 * * *`          | Registry blobs are content-addressed and in practice never change. Hourly gave almost nothing more than 6-hourly. Retention stays at the component default (about 30 restore points).                                    |
 
 If you change a `KOPIUR_SCHEDULE`, read § Backup staleness alerting is per-policy.
 
 ### The R2 credential key is unrecoverable if repointed — read before editing
 
-`kube/clusters/frostlink/apps/kopiur-system/kopiur/repository/externalsecret.yaml` pulls
+The `garage` repository uses the same password as `r2`. The patch in
+`kube/clusters/frostlink/apps/kopiur-system/kopiur/garage/kustomization.yaml` and
+`kube/clusters/frostlink/apps/kopiur-system/kopiur/repository/externalsecret.yaml` both pull
 `KOPIA_PASSWORD` from the 1Password item `kopiur-frostlink`. The `-frostlink` suffix is
 load-bearing. The item named only `kopiur` belongs to Artemis. If you point this key at the wrong
 item, it syncs with no error. It fails only later, at connect time, with
@@ -151,32 +135,20 @@ the bucket, but only a small part of its bytes. `data.compression` is `gzip`. Th
 
 ### Known quirks
 
-- The two CRs get their mover UID from different places, and you cannot swap them.
-  `SnapshotPolicy` uses `inheritSecurityContextFrom: pvcConsumer: {}`. It takes the UID from the pod
-  that uses the PVC at that time. During a backup, that pod is the running app. `Restore` uses
-  `inheritSecurityContextFrom: snapshot: {}`. It replays the UID and GID recorded on the backup
-  snapshot, so it needs no live pod. That is the reason for the difference. During a restore, the
-  PVC is often unbound, and no consumer exists to read a UID from. Both settings are already in the
-  component template. `pvcConsumer` is for backup only. The webhook rejects it on a `Restore`.
-  `workloadSelector` works on both, but you do not need it. Use it only when a snapshot is older
-  than the change that started to record the UID. If you get this wrong, the restored tree is
-  written as uid 1000, and the app cannot open its own data.
-- `inheritSecurityContextFrom` sees only a UID that the pod spec pins. The field documentation of
-  the CRD says this: a UID that comes from the `USER` line of the image is not in the pod spec, so
-  it cannot be inherited. The mover then runs as the UID of its own image, with no warning. Set
-  `securityContext` or `podSecurityContext` next to it. They override field by field, and they are
-  the fallback when no workload pod resolves.
-- Never leave the mover cache at the Kopiur default of 1Mi. It fails with "disk quota exceeded".
-  The component template defaults to 2Gi. Apps with little data run well on 1Gi (towonel and
-  headscale override `KOPIUR_CACHE_CAPACITY: 1Gi`). If a large app hits the quota error, size the
-  cache up, not down.
+- The mover uid is pinned in the component (`KOPIUR_PUID`/`KOPIUR_PGID`), on both the
+  `SnapshotPolicy` and the `Restore`. Frostlink used `inheritSecurityContextFrom` until
+  2026-12-23. Inheritance sees only a uid that the pod spec pins, not one from the `USER` line of
+  the image, and the mover then silently runs as its own image uid. If you get the uid wrong, the
+  restored tree is written as the wrong owner, and the app cannot open its own data.
+- The mover cache is an `emptyDir` (`mode: Ephemeral`, no capacity), with the budgets from
+  `moverDefaults` on `garage`. `KOPIUR_CACHE_CAPACITY` no longer exists.
 - There is no `kustomize.toolkit.fluxcd.io/ssa` annotation on the PVC or the Restore. Flux applies
   them normally. A rendered PVC that matches the bound one is a no-op. `ssa: ignore` skips the
   apply completely. Flux then cannot create these resources on a fresh cluster, or recreate them
   for a restore. Do not add the annotation again. § No `ssa:` annotation gives the prerequisite that
   makes it safe to run with no annotation.
 - Restore PVC on first deploy. The PVC uses `dataSourceRef` to point at the `Restore` CRD. Kopiur
-  fills it from R2 when a pod claims it. `onMissingSnapshot: Continue` means that a missing
+  fills it from Garage when a pod claims it. `onMissingSnapshot: Continue` means that a missing
   snapshot does not stop PVC creation. That is exactly why a stale `Restore` CR can give back an
   empty volume and report success. See the Restore section.
 - The populator acts only on an UNBOUND claim. After the PVC is bound, the Restore reports
@@ -185,7 +157,8 @@ the bucket, but only a small part of its bytes. `data.compression` is `gzip`. Th
   ever restored. You must delete the PVC so that it is created again unbound, with its
   `dataSourceRef`. `mise run //kube/clusters/frostlink:restore-pvc` is the sequence that does this
   safely.
-- `ClusterRepository/r2` pins a few defaults on purpose:
+- `ClusterRepository/garage` pins a few defaults on purpose (shared with Artemis, `kopiur.md`
+  § The garage repository):
     - `deletionProtection.threshold: 10` holds external Snapshot deletions until the
       `kopiur.home-operations.com/allow-mass-deletion` annotation acknowledges them. This is the
       CRD default, kept visible.
@@ -203,7 +176,7 @@ add a snapshot offset as a 4th argument. The task contains every constraint belo
 reports success, it also makes sure that the restore actually came from a snapshot. Do not run the
 sequence by hand.
 
-Rough timing (measured 2026-08-18, single node to R2, apps of 0.4-3 GiB): about 1-2 minutes end to
+Rough timing (measured 2026-08-18, single node to R2, apps of 0.4-3 GiB; not measured against Garage yet): about 1-2 minutes end to
 end. About 16s of that is fixed overhead (prime PVC, Job scheduling, kopia connect). Workloads with
 many small files are slower than their size suggests. Do not estimate the time from the bytes.
 
@@ -330,8 +303,10 @@ must remove it too, or the space stays leaked. The task prints the exact command
 kopiur component creates. Without it, the chart makes its own claim from a StatefulSet
 `volumeClaimTemplate`.
 
-A `volumeClaimTemplate` PVC cannot carry `spec.dataSourceRef`. So Kopiur backs up a claim made from
-a template, but the populator can never restore it. The StatefulSet always recreates the claim from
+This chart's `volumeClaimTemplate` cannot carry `spec.dataSourceRef`. That is a limit of the
+victoria-metrics-single chart, not of Kubernetes: Artemis apps restore through a StatefulSet claim
+template with `dataSourceRef` (`kopiur.md` § Backing up an app). So Kopiur would back up a claim made
+from this chart's template, but the populator could never restore it. The StatefulSet always recreates the claim from
 its own template. When you set `existingClaim`, the chart drops `volumeClaimTemplates` completely
 and emits a plain `volumes[]` reference. To make sure of this, run
 `kubectl get sts victoria-metrics-server -n observability --context frostlink -o jsonpath='{.spec.volumeClaimTemplates}'`.
@@ -344,9 +319,8 @@ Two things to know before you change this:
   StatefulSet (orphaning its pods) and letting Helm recreate it. The PVC has no `ownerReferences`,
   so it survived that untouched.
 - The claim is still named `server-volume-victoria-metrics-server-0` on purpose. The kopia source
-  identity is `<namespace>-<KOPIUR_APP>@<namespace>:/pvc/<KOPIUR_APP>`. If you rename `KOPIUR_APP`,
-  a new snapshot lineage starts. The existing dailies in R2 are then orphaned, and nothing prunes
-  them.
+  identity is `<APP>@<namespace>:/pvc/<APP>`. If you rename `APP`, a new snapshot lineage starts.
+  The existing dailies are then orphaned, and nothing prunes them.
 
 ## Backup staleness alerting is per-policy
 

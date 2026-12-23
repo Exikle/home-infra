@@ -9,7 +9,7 @@ compatibility: Read-only. It uses plain `kubectl get` against the CNPG and kopiu
 This skill is a read-only check. It makes sure that CNPG database backups exist and that a
 recovery path is viable. It does not run a restore.
 
-Both clusters back up Postgres with the barman-cloud plugin to R2. The plugin keeps its backup
+Both clusters back up Postgres with the barman-cloud plugin to Garage on atlas. The plugin keeps its backup
 status on the `ObjectStore/garage-store` in `database`, not on the `Cluster`. On Frostlink, read
 `frostlink.md` in this folder first. Frostlink has no separate WAL volume, and it adds a
 deep-verify check. The steps below are for Artemis. Every `kubectl` command pins
@@ -84,7 +84,11 @@ kopiur backs up app PVCs. barman covers the CNPG data.
 kubectl get snapshotpolicy -A --context artemis
 kubectl get snapshot -n <namespace> --sort-by=.metadata.creationTimestamp --context artemis
 kubectl describe snapshotpolicy <app> -n <namespace> --context artemis
+kubectl get clusterrepository garage --context artemis
 ```
+
+Every policy must point at `garage`. `atlas` is suspended on purpose (`kopiur.md` § kopiur), so its
+`Ready=False/Suspended` is not a fault.
 
 Read the `SnapshotPolicy` status for a recent successful snapshot. Make sure that the newest
 `Snapshot` for the app completed. A policy with no recent Snapshot is the failure to catch.

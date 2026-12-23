@@ -1,54 +1,159 @@
 # Reference: kopiur — home-infra
 
-This file covers backups. It covers the kopiur operator, `ClusterRepository/atlas` on NFS, the
-component defaults, the mover uid, the cache budgets, how restores behave, and the conditions that
-look broken but are not. It covers backup and restore only. The StorageClass and
-VolumeSnapshotClass that the movers use are in `storage.md`.
+This file covers backups on both clusters. It covers the kopiur operator, `ClusterRepository/garage`,
+the shared component and its defaults, the mover uid, the cache budgets, how restores behave, and
+the conditions that look broken but are not. It covers backup and restore only. The StorageClass and
+VolumeSnapshotClass that the movers use are in `storage.md` (Artemis) and `openebs-zfs.md`
+(Frostlink).
 
-Frostlink runs the same operator against a metered R2 bucket. Its doc is `openebs-zfs.md`
-§ Backups via Kopiur. § Where this differs from Artemis in that file lists the deliberate
-differences: the retention, the substitute var, and `usernameExpr`. Do not "align" the two
-clusters by copying the setting of one onto the other.
+Frostlink runs the same operator, the same component and the same repository shape. Its storage
+side (the component-made PVC, `WaitForFirstConsumer`, `restore-pvc` deleting the PVC) is in
+`openebs-zfs.md` § Backups via Kopiur, and that file wins on those points.
 
 ## kopiur
 
 VolSync is gone. `AGENTS.md` § "What was deliberately removed" is the home for that fact, and it
-wins. Every backed-up app uses kopiur against `ClusterRepository/atlas` (NFS
-`10.10.99.100:/mnt/atlas/Kopiur`). `grep -rln 'components/kopiur/statefulset' kube` lists
-them. The old VolSync kopia repo stays on the NAS at `atlas/VolsyncKopia` as a frozen historical
+wins. Every backed-up app on both clusters uses kopiur against `ClusterRepository/garage`: the
+bucket `${CLUSTER}-kopiur` on Garage on atlas, at `garage.dcunha.io` (`terraform.md` § Garage on
+atlas). `kubectl get snapshotpolicy -A` lists the backed-up apps on each cluster.
+`grep -rln 'components/kopiur$' kube/base kube/clusters/*/apps` lists the files that add the
+component. On Frostlink, `apps/flux-system/base/ks.yaml` patches it into apoci and vm-single. The move off the old repositories is
+#3994.
+
+The old repositories are suspended, not deleted (2026-12-23). Their data stays as a fallback until
+the user decides to delete it. Suspending a repository does not stop deletes from it, so every
+`Snapshot` CR that still points at one was patched to `deletionPolicy: Retain` the same day
+(§ A suspended repository still loses snapshots):
+
+- `ClusterRepository/atlas` (Artemis), NFS `10.10.99.100:/mnt/atlas/Kopiur`.
+- `ClusterRepository/r2` (Frostlink), Cloudflare R2. It is still the only full copy of Frostlink's
+  history before 2026-10-31 (§ Catalog adoption pruned Frostlink's copied history).
+
+A suspended repository reports `Ready=False/Suspended` for ever. So the `kopiur-repository`
+Kustomization that holds them has `wait: false`, and `kopiur-garage` depends on `kopiur`, not on
+`kopiur-repository`. Do not set `wait: true` back while either repository is suspended.
+
+The old VolSync kopia repo stays on the NAS at `atlas/VolsyncKopia` as a frozen historical
 fallback. To restore from it, you need a manual kopia client.
 
-These are the component defaults (`kube/clusters/artemis/components/kopiur/statefulset/`). No manifest
-states them in one place:
+### The component
 
-| Setting        | Default                                                | Override var                                              |
-| -------------- | ------------------------------------------------------ | --------------------------------------------------------- |
-| Schedule       | `H * * * *` (hourly)                                   | None. Edit the component or the app's `SnapshotSchedule`. |
-| Retention      | 5 latest / 24 hourly / 30 daily / 8 weekly / 6 monthly | None. Edit the component.                                 |
-| `copyMethod`   | `Snapshot` (VolumeSnapshot clone)                      | None                                                      |
-| Compression    | `zstd`                                                 | None                                                      |
-| Claim name     | `config`                                               | `KOPIUR_CLAIM`                                            |
-| Staging class  | `miroir-local`                                         | `KOPIUR_STAGING_STORAGECLASS`                             |
-| Snapshot class | `miroir`                                               | `KOPIUR_SNAPSHOTCLASS`                                    |
-| Mover uid/gid  | `1000` / `1000`                                        | `KOPIUR_PUID` / `KOPIUR_PGID`                             |
+`kube/components/kopiur/` is the shared core: `SnapshotPolicy`, `SnapshotSchedule` and `Restore`,
+all named `${APP}`. Each cluster has a thin wrapper at the same path,
+`kube/clusters/<cluster>/components/kopiur/`, so an app `ks.yaml` lists
+`../../../../components/kopiur` on both clusters. That is what lets the shared
+`kube/base/fediverse/apoci/ks.yaml` work unchanged.
 
-The size and the StorageClass of the app volume are not component settings. They live in the
-`volumeClaimTemplates` entry of the app (§ Backing up an app).
+- Artemis wrapper: adds `staging.storageClassName: miroir-local` and
+  `volumeSnapshotClassName: miroir`.
+- Frostlink wrapper: adds `kube/components/kopiur/pvc/`. That makes the `${APP}` PVC (with
+  `dataSourceRef` to the `Restore`) and points the policy source at it.
 
-The retention here is deeper than the retention of Frostlink on purpose. Frostlink keeps less,
-because R2 is metered (`openebs-zfs.md` § Schedule and retention).
+Optional add-on: `kube/components/kopiur-deep-verify/`, a monthly deep verify into a scratch PVC
+sized by `KOPIUR_DEEP_VERIFY_CAPACITY` (default `5Gi`). List it with
+`grep -rln components/kopiur-deep-verify kube`.
 
-The substitute var is `${APP}`, not `${KOPIUR_APP}`. The component of Frostlink uses
-`${KOPIUR_APP}`. The component of Artemis uses `${APP}`. `kube/components/postgres` also uses
-`${APP}` as its default (`${PG_APP:=${APP}}`). Set `PG_APP` only when the database name differs.
-If you copy a `postBuild.substitute` block between the two repos, a var silently stays
-unsubstituted.
+These are the defaults. No manifest states them in one place:
 
-The kopia source identity is `<policy>@<namespace>:/pvc/<pvc>`. The `identityDefaults` on
-`ClusterRepository/atlas` are `usernameExpr: policyName` and `hostnameExpr: namespace`. The
-`usernameExpr` of Frostlink is `namespace + '-' + policyName`. So identities are not portable
-between the two repositories. If you rename a policy, kopia starts a new snapshot lineage. The old
-lineage becomes an orphan, and nothing prunes it.
+| Setting       | Default                                                     | Override var                                     |
+| ------------- | ----------------------------------------------------------- | ------------------------------------------------ |
+| Schedule      | `H * * * *` (hourly, 2m jitter)                             | `KOPIUR_SCHEDULE`                                |
+| Retention     | 5 latest / 24 hourly / 30 daily / 8 weekly / 6 monthly      | `KOPIUR_KEEP_LATEST/HOURLY/DAILY/WEEKLY/MONTHLY` |
+| `copyMethod`  | `Snapshot` (VolumeSnapshot clone)                           | None                                             |
+| Compression   | `zstd`, with `neverCompress` for media and archive types    | None                                             |
+| Claim name    | `config` (Artemis source `${KOPIUR_CLAIM}-${APP}-0`)        | `KOPIUR_CLAIM`                                   |
+| Mover uid/gid | `1000` / `1000`                                             | `KOPIUR_PUID` / `KOPIUR_PGID`                    |
+| PVC size      | `5Gi` (Frostlink `pvc/` only)                               | `KOPIUR_CAPACITY`                                |
+| Verification  | weekly quick (`H 4 * * 0`)                                  | add `kopiur-deep-verify` for deep                |
+| Preflight     | hold the mover while `repository.backendReachable` is false | None                                             |
+
+On Artemis, the size and the StorageClass of the app volume are not component settings. They live
+in the `volumeClaimTemplates` entry of the app (§ Backing up an app).
+
+The substitute var is `${APP}` on both clusters. `kube/components/postgres` also uses `${APP}` as
+its default (`${PG_APP:=${APP}}`). Set `PG_APP` only when the database name differs. Frostlink
+apoci does this: `APP: apoci-data` names the kopiur objects after the existing PVC, and
+`PG_APP: apoci` keeps the database name.
+
+Both the `SnapshotPolicy` and the `Restore` set `credentialProjection.enabled: true`, and `garage`
+sets `credentialProjection.allowed: true`. The mover reads the repository Secret
+`kopiur-system/kopiur-garage-secret` through projection, so no app namespace holds a copy. The old
+per-namespace `components/kopiur/secret` is gone (2026-12-23).
+
+The kopia source identity is `<policy>@<namespace>:/pvc/<name>`. The `identityDefaults` on
+`garage` are `usernameExpr: policyName` and `hostnameExpr: namespace`, on both clusters. Frostlink
+used `namespace + '-' + policyName` on `r2`, and its history was renamed with
+`kopia snapshot move-history` in the Garage copy. If you rename a policy, kopia starts a new snapshot
+lineage. The old lineage becomes an orphan, and nothing prunes it. The webhook refuses an edit that
+changes the identity of a policy that already has snapshots, until the `SnapshotPolicy` carries the
+annotation `kopiur.home-operations.com/allow-identity-change` (any non-empty value).
+
+### The garage repository
+
+`kube/base/kopiur-system/kopiur/garage/` holds `ClusterRepository/garage` and the
+`kopiur-garage` ExternalSecret. The ExternalSecret builds `kopiur-garage-secret` from the
+1Password item `kopiur` (Artemis) or `kopiur-frostlink` (Frostlink, through a patch in
+`kube/clusters/frostlink/apps/kopiur-system/kopiur/garage/`). It maps `GARAGE_ACCESS_KEY_ID` and
+`GARAGE_SECRET_ACCESS_KEY` to `AWS_*`, and keeps `KOPIA_PASSWORD`. The password is the same one the
+old repositories used, because `sync-to` keeps the source format and password.
+`openebs-zfs.md` § The R2 credential key is unrecoverable if repointed applies to this password
+too.
+
+Settings that are on purpose:
+
+- `create.enabled: false`. The repositories were created by copying (`kopia repository sync-to`),
+  and `sync-to` refuses a destination that already holds a repository ("destination repository
+  contains incompatible data"). A repository that kopiur could create would block a future copy
+  into a wiped bucket.
+- `catalog.adoption: Ignore` (§ Catalog adoption pruned Frostlink's copied history).
+- `parameters.epoch.minDuration: 6h` and `health.indexBlobWarnThreshold: 4000` (§ `IndexBlobHealth`).
+- The maintenance owner is `kopiur@kopiur-clusterrepository-garage`. A manual kopia client that
+  runs `kopia maintenance` takes the owner. Set it back with
+  `kopia maintenance set --owner=kopiur@kopiur-clusterrepository-garage`, because kopiur does not take
+  over a lease that another owner holds.
+- `BackendTrafficPolicy/edge` (`kube/clusters/artemis/apps/network/envoy-gateway/app/envoy.yaml`)
+  limits each source IP on every `edge-gateway` route, `garage.dcunha.io` included. All of
+  Frostlink arrives from one IP, so a large Frostlink copy or maintenance is the one most likely to
+  hit it. Nothing has hit it so far.
+
+### A suspended repository still loses snapshots
+
+`spec.suspend: true` pauses new backups, maintenance and verification. It does not stop deletes.
+A `Snapshot` CR made against the old repository still counts toward its policy's GFS retention after
+the policy moves to a new repository. When it rolls off, kopiur runs a `snapdel-<repo>` Job against
+the suspended repository and deletes the real kopia snapshot. That ran hourly against `atlas` and
+`r2` until the CRs were patched.
+
+To keep a retired repository's history, set its `Snapshot` CRs to Retain before you move the
+policies:
+
+```bash
+kubectl get snapshot -A -o json \
+  | jq -r '.items[] | select(.status.resolved.repository.name=="<repo>") | "\(.metadata.namespace) \(.metadata.name)"' \
+  | while read -r ns name; do kubectl patch snapshot -n "$ns" "$name" --type merge -p '{"spec":{"deletionPolicy":"Retain"}}'; done
+```
+
+Retention still drops the CRs, but the kopia snapshots stay.
+
+### Catalog adoption pruned Frostlink's copied history
+
+With `catalog.adoption` unset, kopiur adopts every discovered snapshot whose identity matches a live
+`SnapshotPolicy`. It makes a `<policy>-adopted-*` `Snapshot` CR, and GFS retention then governs it.
+For history copied in with `sync-to`, that went wrong. On 2026-12-23, within minutes of each
+Frostlink policy switching to `garage`, retention pruned almost all the adopted copies and deleted
+the real kopia snapshots. The Garage repo went from 167 snapshots to 26. Each identity kept only
+the oldest copied snapshot (2026-10-31) and the new ones.
+
+The full history is still in the suspended `r2` repository. That is one reason not to delete `r2`
+yet.
+
+Artemis was not hit. Its catalog is `Capped` at 10 per identity (`catalog.retain`), its policies
+moved before the scan adopted anything, and `adoption: Ignore` landed in `4cd0a26ad` before it did.
+Artemis Garage history (back to 2026-08-31) has no `Snapshot` CR, so no policy prunes it. It ages
+out only by hand. The `garage-disc-*` CRs on Artemis (`kubectl get snapshot -A | grep -c garage-disc`)
+are discovered rows with `deletionPolicy: Retain`. Deleting them does not touch the repository.
+
+Do not set `adoption: Adopt` on `garage`.
 
 ### Retiring an app does not purge its backups
 
@@ -67,7 +172,7 @@ kubectl delete snapshots.kopiur.home-operations.com -n <ns> -l kopiur.home-opera
 
 That path honours `spec.deletionPolicy: Delete` and the
 `kopiur.home-operations.com/snapshot-cleanup` finalizer. The finalizer queues the repo-side
-`SnapshotDeleteBatch` job. The `MassDeletionHeld` breaker on `ClusterRepository/atlas` trips above
+`SnapshotDeleteBatch` job. The `MassDeletionHeld` breaker on `ClusterRepository/garage` trips above
 10 pending external destructive deletions. So you must delete a long lineage in batches.
 
 If a `Snapshot` CR stays in deletion, run
@@ -90,7 +195,7 @@ An app that kopiur backs up runs as a StatefulSet. Its `volumeClaimTemplates` en
 kopiur when the claim is created. This is the pattern of szinn/k8s-homelab and
 onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small example.
 
-- In the `ks.yaml`, add `../../../../components/kopiur/statefulset` to the components.
+- In the `ks.yaml`, add `../../../../components/kopiur` to the components.
 - In the HelmRelease, set the controller to `type: statefulset` with
   `statefulset.podManagementPolicy: Parallel`. Add a `volumeClaimTemplates` entry with `size`,
   `storageClass: miroir` and a `dataSourceRef` of `apiGroup: kopiur.home-operations.com`,
@@ -110,19 +215,15 @@ onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small examp
 - A zeroscaler app adds `CONTROLLER: StatefulSet` to the postBuild substitute.
 - A large restore needs `timeout: 30m` on the HelmRelease. The Helm default of 5m times out and
   rolls the release back. apoci has 5.5 GB.
-- Each backed-up namespace also needs `../../components/kopiur/secret` in its namespace
-  kustomization. The mover reads the repo password from its own namespace (`envFrom` is
-  namespace-local). So the Secret name is fixed and cannot be per-app.
 - Mover uid: it defaults to 1000. Override it with `KOPIUR_PUID` and `KOPIUR_PGID` only when
   something else owns the on-disk data of the app. Read the actual ownership. Never trust the
   `fsGroup` of the pod, because it misleads. apoci reported 999, but its data was 1000. With `copyMethod: Snapshot`, the source clone is mounted
   read-only, so the kubelet cannot chgrp it. A mismatched mover gets permission denied. The
   `fsGroup` of the mover also owns the cache PVC, and the mover must be able to write to it. To
   list the apps that override the uid, run `grep -rn KOPIUR_PUID kube/clusters/artemis/apps/`.
-- `kopiur-system` pulls in `components/kopiur/secret` too. The operator reads the repository
-  password to connect, and maintenance movers run in that namespace.
-  `kopiur-system/kopiur/repository/kustomization.yaml` pulls it in, not the namespace
-  kustomization. That way, `mise run //kube/clusters/artemis:apply-ks` can still test it.
+- The suspended `atlas` repository still reads `kopiur-system/kopiur-repository-secret`, which
+  `kopiur-system/kopiur/repository/kustomization.yaml` pulls in through
+  `components/kopiur/secret`. Remove both when `atlas` is deleted.
 - `restore.yaml` must mirror the mover identity of the SnapshotPolicy. If it does not, a restore
   writes files as 1000 whatever the uid of the app is, and the app cannot open its own data.
 - A `Restore` is one-shot and terminal by design. Upstream says: _"a Restore is one-shot — fix the
@@ -149,6 +250,23 @@ onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small examp
   bind an empty volume. The default is `Continue`. Create both the `Restore` and the PVC by hand.
   Do not let `apply-ks` create the claim.
 
+### Changing the component under a live app
+
+Every `Restore` render change needs the completed `Restore` deleted while the Kustomization is
+suspended, then applied. The recreated one reports `TargetAlreadyBound`. PVC specs and StatefulSet
+claim templates must not change.
+
+Do not rename or move a component folder in the same commit that repoints the apps, when a parent
+Kustomization patches `spec.components` into a child (Frostlink
+`apps/flux-system/base/ks.yaml` does this for apoci and vm-single). The child can reconcile the new
+artifact before the parent re-patches it, render with a path that no longer exists, and
+garbage-collect its PVC. On 2026-12-23 this left `fediverse/apoci-data` on Frostlink
+`Terminating`, held only by the running pod. It was recovered by setting the PV to `Retain`,
+scaling to 0, clearing the PV `claimRef` and binding a new PVC by `volumeName`. Flux then could not
+remove `spec.volumeName` (immutable), so that one field is owned by field manager
+`pv-rebind-3994`. Add the new path first and remove the old one in a later commit, and set the PVs
+to `Retain` before such a change.
+
 ### Moving an existing app onto the StatefulSet
 
 Use this procedure for an app that still has a standalone `<app>` PVC and an old `Restore`.
@@ -169,7 +287,7 @@ the change lands.
 
 ### The kopia web UI is deliberately removed (2026-08-09)
 
-`ClusterRepository/atlas` no longer sets `spec.server`. The standalone `httproute.yaml` for
+No ClusterRepository sets `spec.server`. The standalone `httproute.yaml` for
 `kopiur.dcunha.io` is deleted. Do not re-add it as a "missing" route. The operator creates the
 Service from `spec.server`, so the route exists only when the UI does.
 
@@ -180,7 +298,7 @@ To inspect the repository without the UI, use `kopiur status -n <ns>` and `kopiu
 
 ### Mover cache budgets — `contentCacheSizeMb` / `metadataCacheSizeMb` are mandatory
 
-Set them on `ClusterRepository/atlas`. If they are not set, the maintenance mover fills its cache
+Set them on the ClusterRepository. If they are not set, the maintenance mover fills its cache
 PVC, and every run fails with `no space left on device`.
 
 The kopia defaults are 5000 MB content plus 5000 MB metadata. So a 5Gi cache PVC cannot hold even
@@ -224,7 +342,7 @@ metadata. It is the only kopiur cache that survives between runs, so it is the o
 fill.
 
 An ephemeral cache is regenerable, and kopiur discards it every run anyway. It is equally safe to
-clear the persistent maintenance cache. Delete `kopiur-system/kopiur-cache-atlas` and let kopiur
+clear the persistent maintenance cache. Delete `kopiur-system/kopiur-cache-garage` and let kopiur
 recreate it.
 
 ### Mover placement is the scheduler's job, not kopiur's (2026-09-07)
@@ -271,6 +389,9 @@ The repository sets `spec.health.indexBlobWarnThreshold: 4000` (the default is 1
 backups are not failing. Read `SnapshotPolicy.status.lastSuccessfulSnapshot`. That is the signal
 that matters.
 
+Frostlink's Garage repo started above kopia's 1000 index-blob warning, carried over from `r2`. Watch
+it, and do not raise its threshold to hide it.
+
 Mechanism: kopia compacts index blobs only two epochs behind the current one. An epoch cannot close
 before `spec.parameters.epoch.minDuration` (`6h` here, and the kopia default is 24h). If the count
 really climbs, do these steps in order:
@@ -286,8 +407,8 @@ purpose:
 
 - `kopiur-webhook`. Its Validating/MutatingWebhookConfiguration stays registered. If you scale the
   webhook to 0, every kopiur CR write fails.
-- The `kopiur-repository` Kustomization. It keeps reconciling `ClusterRepository/atlas` on its own
-  1h interval. Its `dependsOn: [kopiur]` is for apply order only, so suspending the parent does
+- The `kopiur-repository` and `kopiur-garage` Kustomizations. They keep reconciling their
+  ClusterRepositories on their own 1h interval. Their `dependsOn: [kopiur]` is for apply order only, so suspending the parent does
   not suspend the child. It is harmless to reconcile that configuration while the controller is at
   0 replicas.
 

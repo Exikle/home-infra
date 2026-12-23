@@ -6,13 +6,13 @@ both clusters, and the `yaml-order` hook enforces it on both.
 Frostlink uses Kopiur in a different way:
 
 1. Use `../../../../components/kopiur` (no `/backup`).
-2. Set `KOPIUR_APP: *app` under `postBuild.substitute`.
+2. Set `APP: *app` under `postBuild.substitute`.
 3. Set `wait: false` and gate on `healthChecks`, as on Artemis (§ With kopiur backup).
 
-The component owns the PVC, so do not declare one. Every `KOPIUR_*` substitution except
-`KOPIUR_APP` has a default (`KOPIUR_CAPACITY` is `5Gi`). The defaults are in
-`kube/clusters/frostlink/components/kopiur/`. For a periodic full restore check, add
-`../../../../components/kopiur-deep-verify` and `KOPIUR_DEEP_VERIFY_CAPACITY`.
+The component owns the PVC, so do not declare one. Every `KOPIUR_*` substitution has a default
+(`KOPIUR_CAPACITY` is `5Gi`). The defaults are in `kube/components/kopiur/`. For a periodic full
+restore check, add `../../../../../../components/kopiur-deep-verify` and
+`KOPIUR_DEEP_VERIFY_CAPACITY`.
 
 ## Minimal (no persistence, no secrets)
 
@@ -51,7 +51,7 @@ Kustomization installs (`flux-patterns.md` § Key Rules, which wins).
 
 ```yaml
 components:
-    - ../../../../components/kopiur/statefulset
+    - ../../../../components/kopiur
 postBuild:
     substitute:
         APP: *app
@@ -105,7 +105,7 @@ spec:
         - name: onepassword-connect
           namespace: external-secrets
     components:
-        - ../../../../components/kopiur/statefulset
+        - ../../../../components/kopiur
     postBuild:
         substitute:
             APP: *app
@@ -118,13 +118,11 @@ spec:
 `${...}` references in its own files
 (`grep -rho '\${[A-Z_]*' kube/clusters/<cluster>/components/<name>`).
 `grep -rln 'components/<name>' kube/clusters/<cluster>/apps/` shows which apps use it, with a
-working example. `kopiur/statefulset` renders a `Restore`, a `SnapshotPolicy` and a
-`SnapshotSchedule`.
+working example. `kopiur` renders a `Restore`, a `SnapshotPolicy` and a `SnapshotSchedule`
+(`.agents/references/kopiur.md` § The component).
 
-Two components also need a component in the namespace `kustomization.yaml`:
-`kopiur/statefulset` needs `../../components/kopiur/secret` (`.agents/references/kopiur.md` § Backing up an app),
-and `kube/components/postgres` needs `../../../../components/postgres/roles` (`postgres-dragonfly.md`
-§ Onboarding an app onto shared Postgres).
+`kube/components/postgres` also needs `../../../../components/postgres/roles` in the namespace
+`kustomization.yaml` (`postgres-dragonfly.md` § Onboarding an app onto shared Postgres).
 
 Component paths are relative to `spec.path`, which is `<app>/app/`. Four `../` from there reaches
 `kube/clusters/<cluster>/components/`. A wrong count is the most common failure here. With three

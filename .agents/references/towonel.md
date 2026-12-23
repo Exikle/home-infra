@@ -106,20 +106,20 @@ and a second mount mounts the volume twice.
 
 ## kopiur movers need an explicit security context
 
-Both patches live in `kube/clusters/frostlink/apps/towonel/towonel/app/kustomization.yaml`. The
-component is pulled in _there_, not through `components:` in the Flux Kustomization. Patches in
-the app kustomization do not apply to resources that a Flux `spec.components` adds.
+The component is pulled in through `kube/clusters/frostlink/apps/towonel/towonel/app/kustomization.yaml`,
+not through `components:` in the Flux Kustomization. `ks.yaml` sets `KOPIUR_PUID` and
+`KOPIUR_PGID` to `"10001"`, the same as the chart, so both movers run as a plain non-root user.
 
-| Mover   | Component default                        | Why it fails                                                                                                                                           |
-| ------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Restore | `inheritSecurityContextFrom.snapshot`    | A first deploy has no recorded snapshot → `MissingRecordedIdentity`. The Restore holds, and the PVC never binds, because the Restore is its populator. |
-| Backup  | `inheritSecurityContextFrom.pvcConsumer` | It inherits `NET_BIND_SERVICE` from the edge. kopiur treats any added capability as a privileged mover and refuses it (`PrivilegedMoverNotPermitted`). |
+Do not go back to an inherited mover identity. The old component inherited it, and both movers
+failed:
 
-Both movers are patched to a plain non-root context (uid/gid `10001`, the same as the chart). The
-namespace is not annotated for privileged movers.
+- Restore (`inheritSecurityContextFrom.snapshot`): a first deploy has no recorded snapshot, so it
+  held on `MissingRecordedIdentity`, and the PVC never bound.
+- Backup (`inheritSecurityContextFrom.pvcConsumer`): it inherited `NET_BIND_SERVICE` from the edge.
+  kopiur treats any added capability as a privileged mover and refuses it
+  (`PrivilegedMoverNotPermitted`).
 
-Target the patches by kind, not by name. `postBuild` substitution runs after kustomize, so at patch
-time the resources are still literally named `${KOPIUR_APP}`.
+The namespace is not annotated for privileged movers.
 
 ## DNS must be grey-cloud, and the annotation does not work
 

@@ -6,7 +6,7 @@ Frostlink is one machine. Every fact on this page carries weight, so the page is
 
 - Shape: VM.Standard.A1.Flex, 4 OCPU, 24 GB RAM, ARM64 Ampere A1.
 - Block volumes: a 50 GB boot volume (10 VPU, `sda`) and a separate 107 GB block volume (`sdb`).
-  `sdb` holds the whole `openebs` ZFS pool. If you lose `sdb`, you lose every PVC that has no R2
+  `sdb` holds the whole `openebs` ZFS pool. If you lose `sdb`, you lose every PVC that has no kopiur
   backup. To read the disks, run
   `talosctl --talosconfig kube/clusters/frostlink/talosconfig -n 10.0.0.203 get discoveredvolumes`.
 - Location: ca-toronto-1 AD-1, instance `instance-20260612-2239`.
@@ -37,7 +37,7 @@ folder. The table keeps only the purpose column, because no command recovers it.
 | `external-secrets` | Secret sync from 1Password                                                    |
 | `fediverse`        | Fediverse server, web client and registry                                     |
 | `flux-system`      | Flux controllers and the root Kustomization                                   |
-| `kopiur-system`    | PVC backup controller and the `r2` ClusterRepository (Cloudflare R2)          |
+| `kopiur-system`    | PVC backup controller and the `garage` ClusterRepository (Garage on atlas)    |
 | `kube-system`      | CNI, DNS and cluster plumbing                                                 |
 | `matrix`           | Matrix homeserver and its bridges                                             |
 | `network`          | Front door (Envoy, CrowdSec bouncer), certificates, Cloudflare DNS, Headscale |

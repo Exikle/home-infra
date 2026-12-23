@@ -1,7 +1,7 @@
 ---
 name: kopiur-restore
 description: Restore a PVC from a kopiur backup or snapshot, to recover an app's data after loss, corruption, or a bad change, or to pull a single file out of a snapshot without disturbing the running app. Use for "restore X from backup", "restore from kopiur", "kopiur restore", "recover PVC", "recover X's data", "roll back X's data", "undo a bad migration", "get the old database out of a snapshot", or "the PVC is empty". This is the default for any restore request. Use `recreate-pvc` only when the volume's StorageClass parameters are the thing being changed, and `restore-drill` when the question is whether backups work rather than restoring one. Covers Artemis and Frostlink.
-compatibility: Requires the kopiur CRDs and the shared `ClusterRepository/atlas` secret. The core restore path is plain CRs; the `kubectl kopiur ls|cat|download|browse` plugin is needed only for the single-file path.
+compatibility: Requires the kopiur CRDs and `ClusterRepository/garage` with credential projection. The core restore path is plain CRs; the `kubectl kopiur ls|cat|download|browse` plugin is needed only for the single-file path.
 ---
 
 # Skill: Kopiur Restore
@@ -10,7 +10,7 @@ Restore a kopiur-managed PVC from a snapshot in home-infra. Or extract a single 
 snapshot while the app keeps running.
 
 On Frostlink, read `frostlink.md` in this folder first. Its `restore-pvc` takes
-`<ns> <ks> <claim> [offset]`, and it restores from R2 on `openebs-zfs`. The steps below are for
+`<ns> <ks> <claim> [offset]`, and it restores onto `openebs-zfs`. The steps below are for
 Artemis.
 
 > Read `.agents/references/kopiur.md` first. It covers mover identity, the `restore.yaml` uid
@@ -72,8 +72,8 @@ Restore into a _separate_ PVC and copy out what you need.
 - Always use `target.pvcRef`. `target.pvc` creates an owned PVC. Kubernetes garbage-collects that
   PVC when the Restore completes, and that deletes your data. Pre-create the PVC and point
   `pvcRef` at it.
-- If the mover namespace already has its own `kopiur-repository-secret`, do not set
-  `credentialProjection`. See § Credentials. This is the most likely cause of a stalled restore.
+- Set `credentialProjection.enabled: true` on every hand-written Restore. See § Credentials. A
+  missing field is the most likely cause of a stalled restore.
 - The mover must run as the owner of the data. Set `spec.mover.securityContext.runAsUser` and
   `runAsGroup`, and `spec.mover.podSecurityContext.fsGroup`, on the Restore. The component
   defaults are in `kopiur.md` (the Mover uid/gid row).
@@ -83,38 +83,25 @@ Restore into a _separate_ PVC and copy out what you need.
 
 ## Credentials: read this before you write a Restore
 
-The `atlas` ClusterRepository points `encryption.passwordSecretRef` at
-`kopiur-system/kopiur-repository-secret`. Namespaces that back up (through
-`components/kopiur/secret`) also carry their own identical copy of that secret.
+Both clusters back up to `ClusterRepository/garage`. Its credentials live only in
+`kopiur-system/kopiur-garage-secret`. No app namespace holds a copy any more (the per-namespace
+`components/kopiur/secret` was removed on 2026-12-23). `garage` sets
+`credentialProjection.allowed: true`.
 
-- If `kubectl get secret -n <ns> kopiur-repository-secret --context artemis` finds it (the normal
-  case), omit `credentialProjection` entirely. The mover uses the local secret.
-- If the secret is not in the namespace, the ClusterRepository must allow it with
-  `credentialProjection.allowed: true`. The Restore must also set
-  `credentialProjection.enabled: true`. Without the allow on the owner side, `enabled` alone
-  fails.
+So every hand-written Restore sets `credentialProjection.enabled: true`. Without it the mover looks
+for a secret in its own namespace, finds none, and the Restore stays `Pending` with
+`CredentialsAvailable=False MissingCredentialsSecret`.
 
-If you set `credentialProjection.enabled: true` when the local secret exists, the restore does not
-fall back to the local secret. It requests cross-namespace access, and the ClusterRepository
-denies it. The Restore then stays in `Pending` with:
-
-```
-CredentialsAvailable=False MissingCredentialsSecret: cross-namespace credential projection denied
-```
-
-A good, identical secret sits unused in the namespace. To fix it, delete the field.
+The suspended `atlas` (Artemis) and `r2` (Frostlink) repositories still hold older history. A
+Restore against them needs the repository unsuspended first, which is a change for the user to
+approve (`kopiur.md` § kopiur).
 
 ## Reading a snapshot without restoring it
 
 `kubectl kopiur ls|cat|download|browse` are read-only. They are the quick path when they work.
-But both modes do not work at this time for namespaced snapshots here:
-
-- `--local` fails. `atlas` is a filesystem repository on the NAS export `/mnt/atlas/Kopiur`, and
-  only mover pods mount it.
-- The default in-cluster session pod fails on the same cross-namespace secret wall as above.
-
-Setting `credentialProjection.allowed: true` on the ClusterRepository unlocks them. Until then,
-use § Extract-only recovery.
+`--local` needs direct access to the bucket, and the in-cluster session pod needs
+`credentialProjection`, which `garage` allows. Neither path has been tested against `garage` yet.
+If they fail, use § Extract-only recovery.
 
 ## Step 1: Confirm
 
@@ -169,6 +156,8 @@ kind: Restore
 metadata:
     name: <app>-recovery
 spec:
+    credentialProjection:
+        enabled: true
     source:
         snapshotRef:
             name: <snapshot-name>
@@ -177,7 +166,7 @@ spec:
             name: <app>-recovery
 ```
 
-There is no `credentialProjection` here. See § Credentials.
+`credentialProjection` is required. See § Credentials.
 
 Then add a Kustomization document to the `ks.yaml` of the app that points at `./recovery`.
 
@@ -270,8 +259,8 @@ success and still be wrong.
 
 ## Common issues
 
-- Restore stuck `Pending` with `MissingCredentialsSecret`: `credentialProjection` is set, but the
-  namespace already has the secret. Remove the field. See § Credentials.
+- Restore stuck `Pending` with `MissingCredentialsSecret`: `credentialProjection.enabled: true` is
+  missing. Add it. See § Credentials.
 - Snapshot stuck deleting with the `snapshot-cleanup` finalizer: ask the user first. Then run
   `mise run --yes //kube/clusters/artemis:release-snapshot <ns> <name>`. The task refuses a
   Snapshot that is not being deleted. Without the finalizer, kopiur does not clean the snapshot

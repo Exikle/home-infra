@@ -147,7 +147,7 @@ first. It wins where it differs from the shared conventions.
   Kustomization overwrites every child's `spec.patches`.
 - Back up the data and get the user's go-ahead before you remove a component. When the ks has
   `prune: true`, Flux deletes what the component created. Almost every ks has it. If you drop
-  `components/kopiur/statefulset`, Flux deletes the `SnapshotPolicy`, the `SnapshotSchedule` and
+  `components/kopiur`, Flux deletes the `SnapshotPolicy`, the `SnapshotSchedule` and
   the `Restore`. The claim of the StatefulSet stays, but it is no longer backed up. To move an
   existing app onto the component, follow `references/kopiur.md` § Moving an existing app onto the
   StatefulSet.

@@ -3,13 +3,13 @@
 This drill is read-only. It runs no restore. Every `kubectl` pins `--context frostlink`, because
 the MCP k8s tools act on Artemis. Frostlink has one node, and the Postgres replicas live on it
 too. So a replica is not a backup. You must check two paths: CNPG with barman for the
-database, and Kopiur snapshots to R2 for PVCs. Barman writes to Garage on atlas, and
+database, and Kopiur snapshots to Garage for PVCs. Barman writes to Garage on atlas, and
 `barman-mirror` copies the newest 3 backups to R2 (`postgres-dragonfly.md` § Off-site mirror to R2).
 
 | Path     | Resources                                                                                                                                                  | Destination                                                                                       |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Database | `Cluster/postgres-19` + `ScheduledBackup/postgres-19-backup` in `database`, via the `barman-cloud.cloudnative-pg.io` plugin and `ObjectStore/garage-store` | `s3://frostlink-barman/` on Garage, `retentionPolicy: 14d`; R2 `frostlink-barman` keeps 3 backups |
-| PVCs     | Kopiur `SnapshotPolicy`/`SnapshotSchedule`/`Restore` from `components/kopiur`                                                                              | `ClusterRepository/r2` (Cloudflare R2)                                                            |
+| PVCs     | Kopiur `SnapshotPolicy`/`SnapshotSchedule`/`Restore` from `components/kopiur`                                                                              | `ClusterRepository/garage` (Garage on atlas)                                                      |
 
 Apps with Kopiur: `grep -rl components/kopiur kube/clusters/frostlink/apps/`.
 
@@ -69,7 +69,7 @@ A credential problem shows here long before it shows as a missing backup.
 ```bash
 kubectl get snapshotpolicy -A --context frostlink
 kubectl get snapshot -A --sort-by=.metadata.creationTimestamp --context frostlink | tail -20
-kubectl -n kopiur-system get clusterrepository r2 -o yaml --context frostlink | grep -A10 status
+kubectl get clusterrepository garage -o yaml --context frostlink | grep -A10 status
 ```
 
 The cadence differs per app on purpose. Most apps are hourly.
@@ -111,7 +111,7 @@ The PITR window runs from `firstRecoverabilityPoint` to now. The `retentionPolic
   and `mise run //kube/clusters/frostlink:restore-pvc` deletes the PVC. For a real restore, use
   `kopiur-restore`.
 - If `Snapshot` objects are missing, read the status of the `SnapshotSchedule` and of
-  `ClusterRepository/r2`, and the credentials. A Restore pinned to `NoSnapshot` is a separate
+  `ClusterRepository/garage`, and the credentials. A Restore pinned to `NoSnapshot` is a separate
   fault. It does not stop snapshots. It gives a silent empty restore. To audit Restores for it, use
   `.agents/references/openebs-zfs.md` § The Restore CR pins its snapshot resolution at creation —
   permanently.

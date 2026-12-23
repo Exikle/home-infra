@@ -23,6 +23,14 @@ summaries here.
    its real source. The `flux-instance` Kustomization has `dependsOn` on `flux-operator`, apoci
    and envoy-gateway. So the switch waits until `registry.frostlink.dev` can answer.
 
+3. The kopiur backups live at home. Since 2026-12-23 every Frostlink app backs up to
+   `ClusterRepository/garage` (bucket `frostlink-kopiur` on Garage on atlas, at
+   `garage.dcunha.io`). A rebuilding node reaches that only after Envoy and the towonel backhaul
+   are back. Until then every kopiur restore waits, or with `onMissingSnapshot: Continue` it can
+   bind an empty volume. The old `ClusterRepository/r2` (Cloudflare R2) is suspended but kept, and
+   is the fallback until an off-site copy of `garage` exists (#3994). Its history stops at
+   2026-12-23, and its identities use the old `<namespace>-<policy>` form.
+
 The tailscale key of the running node lives only in its machine configuration, never in git. See
 `oci-talos.md` § CRITICAL: never `apply-config` the patch file.
 
@@ -43,8 +51,8 @@ Then do these steps in order:
    `kubectl get ocirepository flux-system -n flux-system --context frostlink` shows the
    `seed-registry` URL until `flux-instance` switches it to `registry.frostlink.dev`.
 2. Before you trust the apps, make sure that every kopiur restore pulled a real snapshot. The
-   component uses `onMissingSnapshot: Continue`. So a wrong R2 credential or repository gives an
-   empty volume, not an error. `phase` reads `Completed` for an empty restore too, so read the
+   component uses `onMissingSnapshot: Continue`. So a wrong credential, an unreachable Garage, or the
+   wrong repository gives an empty volume, not an error. `phase` reads `Completed` for an empty restore too, so read the
    resolution:
 
     ```bash
@@ -127,14 +135,14 @@ The rebuild path depends on the state of `sdb`:
 
 A surviving `sdb` does not give the data back to the apps. zfs-localpv names each dataset after
 its PV, and a PV takes its name from the new PVC. So the rebuilt PVCs get new, empty datasets, and
-kopiur fills them from R2. The old datasets stay in the pool under their old `pvc-<uid>` names.
+kopiur fills them from Garage. The old datasets stay in the pool under their old `pvc-<uid>` names.
 They are a copy that you can read by hand, but no task restores from them. They also use space in
 the pool until you delete them. List them with
 `kubectl exec -n openebs-system ds/zfs-localpv-node -c openebs-zfs-plugin --context frostlink -- zfs list -r openebs`.
 
-### What R2 does not hold
+### What the kopiur backups do not hold
 
-Most volumes are in R2. List them with
+Most volumes are backed up. List them with
 `kubectl get snapshotpolicies.kopiur.home-operations.com -A --context frostlink`. Compare that
 list with `kubectl get pvc -A --context frostlink`. Each PVC without a policy comes back empty
 after a rebuild:

@@ -1,6 +1,8 @@
 # Kopiur Restore on Frostlink
 
-Restore a Kopiur-managed PVC from a snapshot in the `r2` ClusterRepository (Cloudflare R2). The
+Restore a Kopiur-managed PVC from a snapshot in the `garage` ClusterRepository (Garage on atlas,
+reached through towonel). The old `r2` repository is suspended. Older history is there, under
+`<namespace>-<policy>` identities. The
 Artemis steps in SKILL.md do not apply here. `mise run //kube/clusters/frostlink:restore-pvc` and
 `snapshot-pvc` take different arguments here, and they behave differently.
 
@@ -102,7 +104,7 @@ If you skip this step, the space leaks for good.
 - PVC stuck `Terminating`: a completed mover pod holds the `pvc-protection` finalizer. Delete that
   pod.
 - Mover pod `Init:0/1` with `FailedMount`: the volume is still mounted elsewhere. Scale down.
-- `disk quota exceeded`: the mover cache is too small for the data. Raise `KOPIUR_CACHE_CAPACITY`.
+- `disk quota exceeded`: the mover cache budgets are too large for the node. They are `contentCacheSizeMb` and `metadataCacheSizeMb` under `moverDefaults` on `ClusterRepository/garage` (`kopiur.md` § Mover cache budgets).
 - Snapshot stuck deleting with a `snapshot-cleanup` finalizer: ask the user first. Then run
   `mise run --yes //kube/clusters/frostlink:release-snapshot <ns> <name>`. The task refuses a
   Snapshot that is not being deleted. Without the finalizer, kopiur does not clean the snapshot out

@@ -188,7 +188,7 @@ something that you did not intend, the resource block is wrong. Fix it, and do n
 ## Garage on atlas
 
 `terraform/stacks/truenas/garage.tf` runs Garage as a TrueNAS custom app. It is the S3 store for
-the barman backups of both clusters (#3977). It is a created resource, not an imported one.
+the barman backups (#3977) and the kopiur backups (#3994) of both clusters. It is a created resource, not an imported one.
 
 - It is a custom app, not the community catalog app, so it can run the newest Garage release.
   TrueNAS has native S3 only from version 27, and atlas runs 25.10.
@@ -202,6 +202,10 @@ the barman backups of both clusters (#3977). It is a created resource, not an im
   bucket (`<cluster>-barman`) and two keys, both allowed only on its own bucket: `<cluster>-barman`
   (read and write, for barman, fields `GARAGE_*`) and `<cluster>-barman-mirror` (read only, for
   the R2 mirror, fields `GARAGE_MIRROR_*`). Both are in the `barman` item in the cluster's vault.
+- kopiur has its own bucket per cluster, `<cluster>-kopiur`, with one read-write key of the same
+  name allowed only on it (`kopiur.md` § The garage repository). The key is in the fields
+  `GARAGE_ACCESS_KEY_ID` and `GARAGE_SECRET_ACCESS_KEY` of the item `kopiur` (vault `artemis`) or
+  `kopiur-frostlink` (vault `frostlink`).
 
 How `garage.dcunha.io` reaches it, and the traps on the way, are in `networking.md` § Garage.
 

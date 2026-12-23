@@ -30,7 +30,7 @@ rules in this file win over any rule that those files label (Artemis). Tasks are
 ## Storage
 
 - The default class is `openebs-zfs` (backed by ZFS). `miroir` does not exist here. Read
-  `.agents/references/openebs-zfs.md`. It also covers backups (Kopiur to Cloudflare R2).
+  `.agents/references/openebs-zfs.md`. It also covers backups (Kopiur to Garage on atlas).
 
 ## Database and cache
 

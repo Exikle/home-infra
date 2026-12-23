@@ -166,7 +166,7 @@ kubectl get pvc -A --no-headers -o custom-columns=A:.metadata.namespace,B:.metad
 ```
 
 Before you delete anything, compare the list against a live restore. Two entries have no consumer
-for a valid reason. One is `kopiur-system/kopiur-cache-atlas`, which is mounted only while the
+for a valid reason. One is `kopiur-system/kopiur-cache-garage` (and `kopiur-cache-atlas` while `atlas` exists), which is mounted only while the
 maintenance Job runs. The other is any `*-kopia-cache` or `*-src` PVC that belongs to a mover in
 the middle of a run. If you delete either during a backup, you kill that run. The same shape
 exists in R2 for barman. See `postgres-dragonfly.md` § Orphaned prefixes are never reclaimed by

@@ -261,9 +261,11 @@ annotations for the release `esphome` in `home-automation`. Keep that release na
 Use this when the volume is gone or holds bad data. The `Snapshot` objects are gone, so a
 `snapshotRef` has nothing to point at. Use the raw identity from the table above.
 
-1. Make sure that the namespace has the repository secret:
-   `kubectl get secret -n home-automation kopiur-repository-secret --context artemis`. Do not set
-   `credentialProjection` (`kopiur-restore` skill § Credentials).
+1. These lineages exist only in `ClusterRepository/atlas`. They were not kept in the Garage copy.
+   `atlas` is suspended, so ask the user before you unsuspend it for the restore. The namespace no
+   longer holds a repository secret, so set `credentialProjection.enabled: true` on the `Restore`
+   (`kopiur-restore` skill § Credentials). `atlas` must also allow projection
+   (`credentialProjection.allowed: true`), which it does not today.
 2. Create a worktree, then follow `.agents/skills/kopiur-restore/SKILL.md` § Extract-only recovery.
    It restores into a new claim and never touches a live volume. Use this `Restore` where that
    skill shows `snapshotRef`:
@@ -275,6 +277,8 @@ kind: Restore
 metadata:
     name: <app>-recovery
 spec:
+    credentialProjection:
+        enabled: true
     repository:
         kind: ClusterRepository
         name: atlas

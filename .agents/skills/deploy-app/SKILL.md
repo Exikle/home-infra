@@ -169,8 +169,8 @@ resources:
     - ./<app>/ks.yaml
 ```
 
-On Artemis, add `- ../../components/kopiur/secret` under `components` when an app in the
-namespace uses `kopiur/statefulset`. Shared Postgres needs no namespace entry.
+kopiur needs no namespace entry: movers read the repository secret through
+`credentialProjection`. Shared Postgres needs no namespace entry either.
 
 Flux discovers the new namespace directory automatically. No other wiring is necessary.
 
