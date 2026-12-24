@@ -49,10 +49,8 @@ Kopiur runs in `kopiur-system`. It snapshots PVCs through ZFS and pushes them to
 covers the shared component, the repository and the semantics, and it wins. This section covers
 only what is specific to Frostlink.
 
-The old `ClusterRepository/r2` (Cloudflare R2) is suspended, not deleted. Its `Snapshot` CRs are set
-to `deletionPolicy: Retain` (`kopiur.md` § A suspended repository still loses snapshots). It holds
-the only full copy of Frostlink's history before 2026-12-23 (`kopiur.md` § Catalog adoption pruned Frostlink's
-copied history), and it is the rebuild path until an off-site copy of `garage` exists (#3994).
+The old `ClusterRepository/r2` (Cloudflare R2) and its data were deleted on 2026-12-24 (#4006).
+Garage on atlas is the only copy of Frostlink's backups, and there is no off-site copy.
 
 ### Component template
 
@@ -100,9 +98,9 @@ If you change a `KOPIUR_SCHEDULE`, read § Backup staleness alerting is per-poli
 
 ### The R2 credential key is unrecoverable if repointed — read before editing
 
-The `garage` repository uses the same password as `r2`. `kube/base/kopiur-system/kopiur/garage/externalsecret.yaml`
-(as `kopiur-${CLUSTER}`) and `kube/clusters/frostlink/apps/kopiur-system/kopiur/repository/externalsecret.yaml`
-both pull `KOPIA_PASSWORD` from the 1Password item `kopiur-frostlink`. The suffix is
+The `garage` repository uses the password of the old R2 repository, because `sync-to` keeps it.
+`kube/base/kopiur-system/kopiur/garage/externalsecret.yaml` (as `kopiur-${CLUSTER}`) pulls
+`KOPIA_PASSWORD` from the 1Password item `kopiur-frostlink`. The suffix is
 load-bearing. `kopiur-artemis` belongs to Artemis. If you point this key at the wrong
 item, it syncs with no error. It fails only later, at connect time, with
 `invalid repository password`.

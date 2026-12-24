@@ -1,6 +1,5 @@
 # On cluster shares, mapall_user/group is `kubernetes` (uid 1000).
-# Kopiur's mover identity depends on it. Changing it breaks on-disk ownership
-# for apps that mount these shares.
+# Changing it breaks on-disk ownership for apps that mount these shares.
 #
 # Cluster exports are limited to LAB. Each Talos node mounts from its own LAB
 # address (verified 2026-09-23 from atlas's established :2049 connections), and
@@ -21,15 +20,6 @@ resource "truenas_nfs_share" "media" {
 
 resource "truenas_nfs_share" "frigate" {
   path         = "/mnt/atlas/frigate"
-  enabled      = true
-  networks     = local.nfs_networks
-  mapall_user  = "kubernetes"
-  mapall_group = "kubernetes"
-}
-
-resource "truenas_nfs_share" "kopiur" {
-  path         = "/mnt/atlas/Kopiur"
-  comment      = "kopiur backup repository"
   enabled      = true
   networks     = local.nfs_networks
   mapall_user  = "kubernetes"

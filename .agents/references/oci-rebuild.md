@@ -30,9 +30,9 @@ summaries here.
    Artemis invite (`towonel.md` § Rebuild). Until that agent connects, every kopiur restore waits
    and retries (`onRepositoryUnavailable` defaults to `Retry`, with no limit). It never falls back
    to an empty volume; `onMissingSnapshot: Continue` applies only when the repository answers and
-   has no snapshot. The old `ClusterRepository/r2` (Cloudflare R2) is suspended but kept, and
-   is the fallback until an off-site copy of `garage` exists (#4006). Its history stops at
-   2026-12-23, and its identities use the old `<namespace>-<policy>` form.
+   has no snapshot. There is no fallback: the old `ClusterRepository/r2` (Cloudflare R2) was
+   deleted on 2026-12-24 (#4006), and no off-site copy of `garage` exists. If atlas is lost, every
+   Frostlink volume comes back empty.
 
 The tailscale key of the running node lives only in its machine configuration, never in git. See
 `oci-talos.md` § CRITICAL: never `apply-config` the patch file.

@@ -1,8 +1,7 @@
 # Kopiur Restore on Frostlink
 
 Restore a Kopiur-managed PVC from a snapshot in the `garage` ClusterRepository (Garage on atlas,
-reached through towonel). The old `r2` repository is suspended. Older history is there, under
-`<namespace>-<policy>` identities. The
+reached through towonel). The
 Artemis steps in SKILL.md do not apply here. `mise run //kube/clusters/frostlink:restore-pvc` and
 `snapshot-pvc` take different arguments here, and they behave differently.
 

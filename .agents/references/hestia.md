@@ -190,10 +190,9 @@ Nothing deletes these volumes. Each protection is in place:
   Deleting a volume needs a new explicit decision. [#3811](https://git.dcunha.io/Exikle/home-infra/issues/3811)
   tracks it.
 
-The kopia backups are in `ClusterRepository/atlas`. The `Snapshot` objects are gone from the cluster.
-Removing the `SnapshotSchedule` made kopiur delete the objects and keep the data (the Retain
-cascade, `kopiur.md` § Retiring an app does not purge its backups). Nothing prunes these snapshots
-now, because no policy owns them. Each lineage is named `<username>@home-automation:<path>`.
+The kopia backups of these volumes were only in `ClusterRepository/atlas`, which was deleted with
+its data on 2026-12-24 (#4006). The kept volumes are now the only copy. The table records what the
+lineages were.
 
 | App            | Volume                    | Kopia identity                                                   | Newest snapshot ID at removal      |
 | -------------- | ------------------------- | ---------------------------------------------------------------- | ---------------------------------- |
@@ -205,9 +204,7 @@ now, because no policy owns them. Each lineage is named `<username>@home-automat
 | ESPHome        | `config-esphome-0`        | `esphome@home-automation:/pvc/esphome`                           | `f9842203c43485c0e595a7243955d0dc` |
 | ESPHome        | `esphome-buildcache`      | `esphome-buildcache@home-automation:/pvc/esphome-buildcache`     | `4a5436b37cbf6cc57f5e3af62fdfe488` |
 
-The snapshot IDs are the newest ones that the cluster listed just before the removal. Older IDs in
-the same lineage still exist. To list them, use a kopia client on the repository, because kopiur
-shows no `Snapshot` objects for them.
+The snapshot IDs are the newest ones that the cluster listed just before the removal.
 
 The shared Postgres database `home-assistant` and its role `home-assistant` are also kept. They hold
 the old recorder history. The 1Password items stay as they were.
@@ -255,63 +252,6 @@ identity. New snapshots continue the old lineage.
 `home-assistant-cache` and `esphome-buildcache` are not StatefulSet claims. The old manifests name
 them, so the new Kustomization finds them by name. `esphome-buildcache` still has the Helm
 annotations for the release `esphome` in `home-automation`. Keep that release name.
-
-#### Restore from an orphaned kopia lineage
-
-Use this when the volume is gone or holds bad data. The `Snapshot` objects are gone, so a
-`snapshotRef` has nothing to point at. Use the raw identity from the table above.
-
-1. These lineages exist only in `ClusterRepository/atlas`. They were not kept in the Garage copy.
-   `atlas` is suspended, so ask the user before you unsuspend it for the restore. The namespace no
-   longer holds a repository secret, so set `credentialProjection.enabled: true` on the `Restore`
-   (`kopiur-restore` skill § Credentials). `atlas` must also allow projection
-   (`credentialProjection.allowed: true`), which it does not today.
-2. Create a worktree, then follow `.agents/skills/kopiur-restore/SKILL.md` § Extract-only recovery.
-   It restores into a new claim and never touches a live volume. Use this `Restore` where that
-   skill shows `snapshotRef`:
-
-```yaml
----
-apiVersion: kopiur.home-operations.com/v1alpha1
-kind: Restore
-metadata:
-    name: <app>-recovery
-spec:
-    credentialProjection:
-        enabled: true
-    repository:
-        kind: ClusterRepository
-        name: atlas
-    source:
-        identity:
-            username: <username from the table>
-            hostname: home-automation
-            sourcePath: <path from the table>
-            snapshotID: <snapshot ID from the table>
-    target:
-        pvcRef:
-            name: <app>-recovery
-    mover:
-        securityContext:
-            runAsUser: 1000
-            runAsGroup: 1000
-        podSecurityContext:
-            fsGroup: 1000
-    policy:
-        onMissingSnapshot: Fail
-```
-
-3. Use `pvcRef`, never `pvc`. An owned claim is garbage-collected when the `Restore` completes.
-4. The backups of `home-assistant-cache` ran as uid 0. Set `runAsUser` and `runAsGroup` to `0` for
-   that lineage. Every other lineage used uid 1000.
-5. To pick an older snapshot, replace `snapshotID` with `asOf` (an RFC 3339 time) or `offset`. The
-   identity matches every snapshot of that lineage. Give `sourcePath` so the match stays exact.
-6. Copy out the files that you need, or point the app at the new claim. Do not delete the `Restore`
-   or the recovered claim until the user confirms the data is right.
-
-The purge of these lineages is a separate decision, tracked in
-[#3811](https://git.dcunha.io/Exikle/home-infra/issues/3811). Do not delete a `Snapshot` object or the
-repository data before then.
 
 On 2026-12-12, the users moved with their old password hashes. This was one approved, unsupported
 edit of `.storage/auth_provider.homeassistant` with Core stopped. The edit changed only the

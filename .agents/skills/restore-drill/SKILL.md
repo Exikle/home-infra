@@ -87,8 +87,7 @@ kubectl describe snapshotpolicy <app> -n <namespace> --context artemis
 kubectl get clusterrepository garage --context artemis
 ```
 
-Every policy must point at `garage`. `atlas` is suspended on purpose (`kopiur.md` § kopiur), so its
-`Ready=False/Suspended` is not a fault.
+Every policy must point at `garage`, the only repository (`kopiur.md` § kopiur).
 
 Read the `SnapshotPolicy` status for a recent successful snapshot. Make sure that the newest
 `Snapshot` for the app completed. A policy with no recent Snapshot is the failure to catch.

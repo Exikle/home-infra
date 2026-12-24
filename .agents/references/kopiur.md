@@ -21,21 +21,11 @@ component. On Frostlink, `apps/flux-system/base/ks.yaml` patches it into vm-sing
 apoci schedule and staging class. The move off the old repositories is
 #3994.
 
-The old repositories are suspended, not deleted (2026-12-23). Their data stays as a fallback until
-the user decides to delete it. Suspending a repository does not stop deletes from it, so every
-`Snapshot` CR that still points at one was patched to `deletionPolicy: Retain` the same day
-(§ A suspended repository still loses snapshots):
-
-- `ClusterRepository/atlas` (Artemis), NFS `10.10.99.100:/mnt/atlas/Kopiur`.
-- `ClusterRepository/r2` (Frostlink), Cloudflare R2. It is still the only full copy of Frostlink's
-  history before 2026-10-31 (§ Catalog adoption pruned Frostlink's copied history).
-
-A suspended repository reports `Ready=False/Suspended` for ever. So the `kopiur-repository`
-Kustomization that holds them has `wait: false`, and `kopiur-garage` depends on `kopiur`, not on
-`kopiur-repository`. Do not set `wait: true` back while either repository is suspended.
-
-The old VolSync kopia repo stays on the NAS at `atlas/VolsyncKopia` as a frozen historical
-fallback. To restore from it, you need a manual kopia client.
+The old repositories, `ClusterRepository/atlas` (Artemis, NFS `atlas/Kopiur`) and
+`ClusterRepository/r2` (Frostlink, Cloudflare R2), were deleted with their data on 2026-12-24
+(#4006). Garage on atlas is now the only copy of every kopiur backup. There is no off-site copy.
+History from before each cluster's move to Garage is gone, except what was copied in (Artemis back
+to 2026-08-31, Frostlink only its 2026-10-31 snapshot per identity).
 
 ### The component
 
@@ -128,8 +118,8 @@ Settings that are on purpose:
 `spec.suspend: true` pauses new backups, maintenance and verification. It does not stop deletes.
 A `Snapshot` CR made against the old repository still counts toward its policy's GFS retention after
 the policy moves to a new repository. When it rolls off, kopiur runs a `snapdel-<repo>` Job against
-the suspended repository and deletes the real kopia snapshot. That ran hourly against `atlas` and
-`r2` until the CRs were patched.
+the suspended repository and deletes the real kopia snapshot. That ran hourly against the old
+repositories until the CRs were patched (#3994).
 
 To keep a retired repository's history, set its `Snapshot` CRs to Retain before you move the
 policies:
@@ -151,8 +141,7 @@ Frostlink policy switching to `garage`, retention pruned almost all the adopted 
 the real kopia snapshots. The Garage repo went from 167 snapshots to 26. Each identity kept only
 the oldest copied snapshot (2026-10-31) and the new ones.
 
-The full history is still in the suspended `r2` repository. That is one reason not to delete `r2`
-yet.
+The full history was in the `r2` repository, which was deleted on 2026-12-24 (#4006). It is gone.
 
 Artemis was not hit. Its catalog is `Capped` at 10 per identity (`catalog.retain`), its policies
 moved before the scan adopted anything, and `adoption: Ignore` landed in `4cd0a26ad` before it did.
@@ -228,9 +217,6 @@ onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small examp
   read-only, so the kubelet cannot chgrp it. A mismatched mover gets permission denied. The
   `fsGroup` of the mover also owns the cache PVC, and the mover must be able to write to it. To
   list the apps that override the uid, run `grep -rn KOPIUR_PUID kube/clusters/artemis/apps/`.
-- The suspended `atlas` repository still reads `kopiur-system/kopiur-repository-secret`, which
-  `kopiur-system/kopiur/repository/kustomization.yaml` pulls in through
-  `components/kopiur/secret`. Remove both when `atlas` is deleted.
 - `restore.yaml` must mirror the mover identity of the SnapshotPolicy. If it does not, a restore
   writes files as 1000 whatever the uid of the app is, and the app cannot open its own data.
 - A `Restore` is one-shot and terminal by design. Upstream says: _"a Restore is one-shot — fix the
@@ -396,7 +382,7 @@ The repository sets `spec.health.indexBlobWarnThreshold: 4000` (the default is 1
 backups are not failing. Read `SnapshotPolicy.status.lastSuccessfulSnapshot`. That is the signal
 that matters.
 
-Frostlink's Garage repo started above kopia's 1000 index-blob warning, carried over from `r2`. Watch
+Frostlink's Garage repo started above kopia's 1000 index-blob warning, carried over from the old R2 repo. Watch
 it, and do not raise its threshold to hide it.
 
 Mechanism: kopia compacts index blobs only two epochs behind the current one. An epoch cannot close
@@ -414,8 +400,8 @@ purpose:
 
 - `kopiur-webhook`. Its Validating/MutatingWebhookConfiguration stays registered. If you scale the
   webhook to 0, every kopiur CR write fails.
-- The `kopiur-repository` and `kopiur-garage` Kustomizations. They keep reconciling their
-  ClusterRepositories on their own 1h interval. Their `dependsOn: [kopiur]` is for apply order only, so suspending the parent does
+- The `kopiur-garage` Kustomization. It keeps reconciling its ClusterRepository on its own 1h
+  interval. Its `dependsOn: [kopiur]` is for apply order only, so suspending the parent does
   not suspend the child. It is harmless to reconcile that configuration while the controller is at
   0 replicas.
 

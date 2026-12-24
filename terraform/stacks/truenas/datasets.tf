@@ -14,12 +14,6 @@ resource "truenas_dataset" "backups" {
   compression = "inherit"
 }
 
-resource "truenas_dataset" "kopiur" {
-  name        = "atlas/Kopiur"
-  type        = "filesystem"
-  compression = "lz4"
-}
-
 resource "truenas_dataset" "frigate" {
   name        = "atlas/frigate"
   type        = "filesystem"

@@ -92,10 +92,6 @@ So every hand-written Restore sets `credentialProjection.enabled: true`. Without
 for a secret in its own namespace, finds none, and the Restore stays `Pending` with
 `CredentialsAvailable=False MissingCredentialsSecret`.
 
-The suspended `atlas` (Artemis) and `r2` (Frostlink) repositories still hold older history. A
-Restore against them needs the repository unsuspended first, which is a change for the user to
-approve (`kopiur.md` § kopiur).
-
 ## Reading a snapshot without restoring it
 
 `kubectl kopiur ls|cat|download|browse` are read-only. They are the quick path when they work.
