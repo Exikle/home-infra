@@ -51,6 +51,8 @@ spec:
     - pvc:
         name: ${KOPIUR_CLAIM:=config}-${APP}-0
       sourcePathOverride: /pvc/${APP}
+  staging:
+    storageClassName: ${KOPIUR_STAGING_STORAGECLASS:=miroir-local}
   verification:
     quick:
       schedule:

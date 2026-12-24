@@ -65,7 +65,8 @@ spec:
         - ../../../../components/kopiur
 ```
 
-Then set `APP` in `postBuild.substitute`. `APP` names every kopiur resource: PVC, SnapshotPolicy,
+Then set `APP` and `KOPIUR_STAGING_STORAGECLASS: openebs-zfs` in `postBuild.substitute`. The
+staging default is `miroir-local`, which Frostlink does not have, so a backup without it fails. `APP` names every kopiur resource: PVC, SnapshotPolicy,
 SnapshotSchedule and Restore. The wrapper adds `kube/components/kopiur/pvc/` to the shared core,
 so the component creates 4 resources. To see the other variables and their defaults, run
 `grep -rn 'KOPIUR_' kube/components/kopiur`.

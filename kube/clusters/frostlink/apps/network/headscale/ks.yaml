@@ -20,6 +20,7 @@ spec:
       APP: *app
       KOPIUR_CAPACITY: 1Gi
       KOPIUR_DEEP_VERIFY_CAPACITY: 1Gi
+      KOPIUR_STAGING_STORAGECLASS: openebs-zfs
   wait: false
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2

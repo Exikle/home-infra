@@ -21,6 +21,7 @@ spec:
     substitute:
       APP: continuwuity
       KOPIUR_CAPACITY: 10Gi
+      KOPIUR_STAGING_STORAGECLASS: openebs-zfs
   wait: false
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2

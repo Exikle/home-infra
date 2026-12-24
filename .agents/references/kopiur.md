@@ -44,9 +44,7 @@ all named `${APP}`. Each cluster has a thin wrapper at the same path,
 `../../../../components/kopiur` on both clusters. That is what lets the shared
 `kube/base/fediverse/apoci/ks.yaml` work unchanged.
 
-- Artemis wrapper: adds `staging.storageClassName: miroir-local`. The snapshot class is not
-  set on either cluster. kopiur picks the driver's default class, and `miroir` and
-  `zfs-snapshotclass` are both marked default.
+- Artemis wrapper: only the core. #3997 removes the wrappers.
 - Frostlink wrapper: adds `kube/components/kopiur/pvc/`. That makes the `${APP}` PVC (with
   `dataSourceRef` to the `Restore`) and points the policy source at it.
 
@@ -65,8 +63,12 @@ These are the defaults. No manifest states them in one place:
 | Claim name    | `config` (Artemis source `${KOPIUR_CLAIM}-${APP}-0`)        | `KOPIUR_CLAIM`                                   |
 | Mover uid/gid | `1000` / `1000`                                             | `KOPIUR_PUID` / `KOPIUR_PGID`                    |
 | PVC size      | `5Gi` (Frostlink `pvc/` only)                               | `KOPIUR_CAPACITY`                                |
+| Staging class | `miroir-local` (Frostlink apps set `openebs-zfs`)           | `KOPIUR_STAGING_STORAGECLASS`                    |
 | Verification  | weekly quick (`H 4 * * 0`)                                  | add `kopiur-deep-verify` for deep                |
 | Preflight     | hold the mover while `repository.backendReachable` is false | None                                             |
+
+The snapshot class is not set on either cluster. kopiur picks the driver's default class, and
+`miroir` and `zfs-snapshotclass` are both marked default.
 
 On Artemis, the size and the StorageClass of the app volume are not component settings. They live
 in the `volumeClaimTemplates` entry of the app (§ Backing up an app).

@@ -6,7 +6,8 @@ both clusters, and the `yaml-order` hook enforces it on both.
 Frostlink uses Kopiur in a different way:
 
 1. Use `../../../../components/kopiur` (no `/backup`).
-2. Set `APP: *app` under `postBuild.substitute`.
+2. Set `APP: *app` and `KOPIUR_STAGING_STORAGECLASS: openebs-zfs` under `postBuild.substitute`.
+   The staging default is `miroir-local`, which does not exist on Frostlink.
 3. Set `wait: false` and gate on `healthChecks`, as on Artemis (§ With kopiur backup).
 
 The component owns the PVC, so do not declare one. Every `KOPIUR_*` substitution has a default

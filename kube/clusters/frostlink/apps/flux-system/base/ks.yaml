@@ -66,6 +66,7 @@ spec:
             APP: apoci-data
             KOPIUR_CAPACITY: 20Gi
             KOPIUR_SCHEDULE: H */6 * * *
+            KOPIUR_STAGING_STORAGECLASS: openebs-zfs
             PG_APP: apoci
       target:
         group: kustomize.toolkit.fluxcd.io
@@ -85,6 +86,7 @@ spec:
               KOPIUR_PGID: "65532"
               KOPIUR_PUID: "65532"
               KOPIUR_SCHEDULE: H 3 * * *
+              KOPIUR_STAGING_STORAGECLASS: openebs-zfs
               KOPIUR_KEEP_LATEST: "1"
               KOPIUR_KEEP_HOURLY: "0"
               KOPIUR_KEEP_DAILY: "7"
