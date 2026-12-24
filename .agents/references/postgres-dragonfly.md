@@ -638,7 +638,8 @@ commit. If you do, follow these rules:
   rebuild these tags every week. With a digest, each rebuild was a Renovate PR that restarted every
   database. A cluster now keeps the build that it pulled until Renovate bumps the version. Do not
   add a digest back, in the catalog or in a `Cluster`. Renovate never adds one itself: no preset
-  turns on `docker:pinDigests`. The `pg-client` init container of silo keeps its digest, because its restart
-  touches only silo.
+  turns on `docker:pinDigests`. The `pg-client` init container of silo uses the same digestless tag.
+  It pulls the build current when its pod starts, so it can be a newer weekly build of the same
+  version than the server runs. `pg_dump` and `pg_restore` only need the same major version.
 - The ScheduledBackup cron runs in the local timezone of the pod (k8tz), not UTC. To test, start
   an on-demand `Backup` CR. Do not assume that a schedule is overdue.
