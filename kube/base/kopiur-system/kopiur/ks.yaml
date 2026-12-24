@@ -47,7 +47,7 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: kopiur
-  path: ./kube/clusters/${CLUSTER}/apps/kopiur-system/kopiur/garage
+  path: ./kube/base/kopiur-system/kopiur/garage
   prune: true
   sourceRef:
     kind: ExternalArtifact
