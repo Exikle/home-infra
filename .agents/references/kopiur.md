@@ -44,8 +44,9 @@ all named `${APP}`. Each cluster has a thin wrapper at the same path,
 `../../../../components/kopiur` on both clusters. That is what lets the shared
 `kube/base/fediverse/apoci/ks.yaml` work unchanged.
 
-- Artemis wrapper: adds `staging.storageClassName: miroir-local` and
-  `volumeSnapshotClassName: miroir`.
+- Artemis wrapper: adds `staging.storageClassName: miroir-local`. The snapshot class is not
+  set on either cluster. kopiur picks the driver's default class, and `miroir` and
+  `zfs-snapshotclass` are both marked default.
 - Frostlink wrapper: adds `kube/components/kopiur/pvc/`. That makes the `${APP}` PVC (with
   `dataSourceRef` to the `Restore`) and points the policy source at it.
 

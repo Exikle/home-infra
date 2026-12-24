@@ -10,9 +10,6 @@ patches:
         path: /spec/staging
         value:
           storageClassName: miroir-local
-      - op: add
-        path: /spec/volumeSnapshotClassName
-        value: miroir
     target:
       group: kopiur.home-operations.com
       kind: SnapshotPolicy
