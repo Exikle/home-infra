@@ -28,9 +28,22 @@ spec:
 
     controllers:
       headscale:
+        type: statefulset
         annotations:
           reloader.stakater.com/auto: "true"
         replicas: 1
+        statefulset:
+          volumeClaimTemplates:
+            - name: data
+              accessMode: ReadWriteOnce
+              dataSourceRef:
+                apiGroup: kopiur.home-operations.com
+                kind: Restore
+                name: "{{ .Release.Name }}"
+              globalMounts:
+                - path: /var/lib/headscale
+              size: 1Gi
+              storageClass: openebs-zfs
         containers:
           app:
             image:
@@ -83,10 +96,6 @@ spec:
           - path: /etc/headscale/policy.hujson
             subPath: policy.hujson
             readOnly: true
-      data:
-        existingClaim: headscale
-        globalMounts:
-          - path: /var/lib/headscale
       run:
         type: emptyDir
         globalMounts:
