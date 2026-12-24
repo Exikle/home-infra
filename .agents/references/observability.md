@@ -78,8 +78,8 @@ either one works with no change.
 | `vm-single`   | `app/`: `victoria-metrics-single` chart, shared values only                                                                                                            | `app/values.yaml` (ConfigMap `vm-single-values`): retention, storage, resources, the Artemis route | StatefulSet `victoria-metrics-server` |
 | `vm-alert`    | `alert/`: the `VMAlert` CR plus the shared `cluster-baseline` `VMRule`                                                                                                 | `alert/vmrule.yaml`: the `artemis` or `frostlink` `VMRule`                                         | Deployment `vmalert-vmalert`          |
 
-Logs are not part of it yet. Artemis runs `victoria-logs` as its own app,
-`kube/clusters/artemis/apps/observability/victoria-logs/`.
+Logs are not in `kube/base`. Only Artemis runs them, as cluster-only apps in
+`kube/clusters/artemis/apps/observability/`: `victoria-logs`, `fluent-bit` and `talos-logs`.
 
 ### Control-plane scrapes
 
@@ -256,7 +256,6 @@ These workloads are easy to mistake for something else:
 | App                 | What it is                                                                                                                                                          |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `siren`             | Alertmanager web UI at `siren.dcunha.io` (internal). Reads the shared Alertmanager. Holds no state of its own                                                       |
-| `silence-operator`  | Declarative Alertmanager silences as CRs. A `VMPodScrape` scrapes it, not a Service                                                                                 |
 | `gatus-sidecar`     | Gatus with no page of its own. It checks the home apps and pushes the results to Frostlink, which serves `status.dcunha.io`. See `status-page.md` § Home reports in |
 | `blackbox-exporter` | Probe target for `VMProbe` `https`/`icmp`/`tcp`. Also the wake signal for every zeroscaler app                                                                      |
 
@@ -280,7 +279,6 @@ These facts apply to Artemis and Frostlink:
 | No CNPG alert on `cnpg_pg_stat_archiver_seconds_since_last_archival`  | An idle database skips the WAL switch that `archive_timeout` forces. So the metric climbs past `archive_timeout` with nothing wrong. One cluster showed about 32m against a 900s timeout with zero failures. `cnpg_collector_pg_wal_archive_status{value="ready"} > 0` is the direct backlog signal and does not fire on a quiet cluster |
 | `SmartDeviceMediaErrors` uses `delta()`, not `increase()`             | `smartctl_device_media_errors` is a gauge. `increase()` applies only to counters                                                                                                                                                                                                                                                         |
 | `SmartDeviceAvailableSpareUnderThreshold` compares the two raw values | Both are percentages (spare 100, threshold 10), not 0–1 ratios, so no scaling is needed                                                                                                                                                                                                                                                  |
-| Permanent `pantheon-memory-high` silence                              | `pantheon` (the Proxmox host) always runs at about 94%. This is a hardware limit, and nobody can act on it                                                                                                                                                                                                                               |
 
 ## Suppressing Bundled Chart Resources
 

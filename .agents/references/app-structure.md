@@ -67,8 +67,7 @@ Same shape:
 ### CR collections
 
 A directory of many CRs of the same kind, reconciled by one Kustomization, is a sub-directory of
-the app that owns the controller: `tuppr/upgrades/`, `silence-operator/silences/`,
-`multus/networks/`, `renovate-operator/jobs/`, `zitadel/groups/`, `llmkube/models/`.
+the app that owns the controller: `tuppr/upgrades/`, `multus/networks/`, `renovate-operator/jobs/`, `zitadel/groups/`, `llmkube/models/`.
 
 ### Fleets
 
