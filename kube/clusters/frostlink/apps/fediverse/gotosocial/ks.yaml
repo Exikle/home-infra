@@ -16,13 +16,13 @@ spec:
     name: gotosocial
   interval: 1h
   components:
-    - ../../../../components/kopiur
+    - ../../../../../../components/kopiur
     - ../../../../../../components/kopiur-deep-verify
     - ../../../../../../components/postgres
   postBuild:
     substitute:
       APP: gotosocial
-      KOPIUR_CAPACITY: 10Gi
+      KOPIUR_CLAIM: data
       KOPIUR_DEEP_VERIFY_CAPACITY: 10Gi
       KOPIUR_STAGING_STORAGECLASS: openebs-zfs
   wait: false

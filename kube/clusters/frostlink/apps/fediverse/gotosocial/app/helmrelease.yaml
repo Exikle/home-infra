@@ -26,8 +26,22 @@ spec:
 
     controllers:
       gotosocial:
+        type: statefulset
         annotations:
           reloader.stakater.com/auto: "true"
+        statefulset:
+          volumeClaimTemplates:
+            - name: data
+              accessMode: ReadWriteOnce
+              dataSourceRef:
+                apiGroup: kopiur.home-operations.com
+                kind: Restore
+                name: "{{ .Release.Name }}"
+              globalMounts:
+                - path: /data
+                  subPath: data
+              size: 10Gi
+              storageClass: openebs-zfs
         containers:
           app:
             image:
@@ -69,11 +83,6 @@ spec:
               readOnlyRootFilesystem: true
 
     persistence:
-      data:
-        existingClaim: gotosocial
-        globalMounts:
-          - path: /data
-            subPath: data
       tmpfs:
         type: emptyDir
         globalMounts:
