@@ -34,20 +34,6 @@ spec:
           resourceClaims:
             - name: gpu
               resourceClaimTemplateName: silo-gpu
-        initContainers:
-          pg-client:
-            image:
-              repository: ghcr.io/cloudnative-pg/postgresql
-              tag: 19.0-standard-trixie
-            command:
-              - cp
-              - /usr/lib/postgresql/19/bin/pg_dump
-              - /usr/lib/postgresql/19/bin/pg_restore
-              - /pg-client/
-            securityContext:
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities: { drop: ["ALL"] }
         containers:
           app:
             image:
@@ -65,6 +51,7 @@ spec:
               PORT: &port 8080
               POSTGRES_TUNE: "off"
               REDIS_URL: redis://dragonfly.database.svc.cluster.local:6379/6
+              SILO_BACKUP_ENABLED: "false"
               SILO_METRICS_LISTEN: :9091
               SILO_PLUGIN_CACHE_DIR: /tmp/silo-plugins
               SILO_TRUSTED_PROXIES: 10.42.0.0/16
@@ -134,15 +121,6 @@ spec:
         globalMounts:
           - path: /media
             readOnly: true
-      pg-client:
-        type: emptyDir
-        advancedMounts:
-          silo:
-            app:
-              - path: /usr/lib/postgresql/19/bin
-                readOnly: true
-            pg-client:
-              - path: /pg-client
       tmpfs:
         type: emptyDir
         sizeLimit: 30Gi
