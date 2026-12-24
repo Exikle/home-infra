@@ -28,7 +28,8 @@ spec:
       etcd-defrag:
         type: cronjob
         cronjob:
-          schedule: "@daily"
+          schedule: "0 4 * * *"
+          timeZone: America/Toronto
         containers:
           app:
             image:
@@ -40,7 +41,7 @@ spec:
               - --cacert=/certs/ca.crt
               - --cert=/certs/admin.crt
               - --key=/certs/admin.key
-              - --defrag-rule=dbQuotaUsage > 0.5 || dbSizeFree > 100*1024*1024
+              - --defrag-rule=dbQuotaUsage > 0.5 || (dbSizeInUse > 100*1024*1024 && dbSizeInUse < dbSize/2)
               - --move-leader
               - --wait-between-defrags=30s
               - --etcd-storage-quota-bytes=2147483648
