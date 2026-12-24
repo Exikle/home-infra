@@ -32,8 +32,14 @@ Details of `edge-gateway`:
   `sourceCIDR` `Distinct`: the `X-Forwarded-For` client that the Envoy on frostlink sets.
   `ClientTrafficPolicy/edge` trusts that header only from the CIDR of the agent pod. There are 2
   replicas, so the real ceiling is about double the configured number.
-- The limit has two rules. One is POSTs to known login paths (one regex). The other is a general
-  cap for each IP. There is no Redis/Dragonfly and no rate-limit service, so nothing extra can
+- The limit has two rules. One is POSTs to known login paths (one regex), for every client. The
+  other is a general cap for each IP, except clients in `10.10.0.0/17` (HME, WireGuard, CAM and
+  LAB; `sourceCIDR` with `invert: true`). Those LAN clients reach public hostnames through this
+  gateway too, and one desktop's agents and browser shared one bucket (#4020). Guest, IoT, pods,
+  IPv6 and internet clients keep the cap. When several rules match, the strictest applies. A
+  request that matches no rule has no limit. In-cluster pods are trusted to set
+  `X-Forwarded-For` (next bullets), so a pod can claim a LAN address and skip the general cap.
+  It could already skip it by sending a new address on each request. There is no Redis/Dragonfly and no rate-limit service, so nothing extra can
   fail. The limit is a separate policy and not part of `BackendTrafficPolicy/envoy`, because two
   gateway-level policies on one Gateway conflict. `envoy` now names `external-gateway` and
   `internal-gateway` explicitly, so the limit never applies to LAN-only apps. Route-level policies
