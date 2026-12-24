@@ -28,6 +28,18 @@ spec:
         type: statefulset
         annotations:
           reloader.stakater.com/auto: "true"
+        statefulset:
+          volumeClaimTemplates:
+            - name: config
+              accessMode: ReadWriteOnce
+              dataSourceRef:
+                apiGroup: kopiur.home-operations.com
+                kind: Restore
+                name: "{{ .Release.Name }}"
+              globalMounts:
+                - path: /data
+              size: 10Gi
+              storageClass: openebs-zfs
         containers:
           app:
             image:
@@ -86,11 +98,6 @@ spec:
                     - key: conduwuit.toml
                   name: continuwuity-configmap
     persistence:
-      config:
-        enabled: true
-        existingClaim: continuwuity
-        globalMounts:
-          - path: /data
       conduwuit-toml:
         type: secret
         name: continuwuity

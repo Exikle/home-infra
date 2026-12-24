@@ -16,11 +16,10 @@ spec:
     name: continuwuity
   interval: 1h
   components:
-    - ../../../../components/kopiur
+    - ../../../../../../components/kopiur
   postBuild:
     substitute:
       APP: continuwuity
-      KOPIUR_CAPACITY: 10Gi
       KOPIUR_STAGING_STORAGECLASS: openebs-zfs
   wait: false
   healthChecks:
