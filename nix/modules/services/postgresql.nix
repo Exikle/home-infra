@@ -6,6 +6,14 @@ let
   names = lib.attrNames apps;
   networkEnabled = clients != { };
   postgres = config.services.postgresql;
+  barman = config.homelab.postgresql.barman;
+  barmanEnv = "/var/lib/postgresql-secrets/barman.env";
+  barmanTarget = [
+    "--cloud-provider" "aws-s3"
+    "--endpoint-url" barman.endpoint
+    "--addressing-style" "path"
+  ];
+  barmanDest = [ "s3://${barman.bucket}/" "pg19" ];
 in
 {
   options.homelab.postgresql.appDatabases = lib.mkOption {
@@ -27,7 +35,23 @@ in
     '';
   };
 
-  config = lib.mkIf postgres.enable {
+  options.homelab.postgresql.barman = {
+    bucket = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        Garage bucket for WAL archiving and daily base backups with barman-cloud.
+        Null turns them off. The S3 key is read from ${barmanEnv}.
+      '';
+    };
+    endpoint = lib.mkOption {
+      type = lib.types.str;
+      default = "https://garage.dcunha.io";
+      description = "S3 endpoint for the barman bucket.";
+    };
+  };
+
+  config = lib.mkIf postgres.enable (lib.mkMerge [ {
     assertions = map (name: {
       assertion = builtins.match "[a-z_][a-z0-9_]*" name != null && !(builtins.hasAttr name apps);
       message = "PostgreSQL network client ${name} must have a simple SQL identifier distinct from socket apps.";
@@ -82,5 +106,39 @@ in
       enable = true;
       compression = "zstd";
     };
-  };
+  } (lib.mkIf (barman.bucket != null) {
+    services.postgresql.settings = {
+      archive_mode = "on";
+      archive_command = lib.escapeShellArgs (
+        [ "${pkgs.barman}/bin/barman-cloud-wal-archive" ] ++ barmanTarget ++ [ "--gzip" ] ++ barmanDest
+      ) + " %p";
+      archive_timeout = "5min";
+    };
+
+    systemd.services.postgresql.serviceConfig.EnvironmentFile = "-${barmanEnv}";
+
+    systemd.services.postgresql-barman-backup = {
+      description = "barman-cloud base backup and retention for PostgreSQL";
+      requires = [ "postgresql.service" ];
+      after = [ "postgresql.service" "network-online.target" ];
+      wants = [ "network-online.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        User = "postgres";
+        EnvironmentFile = barmanEnv;
+      };
+      script = ''
+        ${lib.escapeShellArgs ([ "${pkgs.barman}/bin/barman-cloud-backup" ] ++ barmanTarget ++ [ "--gzip" "--immediate-checkpoint" "--host" "/run/postgresql" ] ++ barmanDest)}
+        ${lib.escapeShellArgs ([ "${pkgs.barman}/bin/barman-cloud-backup-delete" ] ++ barmanTarget ++ [ "--retention-policy" "RECOVERY WINDOW OF 14 DAYS" ] ++ barmanDest)}
+      '';
+    };
+
+    systemd.timers.postgresql-barman-backup = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*-*-* 00:30:00";
+        Persistent = true;
+      };
+    };
+  }) ]);
 }

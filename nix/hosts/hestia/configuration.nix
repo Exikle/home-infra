@@ -111,6 +111,7 @@ in
   };
   homelab.postgresql = {
     appDatabases.forgejo = "git";
+    barman.bucket = "hestia-barman";
     networkClients.homeassistant = haosSource;
   };
 

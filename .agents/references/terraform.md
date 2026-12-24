@@ -202,6 +202,7 @@ the barman backups (#3977) and the kopiur backups (#3994) of both clusters. It i
   bucket (`<cluster>-barman`) and two keys, both allowed only on its own bucket: `<cluster>-barman`
   (read and write, for barman, fields `GARAGE_*`) and `<cluster>-barman-mirror` (read only, for
   the R2 mirror, fields `GARAGE_MIRROR_*`). Both are in the `barman` item in the cluster's vault.
+  Hestia has its own bucket and key, `hestia-barman` (`hestia.md` § PostgreSQL backups).
 - kopiur has its own bucket per cluster, `<cluster>-kopiur`, with one read-write key of the same
   name allowed only on it (`kopiur.md` § The garage repository). The key is in the fields
   `GARAGE_ACCESS_KEY_ID` and `GARAGE_SECRET_ACCESS_KEY` of the item `kopiur-<cluster>` in the

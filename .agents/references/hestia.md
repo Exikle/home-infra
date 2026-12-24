@@ -282,6 +282,43 @@ The [GitHub theme](https://github.com/whereareiam/forgejo-github-theme) is pinne
 When you update Forgejo, make sure that the theme supports its major version.
 Set the theme version and all three hashes together in `homelab.forgejo.githubTheme`.
 
+### PostgreSQL backups
+
+The nightly `pg_dump` of every database (`services.postgresqlBackup`) stays on hestia in
+`/var/backup/postgresql`. barman-cloud sends the off-box copy to Garage on atlas, in bucket
+`hestia-barman` with server name `pg19` (`homelab.postgresql.barman` in
+`nix/modules/services/postgresql.nix`):
+
+- `archive_command` ships each WAL segment with `barman-cloud-wal-archive --gzip`.
+  `archive_timeout` is 5 minutes. Do not switch to `--zstd`: the nixpkgs `barman` package lacks
+  the `zstandard` Python module, and every archive would fail.
+- `postgresql-barman-backup.timer` takes a base backup at 00:30 and then deletes backups outside
+  a 14-day recovery window, like the clusters.
+
+Make the bucket and key before this lands, or failed archiving keeps WAL on the root disk. Follow
+`terraform.md` § Garage on atlas: one bucket `hestia-barman` and one key `hestia-barman`, read
+and write on that bucket only (made 2026-12-24). The key is in the 1Password item `barman-hestia`
+(vault `infrastructure`), fields `GARAGE_ACCESS_KEY_ID` and `GARAGE_SECRET_ACCESS_KEY`. Hestia
+does not read 1Password, so the key is copied by hand to `/var/lib/postgresql-secrets/barman.env`, owner root, mode `0600`:
+
+```sh
+AWS_ACCESS_KEY_ID=<GARAGE_ACCESS_KEY_ID>
+AWS_SECRET_ACCESS_KEY=<GARAGE_SECRET_ACCESS_KEY>
+AWS_DEFAULT_REGION=garage
+```
+
+Then restart `postgresql.service`, so the archiver reads the file. To check it:
+
+- `sudo -u postgres psql -c 'SELECT archived_count, failed_count, last_failed_wal FROM pg_stat_archiver'`.
+  `failed_count` must not grow.
+- `sudo systemctl start postgresql-barman-backup.service`, then list the backups with
+  `barman-cloud-backup-list --cloud-provider aws-s3 --endpoint-url https://garage.dcunha.io --addressing-style path s3://hestia-barman/ pg19`
+  (the same env vars set). The newest one must show `DONE`.
+
+Still open in [#3799](https://git.dcunha.io/Exikle/home-infra/issues/3799): a restore test into a
+scratch instance, alerts on a failed backup or archive, an off-site copy (Garage keeps one copy),
+and the `pg_upgrade` path for 19 to 20.
+
 ### Operations
 
 On Hestia, use `sudo systemctl restart forgejo.service` to restart Forgejo.
