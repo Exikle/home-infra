@@ -229,17 +229,22 @@ mise run --yes //kube/clusters/artemis:restore-pvc <ns> <app> [offset]
 `offset` 0 is the latest snapshot, 1 is the one before it, and so on. The task does these steps,
 in order:
 
-1. It suspends the Kustomization and the HelmRelease that are both named `<app>` in `<ns>`.
-2. It scales the workload to 0 and waits for the pods to go.
-3. It runs `kopiur restore --from-policy <app> --offset <offset> --to-pvc <app> --wait`.
-4. It resumes, force-reconciles, and waits for the rollout.
+1. It reads the claim from `snapshotpolicy/<app>` (`.spec.sources[0].pvc.name`, for example
+   `config-<app>-0`) and the Kustomization from the HelmRelease's `kustomize.toolkit.fluxcd.io/name`
+   label (for example `paperless-app`).
+2. It suspends that Kustomization and `helmrelease/<app>`.
+3. It scales the workload (`app.kubernetes.io/name=<app>`) to 0 and waits for the pods to go.
+4. It runs `kopiur restore --from-policy <app> --offset <offset> --to-pvc <claim> --credential-projection --wait`.
+   Without `--credential-projection` the mover has no `kopiur-garage-secret` in `<ns>` and the
+   Restore stays `Pending` forever.
+5. It resumes, force-reconciles, and waits for the rollout.
 
 The task restores additively. It does not pass `--enable-file-deletion`, so files that were not in
 the snapshot stay on the volume. For SQLite, look for stray `-wal` and `-shm` files first. A newer
 WAL beside an older database can corrupt it.
 
-The task assumes that the Kustomization, HelmRelease, SnapshotPolicy and PVC all share the name of
-the app. If it fails, it leaves the app at 0 replicas with Flux suspended. This is on purpose.
+The task assumes that the HelmRelease, the SnapshotPolicy and the workload label all use the name
+of the app. If it fails, it leaves the app at 0 replicas with Flux suspended. This is on purpose.
 Resume by hand when you know the cause. Afterwards, read the API or the logs of the app. Pod
 readiness alone is not enough.
 

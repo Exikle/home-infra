@@ -51,7 +51,7 @@ failure. `cluster-conventions.md` § Common Mistakes — Quick Reference has the
 
 ## KOPIUR_CAPACITY in wrong place
 
-Frostlink only. `KOPIUR_CAPACITY` must be in `ks.yaml` under `postBuild.substitute`, not in the
-`persistence` spec of the app. The kopiur component reads it as `${KOPIUR_CAPACITY:=5Gi}`. On
-Artemis the size is in the claim template of the StatefulSet (`.agents/references/kopiur.md`
-§ Backing up an app).
+`KOPIUR_CAPACITY` applies only to an app that adds `kube/components/kopiur/pvc/` (today only
+Frostlink vm-single). There it goes in `ks.yaml` under `postBuild.substitute`. Every other app sets
+the size in the claim template of its StatefulSet (`.agents/references/kopiur.md` § Backing up an
+app).

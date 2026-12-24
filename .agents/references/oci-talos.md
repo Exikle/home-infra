@@ -5,7 +5,7 @@
 There is one node, `frostlink`. It is both control plane and worker (ARM64). You manage it at
 `10.0.0.203` over the site link (`oci-networking.md` § Access Methods). The tailnet address of
 the node comes from Headscale and is not pinned. To read it, run
-`kubectl exec deploy/headscale -n network -c app --context frostlink -- headscale nodes list`.
+`kubectl exec sts/headscale -n network -c app --context frostlink -- headscale nodes list`.
 
 To read the running Talos and Kubernetes versions, run `kubectl get nodes -o wide --context frostlink`
 (the `OS-IMAGE` and `VERSION` columns).

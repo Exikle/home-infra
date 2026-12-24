@@ -35,11 +35,11 @@ Use the actor URL. A domain-only webfinger lookup does not always resolve in-clu
 
 ```bash
 # Artemis follows Frostlink
-kubectl --context artemis -n fediverse exec deploy/apoci -c app -- \
+kubectl --context artemis -n fediverse exec sts/apoci -c app -- \
   apoci follow add "https://registry.frostlink.dev/ap/actor"
 
 # OR: Frostlink follows Artemis
-kubectl --context frostlink -n fediverse exec deploy/apoci -c app -- \
+kubectl --context frostlink -n fediverse exec sts/apoci -c app -- \
   apoci follow add "https://registry.dcunha.io/ap/actor"
 ```
 
@@ -47,11 +47,11 @@ kubectl --context frostlink -n fediverse exec deploy/apoci -c app -- \
 
 ```bash
 # Check pending on Frostlink
-kubectl --context frostlink -n fediverse exec deploy/apoci -c app -- \
+kubectl --context frostlink -n fediverse exec sts/apoci -c app -- \
   apoci follow pending
 
 # Accept (use the actor/domain shown in pending output)
-kubectl --context frostlink -n fediverse exec deploy/apoci -c app -- \
+kubectl --context frostlink -n fediverse exec sts/apoci -c app -- \
   apoci follow accept dcunha.io
 ```
 
@@ -63,21 +63,21 @@ the follow-back automatically.
 
 ```bash
 # Both should show the peer in their following list
-kubectl --context artemis -n fediverse exec deploy/apoci -c app -- \
+kubectl --context artemis -n fediverse exec sts/apoci -c app -- \
   apoci follow list
 
-kubectl --context frostlink -n fediverse exec deploy/apoci -c app -- \
+kubectl --context frostlink -n fediverse exec sts/apoci -c app -- \
   apoci follow list
 
 # Check outgoing request was accepted
-kubectl --context artemis -n fediverse exec deploy/apoci -c app -- \
+kubectl --context artemis -n fediverse exec sts/apoci -c app -- \
   apoci follow outgoing
 ```
 
 ## Other Useful Commands
 
 Run these inside the pod. Prefix each one with
-`kubectl --context <cluster> -n fediverse exec deploy/apoci -c app --`.
+`kubectl --context <cluster> -n fediverse exec sts/apoci -c app --`.
 
 ```bash
 # View pending follow requests

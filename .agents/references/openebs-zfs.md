@@ -12,27 +12,19 @@ The default storage class is `openebs-zfs`. Its provisioner is `zfs.csi.openebs.
 - Volume expansion: supported (`allowVolumeExpansion: true`)
 - Reclaim policy: `Delete`
 
-`openebs-zfs` is the only class on Frostlink. A stateful app does not make its own claim. The
-kopiur component makes the PVC (§ Component template), and the app mounts it:
-
-```yaml
-persistence:
-    data:
-        type: persistentVolumeClaim
-        existingClaim: <app>
-```
+`openebs-zfs` is the only class on Frostlink. A stateful app with a backup owns its PVC through a
+StatefulSet claim template with `dataSourceRef` to the kopiur `Restore`, the same as Artemis
+(`kopiur.md` § Backing up an app). Only vm-single uses the component-made PVC (§ Component template).
 
 ### Where this differs from Artemis
 
 Artemis documents kopiur in `kopiur.md` and `storage.md`. The kopiur semantics are the same on both
-clusters. Two things differ:
+clusters. One thing differs:
 
 - How `restore-pvc` restores. On Frostlink, the task deletes the PVC and lets the populator fill a
   new one. Because of `WaitForFirstConsumer`, that needs the workload scaled back up. On Artemis,
   the task restores in place into the existing PVC, with the app at 0 (`storage.md` § Binding mode
   decides how a restore is driven).
-- Where the PVC comes from. Here the component makes it (`kube/components/kopiur/pvc/`). On
-  Artemis it is a StatefulSet claim template (`kopiur.md` § Backing up an app).
 
 On Frostlink, deleting a volume also has two layers. A `ZFSVolume` CR in `openebs-system` stays
 after you remove the PV. You must delete it separately (§ Always retain the old volume first).
@@ -153,8 +145,6 @@ the bucket, but only a small part of its bytes. `data.compression` is `gzip`. Th
     - `deletionProtection.threshold: 10` holds external Snapshot deletions until the
       `kopiur.home-operations.com/allow-mass-deletion` annotation acknowledges them. This is the
       CRD default, kept visible.
-    - `health.probe.enabled` is off by default. It is on here, so a wiped or unreachable bucket
-      shows up on its own and not at restore time.
     - `scheduleDefaults.timezone` reaches only the verification, replication and maintenance crons.
       `SnapshotSchedule` sets its own.
 - `rbac.browseRole: true` in the kopiur HelmRelease adds the ClusterRole behind
@@ -167,7 +157,7 @@ add a snapshot offset as a 4th argument. The task contains every constraint belo
 reports success, it also makes sure that the restore actually came from a snapshot. Do not run the
 sequence by hand.
 
-Rough timing (measured 2026-08-18, single node to R2, apps of 0.4-3 GiB; not measured against Garage yet): about 1-2 minutes end to
+Rough timing (measured 2026-08-18, single node to R2, apps of 0.4-3 GiB): about 1-2 minutes end to
 end. About 16s of that is fixed overhead (prime PVC, Job scheduling, kopia connect). Workloads with
 many small files are slower than their size suggests. Do not estimate the time from the bytes.
 

@@ -155,7 +155,7 @@ after a rebuild:
 | `observability/alertmanager`                      | Silences and the notification log                                                                                                                                                   |
 | `observability/gatus-sidecar`                     | The uptime history of the status page                                                                                                                                               |
 | `security/crowdsec-config-pvc`, `crowdsec-db-pvc` | The local database and configuration of CrowdSec                                                                                                                                    |
-| `kopiur-system/*-kopia-cache`                     | Nothing. It is a cache                                                                                                                                                              |
+| `kopiur-system/kopiur-cache-garage`               | Nothing. It is a cache                                                                                                                                                              |
 
 ## 1Password Items Required
 

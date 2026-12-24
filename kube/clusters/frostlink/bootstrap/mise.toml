@@ -194,7 +194,7 @@ kc() { kubectl --context "$KUBE_CONTEXT" "$@"; }
 tmp="$(mktemp)"
 trap 'shred -u "$tmp" 2>/dev/null || rm -f "$tmp"' EXIT
 mise run //:log info "Minting a one-hour tag:frostlink pre-auth key on the restored Headscale..." stage "$MISE_TASK_NAME"
-key="$(kc -n network exec deploy/headscale -c app -- \
+key="$(kc -n network exec sts/headscale -c app -- \
     headscale preauthkeys create --tags tag:frostlink --expiration 1h -o json | jq -r '.key')"
 [[ -n "$key" && "$key" != "null" ]] || mise run //:log fatal "Headscale returned no key" stage "$MISE_TASK_NAME"
 chmod 600 "$tmp"
@@ -203,7 +203,7 @@ sed "s|op://infrastructure/headscale/TS_AUTH_KEY|${key}|" \
 mise run //:log info "Applying the tailscale ExtensionServiceConfig to $node_ip (no reboot)..." stage "$MISE_TASK_NAME"
 talosctl --talosconfig "$TALOSCONFIG" -n "$node_ip" patch mc --patch @"$tmp"
 mise run //:log info "Done. Delete the old frostlink node and check routes (oci-rebuild.md § Rebuild order, step 5):" stage "$MISE_TASK_NAME"
-kc -n network exec deploy/headscale -c app -- headscale nodes list
+kc -n network exec sts/headscale -c app -- headscale nodes list
 '''
 
 [tasks.apps]

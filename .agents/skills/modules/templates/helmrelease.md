@@ -104,9 +104,10 @@ app-template, because the fleet also has many other charts:
 grep -rh -B1 'url: oci://.*app-template' --include=helmrelease.yaml kube | grep 'tag:' | sort | uniq -c | sort -rn | head -1
 ```
 
-## With kopiur backup (Artemis)
+## With kopiur backup
 
-Change the controller and add a claim template. The rest of the template stays.
+Change the controller and add a claim template. The rest of the template stays. On Frostlink the
+`storageClass` is `openebs-zfs`.
 
 ```yaml
 controllers:

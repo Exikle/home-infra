@@ -47,34 +47,37 @@ mise run --yes //kube/clusters/frostlink:restore-pvc <ns> <ks> <claim> 2   # two
 
 The task does these steps, in order:
 
+The `<claim>` is the PVC name, for example `data-gotosocial-0` (claim template) or
+`server-volume-victoria-metrics-server-0`. The Restore is read from the PVC's `dataSourceRef`
+(the app name for a claim template).
+
 1. It patches the PV to `Retain`.
-2. It scales down every workload that mounts the claim, and it records the replica counts.
+2. It scales down every workload that mounts the claim or owns it through a claim template, and
+   it records the replica counts.
 3. It waits for the pods to go.
 4. It deletes the PVC and the stale `Restore` CR.
-5. It reconciles the Kustomization, so Flux recreates both.
-6. It patches the offset into the new Restore, if you gave one.
-7. It scales the workloads back up to drive the populator, and waits for `Bound`.
-8. It makes sure that `status.resolved.resolution == Snapshot`. If that is not true, it fails
-   loudly.
-
-An offset above 0 is not verified. The task patches the offset after Flux recreated the Restore,
-and the Restore pins its source when it is created. After an offset run, make sure that
-`.status.claims.<claim>.resolved.snapshotRef.name` names the snapshot that you meant.
+5. With offset 0, it reconciles the Kustomization, so Flux recreates the Restore. With an offset
+   above 0, it suspends the Kustomization and creates the Restore (with the offset) and the PVC
+   itself, waits for the pin, and checks that the pinned snapshot is the one at that offset.
+6. It scales the workloads back up. A StatefulSet recreates its claim; the populator fills it.
+   It waits for `Bound`.
+7. It checks `status.claims.<claim>.resolved`: the resolution must be `Snapshot`, and the
+   `kopiaSnapshotID` must be the one at that offset. If not, it fails loudly.
 
 ## Step 4: Watch it land
 
 ```bash
-kubectl -n <ns> get restore <claim> -w --context frostlink
+kubectl -n <ns> get restore <app> -w --context frostlink
 kubectl -n <ns> get pods -w --context frostlink
 kubectl -n <ns> logs <mover-pod> --tail=30 --context frostlink
 ```
 
 ## Step 5: Verify, then reclaim
 
-Read the state of the claim on the Restore. The task reads only the top-level `status.resolved`:
+The task already checked the claim's resolution and snapshot ID. To read it again:
 
 ```bash
-kubectl -n <ns> get restore <claim> -o jsonpath='{.status.claims.<claim>.resolved.resolution}' --context frostlink
+kubectl -n <ns> get restore <app> -o jsonpath='{.status.claims.<claim>.resolved.resolution}' --context frostlink
 ```
 
 It must print `Snapshot`.

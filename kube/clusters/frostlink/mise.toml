@@ -311,10 +311,15 @@ NS="$usage_ns"
 if ! kc -n "$NS" get pvc "$PVC" >/dev/null 2>&1; then
     mise run //:log fatal "no such PVC" ns "$NS" claim "$PVC"
 fi
+# A claim-template PVC is <template>-<app>-0, and its Restore is named after the app.
+RESTORE=$(kc -n "$NS" get pvc "$PVC" -o jsonpath='{.spec.dataSourceRef.name}')
+[[ -n "$RESTORE" ]] || mise run //:log fatal "the PVC has no kopiur dataSourceRef" claim "$PVC"
 
 WORKLOADS=$(kc -n "$NS" get deploy,sts -o json \
-    | jq -r --arg c "$PVC" '.items[]
-        | select([.spec.template.spec.volumes[]? | select(.persistentVolumeClaim.claimName == $c)] | length > 0)
+    | jq -r --arg c "$PVC" '.items[] | . as $w
+        | select(([$w.spec.template.spec.volumes[]? | select(.persistentVolumeClaim.claimName == $c)] | length > 0)
+            or ([$w.spec.volumeClaimTemplates[]?.metadata.name as $t
+                | select($c | test("^" + $t + "-" + $w.metadata.name + "-[0-9]+$"))] | length > 0))
         | "\(.kind | ascii_downcase)/\(.metadata.name)=\(.spec.replicas)"')
 
 if [[ -z "$WORKLOADS" ]]; then
@@ -332,8 +337,8 @@ resume_ks() {
     fi
 }
 if [[ "$usage_offset" != "0" ]]; then
-    RESTORE_JSON=$(kc -n "$NS" get restore "$PVC" -o json) \
-        || mise run //:log fatal "no Restore CR to copy the spec from" restore "$PVC"
+    RESTORE_JSON=$(kc -n "$NS" get restore "$RESTORE" -o json) \
+        || mise run //:log fatal "no Restore CR to copy the spec from" restore "$RESTORE"
     PVC_JSON=$(kc -n "$NS" get pvc "$PVC" -o json)
     trap resume_ks EXIT
     # Flux must not recreate the Restore or the PVC with offset 0 while this task does it.
@@ -362,7 +367,7 @@ done
 
 mise run //:log info "deleting PVC and stale Restore CR" claim "$PVC"
 kc -n "$NS" delete pvc "$PVC" --timeout=5m
-kc -n "$NS" delete restore "$PVC" --ignore-not-found --timeout=5m
+kc -n "$NS" delete restore "$RESTORE" --ignore-not-found --timeout=5m
 
 if [[ "$usage_offset" != "0" ]]; then
     # Offset above 0: create the Restore and the PVC here while Flux is suspended, and wait for the pin.
@@ -386,13 +391,13 @@ if [[ "$usage_offset" != "0" ]]; then
     # Kopiur pins the snapshot when the PVC first claims the Restore. Wait for it with Flux still suspended.
     PINNED_AT=""
     for _ in $(seq 1 60); do
-        PINNED_AT=$(kc -n "$NS" get restore "$PVC" -o json \
+        PINNED_AT=$(kc -n "$NS" get restore "$RESTORE" -o json \
             | jq -r --arg c "$PVC" '.status.claims[$c].resolved.pinnedAt // empty')
         [[ -n "$PINNED_AT" ]] && break
         sleep 5
     done
     if [[ -z "$PINNED_AT" ]]; then
-        mise run //:log fatal "the Restore did not pin within 5m of the PVC claim, Flux is resumed on exit" restore "$PVC"
+        mise run //:log fatal "the Restore did not pin within 5m of the PVC claim, Flux is resumed on exit" restore "$RESTORE"
     fi
     mise run //:log info "pinned before any pod was scheduled" pinnedAt "$PINNED_AT"
     PIN_POLICY=$(jq -r '.spec.source.fromPolicy.name' <<<"$NEW_RESTORE")
@@ -401,7 +406,7 @@ if [[ "$usage_offset" != "0" ]]; then
             | select(.spec.policyRef.name == $p and .status.phase == "Succeeded")]
             | sort_by(.metadata.creationTimestamp) | reverse
             | .[$o].status.snapshot.kopiaSnapshotID // empty')
-    PIN_GOT=$(kc -n "$NS" get restore "$PVC" -o json \
+    PIN_GOT=$(kc -n "$NS" get restore "$RESTORE" -o json \
         | jq -r --arg c "$PVC" '.status.claims[$c].resolved.kopiaSnapshotID // empty')
     if [[ -z "$PIN_WANTED" || "$PIN_GOT" != "$PIN_WANTED" ]]; then
         mise run //:log error "pinned snapshot is not the one at this offset" pinned "$PIN_GOT" wanted "$PIN_WANTED"
@@ -410,22 +415,22 @@ if [[ "$usage_offset" != "0" ]]; then
     mise run //:log info "pinned snapshot matches the offset" snapshot "$PIN_GOT"
     resume_ks
 else
-    # The component carries no ssa annotation, so Flux recreates both normally.
+    # Flux recreates the Restore (and a component-made PVC). A StatefulSet recreates its own claim on scale-up.
     flux --context "$KUBE_CONTEXT" -n "$NS" reconcile kustomization "$usage_ks"
 fi
-kc -n "$NS" wait restore "$PVC" --for=create --timeout=5m
-kc -n "$NS" wait pvc "$PVC" --for=create --timeout=5m
+kc -n "$NS" wait restore "$RESTORE" --for=create --timeout=5m
 
 # WaitForFirstConsumer: scaling back up is what actually starts the restore.
 for w in $WORKLOADS; do
     mise run //:log info "scaling up to drive the populator" workload "${w%%=*}" replicas "${w##*=}"
     kc -n "$NS" scale "${w%%=*}" --replicas="${w##*=}"
 done
+kc -n "$NS" wait pvc "$PVC" --for=create --timeout=5m
 
 kc -n "$NS" wait pvc "$PVC" --for=jsonpath='{.status.phase}'=Bound --timeout=60m
 
 # The failure this whole task exists to catch: a "successful" empty restore.
-RESOLVED=$(kc -n "$NS" get restore "$PVC" -o json \
+RESOLVED=$(kc -n "$NS" get restore "$RESTORE" -o json \
     | jq -c --arg c "$PVC" '.status.claims[$c].resolved // {}')
 RESOLUTION=$(jq -r '.resolution // ""' <<<"$RESOLVED")
 RESOLVED_ID=$(jq -r '.kopiaSnapshotID // ""' <<<"$RESOLVED")
@@ -434,7 +439,7 @@ if [[ "$RESOLUTION" != "Snapshot" ]]; then
     mise run //:log fatal "old data is still on the retained PV" pv "$PV"
 fi
 
-POLICY=$(kc -n "$NS" get restore "$PVC" -o jsonpath='{.spec.source.fromPolicy.name}')
+POLICY=$(kc -n "$NS" get restore "$RESTORE" -o jsonpath='{.spec.source.fromPolicy.name}')
 SNAPSHOT_IDS=$(kc -n "$NS" get snapshot -o json \
     | jq -r --arg p "$POLICY" '[.items[]
         | select(.spec.policyRef.name == $p and .status.phase == "Succeeded")]
@@ -515,14 +520,14 @@ mise run //:log info "Reclaimed" pv "$usage_pv"
 '''
 
 [tasks.snapshot-pvc]
-description = "Take an on-demand kopiur snapshot of one PVC and wait for it"
+description = "Take an on-demand kopiur snapshot of one SnapshotPolicy and wait for it"
 usage = '''
-arg "<ns>" help="Namespace of the PVC"
-arg "<claim>" help="Name of the PVC; its SnapshotPolicy carries the same name"
+arg "<ns>" help="Namespace of the SnapshotPolicy"
+arg "<policy>" help="Name of the SnapshotPolicy, usually the app (kubectl get snapshotpolicy -A)"
 '''
 run = '''
-NAME="$usage_claim-manual-$(date -u +%Y%m%d%H%M%S)"
-mise run //:log info "Snapshotting" ns "$usage_ns" policy "$usage_claim"
+NAME="$usage_policy-manual-$(date -u +%Y%m%d%H%M%S)"
+mise run //:log info "Snapshotting" ns "$usage_ns" policy "$usage_policy"
 kubectl --context "$KUBE_CONTEXT" apply --server-side -f - <<EOF
 apiVersion: kopiur.home-operations.com/v1alpha1
 kind: Snapshot
@@ -532,7 +537,7 @@ metadata:
 spec:
   description: on-demand snapshot via \`mise run //kube/clusters/frostlink:snapshot-pvc\`
   policyRef:
-    name: $usage_claim
+    name: $usage_policy
 EOF
 kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" wait snapshot "$NAME" \
     --for=jsonpath='{.status.phase}'=Succeeded --timeout=120m

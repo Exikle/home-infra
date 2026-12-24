@@ -236,7 +236,7 @@ Every device is on Headscale. No Tailscale SaaS tailnet remains. The policy is c
 `kube/clusters/frostlink/apps/network/headscale/app/resources/policy.hujson`. It is mounted into
 the Headscale pod at `/etc/headscale/policy.hujson`. § Headscale ingress says how clients reach the
 server. To list the live devices, run
-`kubectl --context frostlink -n network exec deploy/headscale -c app -- headscale nodes list`. The
+`kubectl --context frostlink -n network exec sts/headscale -c app -- headscale nodes list`. The
 node is `tag:frostlink`, the UCG Max is `tag:home-router`, and the rest are the user `exikle`.
 
 The tailnet is for remote admin access (#3082). Public traffic never uses it. The policy
@@ -259,7 +259,7 @@ stay shut.
 
 Before you commit a policy edit, test it with the own checker of Headscale. The running server can
 test a file without loading it. The image has no shell, so pipe the file in:
-`kubectl --context frostlink -n network exec -i deploy/headscale -c app -- headscale policy check -f /dev/stdin < policy.hujson`.
+`kubectl --context frostlink -n network exec -i sts/headscale -c app -- headscale policy check -f /dev/stdin < policy.hujson`.
 The checker has two traps:
 
 - A failing test blocks only `policy check` and a SIGHUP reload. A policy change reaches the pod as

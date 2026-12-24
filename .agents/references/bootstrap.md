@@ -28,6 +28,12 @@ templates look in `kube/clusters/<cluster>/apps/<ns>/<app>/app/` first, then in
 the same order as Flux. So a rebuild installs the versions and values that Flux runs. The `cni`
 task of Frostlink does the same for Cilium, CoreDNS and cert-manager.
 
+After `flux-instance`, Flux brings up the rest. Every app with a kopiur backup restores its volume
+from Garage on atlas (`kopiur.md` § The garage repository), reached as `garage.dcunha.io` through
+Artemis `edge-gateway` and the `external-endpoints` garage route (`networking.md` § Garage). Until
+those two are up, the restores wait and retry, and the apps stay Pending. If Garage itself is gone,
+read `kopiur.md` § A fresh bucket.
+
 The `nodes` stage takes its node list from `kube/clusters/artemis/talos/nodes/*.yaml.j2`, control
 planes first. You do not apply the node configurations by hand before you run the task.
 

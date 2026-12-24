@@ -7,7 +7,7 @@ VolumeSnapshotClass that the movers use are in `storage.md` (Artemis) and `opene
 (Frostlink).
 
 Frostlink runs the same operator, the same component and the same repository shape. Its storage
-side (the component-made PVC, `WaitForFirstConsumer`, `restore-pvc` deleting the PVC) is in
+side (`openebs-zfs`, `WaitForFirstConsumer`, `restore-pvc` deleting the PVC) is in
 `openebs-zfs.md` § Backups via Kopiur, and that file wins on those points.
 
 ## kopiur
@@ -111,7 +111,28 @@ Settings that are on purpose:
 - `BackendTrafficPolicy/edge` (`kube/clusters/artemis/apps/network/envoy-gateway/app/envoy.yaml`)
   limits each source IP on every `edge-gateway` route, `garage.dcunha.io` included. All of
   Frostlink arrives from one IP, so a large Frostlink copy or maintenance is the one most likely to
-  hit it. Nothing has hit it so far.
+  hit it.
+
+### A fresh bucket (Garage rebuilt or wiped)
+
+The bucket and key are made by hand (`terraform.md` § Garage on atlas). With an empty bucket,
+`garage` stays `RepositoryNotInitialized`: every backup stops and every restore retries forever.
+To start one from nothing (this loses all history in that bucket):
+
+1. Make the bucket and key, allowed only on that bucket:
+   `garage bucket create <cluster>-kopiur`, `garage key create <cluster>-kopiur`,
+   `garage bucket allow --read --write --owner <cluster>-kopiur --key <cluster>-kopiur`
+   (each through `ssh root@10.10.99.100 docker exec ix-garage-garage-1 /garage`).
+2. Put the key ID and secret in `GARAGE_ACCESS_KEY_ID` and `GARAGE_SECRET_ACCESS_KEY` of the
+   1Password item `kopiur-<cluster>`. Keep `KOPIA_PASSWORD`: a new one cannot read any copy of the
+   old repository. Force-sync `kopiur-system/kopiur-garage`.
+3. Set `create.enabled: true` in `kube/base/kopiur-system/kopiur/garage/clusterrepository.yaml`,
+   test it on that cluster until `garage` is `Ready`, then set it back to `false` (the reason is
+   the first bullet of § The garage repository). The other cluster's bucket already holds a
+   repository, so the change is harmless there.
+
+If the old data still exists somewhere (another bucket, an off-site copy), copy it in with
+`kopia repository sync-to` instead and keep `create.enabled: false`.
 
 ### A suspended repository still loses snapshots
 
@@ -194,7 +215,7 @@ onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small examp
 - In the `ks.yaml`, add `../../../../../../components/kopiur` to the components.
 - In the HelmRelease, set the controller to `type: statefulset` with
   `statefulset.podManagementPolicy: Parallel`. Add a `volumeClaimTemplates` entry with `size`,
-  `storageClass: miroir` and a `dataSourceRef` of `apiGroup: kopiur.home-operations.com`,
+  `storageClass: miroir` (`openebs-zfs` on Frostlink) and a `dataSourceRef` of `apiGroup: kopiur.home-operations.com`,
   `kind: Restore`, `name: "{{ .Release.Name }}"`. The size and the StorageClass live there.
   `KOPIUR_CAPACITY`, `KOPIUR_STORAGECLASS` and `KOPIUR_ACCESSMODES` do not exist.
 - Name the workload `${APP}`. The `SnapshotPolicy` backs up
@@ -216,7 +237,7 @@ onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small examp
   `fsGroup` of the pod, because it misleads. apoci reported 999, but its data was 1000. With `copyMethod: Snapshot`, the source clone is mounted
   read-only, so the kubelet cannot chgrp it. A mismatched mover gets permission denied. The
   `fsGroup` of the mover also owns the cache PVC, and the mover must be able to write to it. To
-  list the apps that override the uid, run `grep -rn KOPIUR_PUID kube/clusters/artemis/apps/`.
+  list the apps that override the uid, run `grep -rn KOPIUR_PUID kube`.
 - `restore.yaml` must mirror the mover identity of the SnapshotPolicy. If it does not, a restore
   writes files as 1000 whatever the uid of the app is, and the app cannot open its own data.
 - A `Restore` is one-shot and terminal by design. Upstream says: _"a Restore is one-shot — fix the

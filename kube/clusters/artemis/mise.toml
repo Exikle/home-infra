@@ -171,16 +171,20 @@ kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" scale "$usage_workload" --repli
 description = "Restore a PVC in place from kopiur (offset 0 = latest, 1 = previous, ...)"
 usage = '''
 arg "<ns>" help="Namespace of the app"
-arg "<app>" help="Name of the app, its policy and its PVC"
+arg "<app>" help="Name of the app and its SnapshotPolicy; the PVC is read from the policy"
 arg "[offset]" default="0" help="Snapshot offset, 0 = latest"
 '''
 confirm = { message = "Restore {{ usage.ns }}/{{ usage.app }} in place from snapshot offset {{ usage.offset }}? The app goes down while it runs.", default = "no" }
 run = '''
 selector="app.kubernetes.io/name=$usage_app"
-mise run //:log warn "Restoring PVC — the app will be scaled to zero" ns "$usage_ns" app "$usage_app" offset "$usage_offset"
-trap 'mise run //:log error "Restore did not finish — app is at 0 replicas and Flux is suspended" ns "$usage_ns" app "$usage_app"' ERR
+claim="$(kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" get snapshotpolicy "$usage_app" -o jsonpath='{.spec.sources[0].pvc.name}')"
+[[ -n "$claim" ]] || mise run //:log fatal "No SnapshotPolicy with a PVC source" ns "$usage_ns" policy "$usage_app"
+ks="$(kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" get helmrelease "$usage_app" -o jsonpath='{.metadata.labels.kustomize\.toolkit\.fluxcd\.io/name}')"
+[[ -n "$ks" ]] || mise run //:log fatal "No Flux Kustomization owns the HelmRelease" ns "$usage_ns" app "$usage_app"
+mise run //:log warn "Restoring PVC — the app will be scaled to zero" ns "$usage_ns" app "$usage_app" claim "$claim" offset "$usage_offset"
+trap 'mise run //:log error "Restore did not finish — app is at 0 replicas and Flux is suspended" ns "$usage_ns" app "$usage_app" ks "$ks"' ERR
 
-flux --context "$KUBE_CONTEXT" -n "$usage_ns" suspend kustomization "$usage_app"
+flux --context "$KUBE_CONTEXT" -n "$usage_ns" suspend kustomization "$ks"
 flux --context "$KUBE_CONTEXT" -n "$usage_ns" suspend helmrelease "$usage_app"
 
 kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" get deploy,sts -l "$selector" -o name \
@@ -188,10 +192,10 @@ kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" get deploy,sts -l "$selector" -
 kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" wait pod --for=delete --selector="$selector" --timeout=5m
 mise run //:log info "Workload stopped, volume unmounted" app "$usage_app"
 
-kopiur --context "$KUBE_CONTEXT" restore -n "$usage_ns" --from-policy "$usage_app" --offset "$usage_offset" --to-pvc "$usage_app" --wait
+kopiur --context "$KUBE_CONTEXT" restore -n "$usage_ns" --from-policy "$usage_app" --offset "$usage_offset" --to-pvc "$claim" --credential-projection --wait
 mise run //:log info "Data restored" app "$usage_app" offset "$usage_offset"
 
-flux --context "$KUBE_CONTEXT" -n "$usage_ns" resume kustomization "$usage_app"
+flux --context "$KUBE_CONTEXT" -n "$usage_ns" resume kustomization "$ks"
 flux --context "$KUBE_CONTEXT" -n "$usage_ns" resume helmrelease "$usage_app"
 flux --context "$KUBE_CONTEXT" -n "$usage_ns" reconcile helmrelease "$usage_app" --force
 

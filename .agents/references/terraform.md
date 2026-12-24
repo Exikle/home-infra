@@ -205,7 +205,7 @@ the barman backups (#3977) and the kopiur backups (#3994) of both clusters. It i
 - kopiur has its own bucket per cluster, `<cluster>-kopiur`, with one read-write key of the same
   name allowed only on it (`kopiur.md` § The garage repository). The key is in the fields
   `GARAGE_ACCESS_KEY_ID` and `GARAGE_SECRET_ACCESS_KEY` of the item `kopiur-<cluster>` in the
-  cluster's vault.
+  cluster's vault. `kopiur.md` § A fresh bucket has the steps to make them again.
 
 How `garage.dcunha.io` reaches it, and the traps on the way, are in `networking.md` § Garage.
 

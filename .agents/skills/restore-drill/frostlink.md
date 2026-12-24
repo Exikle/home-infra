@@ -11,7 +11,7 @@ database, and Kopiur snapshots to Garage for PVCs. Barman writes to Garage on at
 | Database | `Cluster/postgres-19` + `ScheduledBackup/postgres-19-backup` in `database`, via the `barman-cloud.cloudnative-pg.io` plugin and `ObjectStore/garage-store` | `s3://frostlink-barman/` on Garage, `retentionPolicy: 14d`; R2 `frostlink-barman` keeps 3 backups |
 | PVCs     | Kopiur `SnapshotPolicy`/`SnapshotSchedule`/`Restore` from `components/kopiur`                                                                              | `ClusterRepository/garage` (Garage on atlas)                                                      |
 
-Apps with Kopiur: `grep -rl components/kopiur kube/clusters/frostlink/apps/`.
+Apps with Kopiur: `kubectl get snapshotpolicy -A --context frostlink`.
 
 ## Step 1: CNPG backups exist and are recent
 

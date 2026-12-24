@@ -50,15 +50,15 @@ find kube/clusters/artemis/apps/<namespace>/<app> -type f | sort
 
 Each kind of change lives in one file:
 
-| Changing            | File                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------- |
-| Image tag or digest | `app/helmrelease.yaml` → `controllers.<name>.containers.app.image`                          |
-| Route / hostname    | `app/helmrelease.yaml` → inline under `route.app`, never a separate file                    |
-| Resources, probes   | `app/helmrelease.yaml`                                                                      |
-| PVC size            | `app/helmrelease.yaml` → the claim template `size` (Frostlink: `ks.yaml` `KOPIUR_CAPACITY`) |
-| Adding a component  | `ks.yaml` → `components:` and the matching `postBuild.substitute` keys                      |
-| Secret fields       | `app/helmrelease.yaml` → `externalSecrets.<id>`                                             |
-| Chart version       | `app/helmrelease.yaml` → `spec.chart.spec.ref.tag` (bare version, no SHA)                   |
+| Changing            | File                                                                      |
+| ------------------- | ------------------------------------------------------------------------- |
+| Image tag or digest | `app/helmrelease.yaml` → `controllers.<name>.containers.app.image`        |
+| Route / hostname    | `app/helmrelease.yaml` → inline under `route.app`, never a separate file  |
+| Resources, probes   | `app/helmrelease.yaml`                                                    |
+| PVC size            | `app/helmrelease.yaml` → the claim template `size`                        |
+| Adding a component  | `ks.yaml` → `components:` and the matching `postBuild.substitute` keys    |
+| Secret fields       | `app/helmrelease.yaml` → `externalSecrets.<id>`                           |
+| Chart version       | `app/helmrelease.yaml` → `spec.chart.spec.ref.tag` (bare version, no SHA) |
 
 ## Step 2: Capture the live baseline first
 
