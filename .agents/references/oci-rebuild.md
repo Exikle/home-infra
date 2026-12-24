@@ -86,7 +86,16 @@ Then do these steps in order:
     talosctl --talosconfig kube/clusters/frostlink/talosconfig config node 10.0.0.203
     ```
 
-    Make sure that both work.
+    Make sure that both work. Then move the control-plane endpoint to the private IP. Apply the two
+    deltas in this order, each one dry-run first (`oci-talos.md` § Other notes says why the order
+    matters):
+
+    ```bash
+    mise run --yes //kube/clusters/frostlink/talos:patch-node "$PWD/kube/clusters/frostlink/talos/deltas/issuer-pin.yaml" --mode no-reboot
+    mise run --yes //kube/clusters/frostlink/talos:patch-node "$PWD/kube/clusters/frostlink/talos/deltas/private-endpoint.yaml" --mode no-reboot
+    ```
+
+    Each one restarts the API server. Wait for `kubectl get --raw /readyz` before the next one.
 
 7. Remove the OCI 6443 rule. Leave 50000 open as the break-glass path.
 8. Apply the host firewall over the site link (`oci-talos.md` § Host ingress firewall). Do not

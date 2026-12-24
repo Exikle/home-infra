@@ -1,0 +1,4 @@
+---
+cluster:
+  controlPlane:
+    endpoint: https://10.0.0.203:6443

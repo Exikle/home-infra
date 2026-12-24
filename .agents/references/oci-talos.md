@@ -50,6 +50,18 @@ Other notes:
   rejects it next to the gen documents (`etcd config is already set in v1alpha1 config`).
 - Bootstrap adds the API server SAN through `KubeAPIServerConfig.certExtraSANs`.
   `cluster.apiServer` clashes with the `KubeAPIServerConfig` that gen emits.
+- The control-plane endpoint is the private IP, `https://10.0.0.203:6443` (#3753). Gen still uses the
+  public IP, because a rebuild reaches the node there. The two files in `kube/clusters/frostlink/talos/deltas/` switch it
+  afterwards, in this order:
+    1. `issuer-pin.yaml` pins `service-account-issuer` and `api-audiences` to the public URL, and
+       keeps the public IP in the API server certificate.
+    2. `private-endpoint.yaml` changes the endpoint.
+
+    The order matters. Talos derives the issuer, the audience and a certificate SAN from the endpoint.
+    Changing the endpoint first rejects every service-account token in the cluster. That was the
+    2026-12-09 outage. With the public endpoint, Talos dials etcd on the closed public IP, so the
+    tuppr etcd gate hangs and every Talos bump needed `force: true`.
+
 - A disabled `KubeProxyConfig` or `KubeCoreDNSConfig` still needs an explicit `image:`. Without it,
   the bootstrap manifests controller panic-loops. Talos pins the CoreDNS tag itself. The tag does
   not come from the Kubernetes version. Read it from the node (`spec.coreDNSImage`). Never guess

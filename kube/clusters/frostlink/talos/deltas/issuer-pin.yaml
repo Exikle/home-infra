@@ -1,0 +1,8 @@
+---
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+extraArgs:
+  api-audiences: https://40.233.88.33:6443
+  service-account-issuer: https://40.233.88.33:6443
+certExtraSANs:
+  - 40.233.88.33
