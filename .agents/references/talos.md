@@ -166,13 +166,18 @@ The templates use the 1.14 typed-document layout. Everything that is still in v1
 a concrete reason. The team audited it against the full 1.14 document catalogue on 2026-08-03. Do
 not "finish" the migration without a new check against the 1.14 stable reference:
 
-| Stays in v1alpha1                                    | Why                                                                                                                                                                                                                       |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `machine.token`, `machine.ca`, `machine.type`        | No document equivalent exists. Only the _Kubernetes_ CAs got documents, not the machine CA.                                                                                                                               |
-| `machine.features.diskQuotaSupport`                  | No document exists. The upstream `VolumeConfig` reference says: "project quota support is configured via machine features". This is not an oversight. Do not look for a `VolumeConfig` field for it.                      |
-| `machine.files` (`/etc/lvm/lvm.conf`)                | Talos 1.15 warns that it is deprecated, but `EtcFileConfig` rejects the path (`user etc file "lvm/lvm.conf" is managed by Talos`). No document can write it yet. The DRBD/nbd `global_filter` is load-bearing for miroir. |
-| PKI (`cluster.ca`, `aggregatorCA`, `serviceAccount`) | The new CA documents parse PEM. The 1Password items hold base64-DER, as v1alpha1 expects.                                                                                                                                 |
-| `cluster.clusterName`, `cluster.controlPlane`        | `KubeClusterConfig`. See the DO-NOT-MIGRATE warning below. This one caused an outage.                                                                                                                                     |
+| Stays in v1alpha1                                    | Why                                                                                                                                                                                                  |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `machine.token`, `machine.ca`, `machine.type`        | No document equivalent exists. Only the _Kubernetes_ CAs got documents, not the machine CA.                                                                                                          |
+| `machine.features.diskQuotaSupport`                  | No document exists. The upstream `VolumeConfig` reference says: "project quota support is configured via machine features". This is not an oversight. Do not look for a `VolumeConfig` field for it. |
+| PKI (`cluster.ca`, `aggregatorCA`, `serviceAccount`) | The new CA documents parse PEM. The 1Password items hold base64-DER, as v1alpha1 expects.                                                                                                            |
+| `cluster.clusterName`, `cluster.controlPlane`        | `KubeClusterConfig`. See the DO-NOT-MIGRATE warning below. This one caused an outage.                                                                                                                |
+
+The `machine.files` overwrite of `/etc/lvm/lvm.conf` (a DRBD/nbd `global_filter`) was removed in
+#4013, not moved. Talos 1.15 reserves `lvm/`, so `EtcFileConfig` cannot write it. Nothing needs
+it: Talos passes its own DRBD/nbd filter to its LVM scans (`siderolabs/talos#14996`), and the
+miroir agent ships the same filter in its image's `/etc/lvm/lvmlocal.conf` and does not mount the
+host `/etc/lvm`. Do not bring the overwrite back.
 
 etcd moved to `EtcdCAConfig` and `EtcdMemberConfig` in 1.15 (#4007). Talos 1.15 deprecates
 `cluster.etcd` and rejects it next to the new documents. `talosctl rotate-ca --etcd` needs
