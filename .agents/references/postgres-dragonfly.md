@@ -653,10 +653,19 @@ commit. If you do, follow these rules:
   catalog and in the Cluster's `postgresql.extensions`. The vchord `version` on the `Database`
   (`kube/components/postgres/roles/resourceset.yaml`) has no Renovate source on purpose. Move it
   only in the PR that bumps the catalog digest, to the version the catalog's PostgreSQL 19
-  vchord image ships, after you check that the image carries the upgrade script. The old
-  `postgresql` catalog stays until both clusters run on the new catalog, so the Cluster never
-  points at a missing catalog (#4011). The cleanup then deletes only `clusterimagecatalog.yaml`
-  and its entry in `catalog/kustomization.yaml`. Keep the `cnpg-catalog` Kustomization,
-  `ocirepository.yaml` and `artifactgenerator.yaml`: `cnpg-catalog-signed` needs them for good.
+  vchord image ships, after you check that the image carries the upgrade script. Keep the
+  `cnpg-catalog` Kustomization, `ocirepository.yaml` and `artifactgenerator.yaml`:
+  `cnpg-catalog-signed` needs them.
+- A catalog change that moves a preloaded extension (`shared_preload_libraries: [vchord]`) can
+  leave the instance that still runs the old pod spec crash-looping with
+  `FATAL: could not access file "vchord"`. The operator does not recreate it while it is down,
+  so the Cluster sits in `Upgrading cluster` with one ready instance. Check that the other
+  instance is the primary and runs the new image, then delete the stuck pod. CNPG recreates it on
+  the new spec (#4011, both clusters).
+- After a catalog bump moves pgvector, the library updates with the image but the SQL extension
+  does not. The extension is owned by `postgres`, not the app role, so run it as `postgres`
+  through `kubectl exec <primary> -c postgres -- psql -d <db>`. Run `ALTER EXTENSION vector UPDATE`
+  in each database that has `vector`, one at a time, and check `pg_extension.extversion`. Rolling back the digest does not
+  roll back the SQL.
 - The ScheduledBackup cron runs in the local timezone of the pod (k8tz), not UTC. To test, start
   an on-demand `Backup` CR. Do not assume that a schedule is overdue.
