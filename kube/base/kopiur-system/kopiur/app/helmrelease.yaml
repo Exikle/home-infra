@@ -36,3 +36,13 @@ spec:
     features:
       credentialProjection:
         enabled: true
+    rbac:
+      browseRole: true
+    resources:
+      requests:
+        cpu: 100m
+      limits:
+        memory: 2Gi
+    webhook:
+      serviceMonitor:
+        enabled: true

@@ -1,4 +1,3 @@
-installScope: cluster
 features:
   kopiaUi:
     enabled: true
@@ -9,8 +8,3 @@ monitoring:
       enabled: true
       matchLabels:
         dashboards: grafana
-resources:
-  requests:
-    cpu: 100m
-  limits:
-    memory: 2Gi
