@@ -71,8 +71,9 @@ SnapshotSchedule and Restore. The wrapper adds `kube/components/kopiur/pvc/` to 
 so the component creates 4 resources. To see the other variables and their defaults, run
 `grep -rn 'KOPIUR_' kube/components/kopiur`.
 
-When the PVC name differs from the app name, `APP` is the PVC name. apoci sets `APP: apoci-data`
-and `PG_APP: apoci`. vm-single sets `APP: server-volume-victoria-metrics-server-0`.
+When the PVC name differs from the app name, `APP` is the PVC name. vm-single sets
+`APP: server-volume-victoria-metrics-server-0`. gotosocial, continuwuity and apoci use a StatefulSet
+claim template instead (`KOPIUR_CLAIM`, no `kopiur/pvc`), as on Artemis (#3997).
 
 The mover uid is pinned, not inherited. Most apps use the default 1000. vm-single sets
 `KOPIUR_PUID`/`KOPIUR_PGID` `"65532"`, and towonel `"10001"`. apoci is 1000 even though its pod

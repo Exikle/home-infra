@@ -17,7 +17,8 @@ wins. Every backed-up app on both clusters uses kopiur against `ClusterRepositor
 bucket `${CLUSTER}-kopiur` on Garage on atlas, at `garage.dcunha.io` (`terraform.md` § Garage on
 atlas). `kubectl get snapshotpolicy -A` lists the backed-up apps on each cluster.
 `grep -rln 'components/kopiur$' kube/base kube/clusters/*/apps` lists the files that add the
-component. On Frostlink, `apps/flux-system/base/ks.yaml` patches it into apoci and vm-single. The move off the old repositories is
+component. On Frostlink, `apps/flux-system/base/ks.yaml` patches it into vm-single, and sets the
+apoci schedule and staging class. The move off the old repositories is
 #3994.
 
 The old repositories are suspended, not deleted (2026-12-23). Their data stays as a fallback until
@@ -74,9 +75,12 @@ On Artemis, the size and the StorageClass of the app volume are not component se
 in the `volumeClaimTemplates` entry of the app (§ Backing up an app).
 
 The substitute var is `${APP}` on both clusters. `kube/components/postgres` also uses `${APP}` as
-its default (`${PG_APP:=${APP}}`). Set `PG_APP` only when the database name differs. Frostlink
-apoci does this: `APP: apoci-data` names the kopiur objects after the existing PVC, and
-`PG_APP: apoci` keeps the database name.
+its default (`${PG_APP:=${APP}}`). Set `PG_APP` only when the database name differs.
+
+Frostlink apps are moving to the same StatefulSet claim template as Artemis (#3997). gotosocial,
+continuwuity and apoci are done. apoci is one `ks.yaml` on both clusters, with the identity
+`apoci@fediverse:/pvc/apoci`. Its Frostlink history was renamed from `apoci-data` with
+`kopia snapshot move-history` on 2026-12-24.
 
 Both the `SnapshotPolicy` and the `Restore` set `credentialProjection.enabled: true`, and `garage`
 sets `credentialProjection.allowed: true`. The mover reads the repository Secret

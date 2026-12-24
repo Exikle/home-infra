@@ -55,19 +55,12 @@ spec:
         kind: Kustomization
         name: alertmanager
     - patch: |-
-        - op: replace
-          path: /spec/components
-          value:
-            - ../../../../components/kopiur
-            - ../../../../../../components/postgres
-        - op: replace
-          path: /spec/postBuild/substitute
-          value:
-            APP: apoci-data
-            KOPIUR_CAPACITY: 20Gi
-            KOPIUR_SCHEDULE: H */6 * * *
-            KOPIUR_STAGING_STORAGECLASS: openebs-zfs
-            PG_APP: apoci
+        - op: add
+          path: /spec/postBuild/substitute/KOPIUR_SCHEDULE
+          value: H */6 * * *
+        - op: add
+          path: /spec/postBuild/substitute/KOPIUR_STAGING_STORAGECLASS
+          value: openebs-zfs
       target:
         group: kustomize.toolkit.fluxcd.io
         kind: Kustomization

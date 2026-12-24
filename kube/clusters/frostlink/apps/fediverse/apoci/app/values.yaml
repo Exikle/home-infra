@@ -4,6 +4,20 @@ defaultPodOptions:
 
 controllers:
   apoci:
+    type: statefulset
+    statefulset:
+      volumeClaimTemplates:
+        - name: data
+          accessMode: ReadWriteOnce
+          dataSourceRef:
+            apiGroup: kopiur.home-operations.com
+            kind: Restore
+            name: "{{ .Release.Name }}"
+          size: 20Gi
+          storageClass: openebs-zfs
+          advancedMounts:
+            app:
+              - path: /data
     containers:
       app:
         env:
@@ -40,12 +54,6 @@ externalSecrets:
           APOCI_REGISTRY_TOKEN: "{{ .REGISTRY_TOKEN }}"
 
 persistence:
-  data:
-    existingClaim: apoci-data
-    advancedMounts:
-      apoci:
-        app:
-          - path: /data
   tmpfs:
     type: emptyDir
     advancedMounts:
