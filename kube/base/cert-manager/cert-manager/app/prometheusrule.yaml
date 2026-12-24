@@ -22,27 +22,29 @@ spec:
       rules:
         - alert: CertManagerCertExpirySoon
           expr: |-
-            avg by (exported_namespace, namespace, name) (cert_manager_certificate_expiration_timestamp_seconds - time()) < (21 * 24 * 3600)
-          for: 5m
+            certmanager_certificate_expiration_timestamp_seconds - time() < 21 * 24 * 3600
+          for: 1h
           annotations:
-            summary: >-
-              The cert {{ $labels.name }} is {{ $value | humanizeDuration }} from expiry, it should have renewed over a week ago
+            description: >-
+              Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in {{ $value | humanizeDuration }}. cert-manager renews 30 days out, so this means renewal has been failing for over a week.
+            summary: Certificate is close to expiry.
           labels:
-            severity: critical
+            severity: warning
 
         - alert: CertManagerCertNotReady
           expr: |-
-            max by (name, exported_namespace, namespace, condition) (cert_manager_certificate_ready_status{condition!="True"} == 1)
-          for: 5m
+            max by (exported_namespace, name) (certmanager_certificate_ready_status{condition=~"False|Unknown"}) == 1
+          for: 30m
           annotations:
-            summary: >-
-              The cert {{ $labels.name }} is not ready to serve traffic
+            description: >-
+              Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} has not been Ready for 30 minutes.
+            summary: Certificate is not ready.
           labels:
-            severity: critical
+            severity: warning
 
         - alert: CertManagerHittingRateLimits
           expr: |-
-            sum by (host) (rate(cert_manager_http_acme_client_request_count{status="429"}[5m])) > 0
+            sum by (host) (rate(certmanager_http_acme_client_request_count{status="429"}[5m])) > 0
           for: 5m
           annotations:
             summary: >-

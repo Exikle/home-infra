@@ -320,17 +320,17 @@ There are now two layers:
    the loosest schedule in the fleet, so it never fires falsely. It stays enabled as a backstop. It
    still catches a backup that is really dead, even if layer 2 is removed. Its second branch (a
    policy that fails and never succeeded) does not depend on the threshold.
-2. `KopiurPolicyBackupStale` in the `frostlink` VMRule (`kopiur-overrides.rules`). This is the real
-   detector. Each policy gets an allowance of about one interval plus a grace period. To list
-   the exceptions and their allowances, run
-   `grep -n 'policy=' kube/clusters/frostlink/apps/observability/victoria/alert/vmrule.yaml`.
+2. `KopiurPolicyBackupStale` in the shared `cluster-baseline` VMRule (`kopiur.rules`), on both
+   clusters. This is the real detector. Each policy gets an allowance of about one interval plus a
+   grace period. To list the exceptions and their allowances, run
+   `grep -n 'policy=' kube/base/observability/victoria/alert/vmrule.yaml`.
    Every other policy falls through to the 21600s (6h) catch-all.
 
 The rule builds the threshold by `or`-chaining constant vectors off the metric itself. So the label
 sets match, and the comparison joins cleanly:
 
 ```promql
-(kopiur_policy_last_backup_success_timestamp_seconds{policy="<exception>"} * 0 + <seconds>)
+(kopiur_policy_last_backup_success_timestamp_seconds{namespace="<ns>", policy="<exception>"} * 0 + <seconds>)
 or
 (kopiur_policy_last_backup_success_timestamp_seconds * 0 + 21600)
 ```
