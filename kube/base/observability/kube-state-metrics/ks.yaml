@@ -9,11 +9,12 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/${CLUSTER}/apps/observability/kube-state-metrics/app
+  path: ./kube/base/observability/kube-state-metrics/app
   prune: true
   sourceRef:
-    kind: ExternalArtifact
-    name: kube-state-metrics
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
   interval: 1h
   retryInterval: 1m
   timeout: 5m

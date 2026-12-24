@@ -22,16 +22,18 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
-  valuesFrom:
-    - kind: ConfigMap
-      name: kube-state-metrics-values
-      optional: true
   values:
     fullnameOverride: kube-state-metrics
     prometheus:
       monitor:
         enabled: true
         honorLabels: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
     rbac:
       extraRules:
         - verbs: [list, watch]
