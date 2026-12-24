@@ -18,7 +18,7 @@ spec:
   retryInterval: 1m
   components:
     - ../../../../components/zeroscaler
-    - ../../../../components/kopiur
+    - ../../../../../../components/kopiur
     - ../../../../components/oidc/app
   postBuild:
     substitute:

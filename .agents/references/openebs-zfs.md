@@ -56,24 +56,16 @@ copied history), and it is the rebuild path until an off-site copy of `garage` e
 
 ### Component template
 
-Apps list the cluster wrapper `kube/clusters/frostlink/components/kopiur/` in `ks.yaml` (or in
-`app/kustomization.yaml` for headscale and towonel):
+Frostlink uses the same component and the same StatefulSet claim template as Artemis
+(`kopiur.md` § The component, which wins). The one Frostlink difference: set
+`KOPIUR_STAGING_STORAGECLASS: openebs-zfs` in `postBuild.substitute`. The staging default is
+`miroir-local`, which Frostlink does not have, so a backup without it fails. The claim template uses
+`storageClass: openebs-zfs`.
 
-```yaml
-spec:
-    components:
-        - ../../../../components/kopiur
-```
-
-Then set `APP` and `KOPIUR_STAGING_STORAGECLASS: openebs-zfs` in `postBuild.substitute`. The
-staging default is `miroir-local`, which Frostlink does not have, so a backup without it fails. `APP` names every kopiur resource: PVC, SnapshotPolicy,
-SnapshotSchedule and Restore. The wrapper adds `kube/components/kopiur/pvc/` to the shared core,
-so the component creates 4 resources. To see the other variables and their defaults, run
-`grep -rn 'KOPIUR_' kube/components/kopiur`.
-
-When the PVC name differs from the app name, `APP` is the PVC name. vm-single sets
-`APP: server-volume-victoria-metrics-server-0`. gotosocial, continuwuity and apoci use a StatefulSet
-claim template instead (`KOPIUR_CLAIM`, no `kopiur/pvc`), as on Artemis (#3997).
+vm-single and towonel cannot use a claim template, so they add `kube/components/kopiur/pvc/`
+(towonel in `app/kustomization.yaml`, vm-single in the root `base` patch). There `APP` is the PVC
+name: vm-single sets `APP: server-volume-victoria-metrics-server-0`. To see every variable and its
+default, run `grep -rn 'KOPIUR_' kube/components/kopiur`.
 
 The mover uid is pinned, not inherited. Most apps use the default 1000. vm-single sets
 `KOPIUR_PUID`/`KOPIUR_PGID` `"65532"`, and towonel `"10001"`. apoci is 1000 even though its pod

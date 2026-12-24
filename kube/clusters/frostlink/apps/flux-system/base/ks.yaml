@@ -69,7 +69,8 @@ spec:
         - op: add
           path: /spec/components
           value:
-            - ../../../../components/kopiur
+            - ../../../../../../components/kopiur
+            - ../../../../../../components/kopiur/pvc
         - op: add
           path: /spec/postBuild
           value:

@@ -40,14 +40,13 @@ fallback. To restore from it, you need a manual kopia client.
 ### The component
 
 `kube/components/kopiur/` is the shared core: `SnapshotPolicy`, `SnapshotSchedule` and `Restore`,
-all named `${APP}`. Each cluster has a thin wrapper at the same path,
-`kube/clusters/<cluster>/components/kopiur/`, so an app `ks.yaml` lists
-`../../../../components/kopiur` on both clusters. That is what lets the shared
-`kube/base/fediverse/apoci/ks.yaml` work unchanged.
+all named `${APP}`. It is the same on both clusters, and there is no per-cluster wrapper (#3997).
+An app lists `../../../../../../components/kopiur` from its `ks.yaml`.
 
-- Artemis wrapper: only the core. #3997 removes the wrappers.
-- Frostlink wrapper: adds `kube/components/kopiur/pvc/`. That makes the `${APP}` PVC (with
-  `dataSourceRef` to the `Restore`) and points the policy source at it.
+The app's StatefulSet owns the PVC through a claim template with `dataSourceRef` to the `Restore`
+(§ Backing up an app). Only a chart that cannot do that adds `kube/components/kopiur/pvc/`, which
+makes the `${APP}` PVC and points the policy source at it. On Frostlink that is vm-single (its chart
+cannot put `dataSourceRef` on its claim template) and towonel (its edge is a DaemonSet).
 
 Optional add-on: `kube/components/kopiur-deep-verify/`, a monthly deep verify into a scratch PVC
 sized by `KOPIUR_DEEP_VERIFY_CAPACITY` (default `5Gi`). List it with
@@ -202,7 +201,7 @@ An app that kopiur backs up runs as a StatefulSet. Its `volumeClaimTemplates` en
 kopiur when the claim is created. This is the pattern of szinn/k8s-homelab and
 onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small example.
 
-- In the `ks.yaml`, add `../../../../components/kopiur` to the components.
+- In the `ks.yaml`, add `../../../../../../components/kopiur` to the components.
 - In the HelmRelease, set the controller to `type: statefulset` with
   `statefulset.podManagementPolicy: Parallel`. Add a `volumeClaimTemplates` entry with `size`,
   `storageClass: miroir` and a `dataSourceRef` of `apiGroup: kopiur.home-operations.com`,

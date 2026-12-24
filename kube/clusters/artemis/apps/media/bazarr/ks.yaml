@@ -17,7 +17,7 @@ spec:
   interval: 1h
   components:
     - ../../../../components/zeroscaler
-    - ../../../../components/kopiur
+    - ../../../../../../components/kopiur
     - ../../../../../../components/postgres
     - ../../../../components/oidc/app
   postBuild:

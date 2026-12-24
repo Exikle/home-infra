@@ -3,17 +3,10 @@
 The spec field order is in `.agents/instructions/yaml-conventions.md` § ks.yaml. It is the same on
 both clusters, and the `yaml-order` hook enforces it on both.
 
-Frostlink uses Kopiur in a different way:
-
-1. Use `../../../../components/kopiur` (no `/backup`).
-2. Set `APP: *app` and `KOPIUR_STAGING_STORAGECLASS: openebs-zfs` under `postBuild.substitute`.
-   The staging default is `miroir-local`, which does not exist on Frostlink.
-3. Set `wait: false` and gate on `healthChecks`, as on Artemis (§ With kopiur backup).
-
-The component owns the PVC, so do not declare one. Every `KOPIUR_*` substitution has a default
-(`KOPIUR_CAPACITY` is `5Gi`). The defaults are in `kube/components/kopiur/`. For a periodic full
-restore check, add `../../../../../../components/kopiur-deep-verify` and
-`KOPIUR_DEEP_VERIFY_CAPACITY`.
+Kopiur is the same on both clusters (§ With kopiur backup). On Frostlink, also set
+`KOPIUR_STAGING_STORAGECLASS: openebs-zfs` under `postBuild.substitute`, because the staging default
+`miroir-local` does not exist there. For a periodic full restore check, add
+`../../../../../../components/kopiur-deep-verify` and `KOPIUR_DEEP_VERIFY_CAPACITY`.
 
 ## Minimal (no persistence, no secrets)
 
@@ -52,7 +45,7 @@ Kustomization installs (`flux-patterns.md` § Key Rules, which wins).
 
 ```yaml
 components:
-    - ../../../../components/kopiur
+    - ../../../../../../components/kopiur
 postBuild:
     substitute:
         APP: *app
@@ -106,7 +99,7 @@ spec:
         - name: onepassword-connect
           namespace: external-secrets
     components:
-        - ../../../../components/kopiur
+        - ../../../../../../components/kopiur
     postBuild:
         substitute:
             APP: *app

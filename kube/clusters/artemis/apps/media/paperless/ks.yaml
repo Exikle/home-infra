@@ -52,7 +52,7 @@ spec:
     name: paperless
   interval: 1h
   components:
-    - ../../../../components/kopiur
+    - ../../../../../../components/kopiur
     - ../../../../../../components/postgres
     - ../../../../components/oidc/app
   postBuild:

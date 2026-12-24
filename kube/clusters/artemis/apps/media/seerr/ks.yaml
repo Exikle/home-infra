@@ -16,7 +16,7 @@ spec:
     name: seerr
   interval: 1h
   components:
-    - ../../../../components/kopiur
+    - ../../../../../../components/kopiur
     - ../../../../../../components/postgres
   postBuild:
     substitute:

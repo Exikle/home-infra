@@ -16,7 +16,7 @@ spec:
     name: cliproxyapi
   interval: 1h
   components:
-    - ../../../../components/kopiur
+    - ../../../../../../components/kopiur
   postBuild:
     substitute:
       APP: *app
