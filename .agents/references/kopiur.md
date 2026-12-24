@@ -46,7 +46,8 @@ An app lists `../../../../../../components/kopiur` from its `ks.yaml`.
 The app's StatefulSet owns the PVC through a claim template with `dataSourceRef` to the `Restore`
 (§ Backing up an app). Only a chart that cannot do that adds `kube/components/kopiur/pvc/`, which
 makes the `${APP}` PVC and points the policy source at it. On Frostlink that is vm-single (its chart
-cannot put `dataSourceRef` on its claim template) and towonel (its edge is a DaemonSet).
+cannot put `dataSourceRef` on its claim template). towonel has no backup at all (`towonel.md` § Why
+kopiur does not back it up).
 
 Optional add-on: `kube/components/kopiur-deep-verify/`, a monthly deep verify into a scratch PVC
 sized by `KOPIUR_DEEP_VERIFY_CAPACITY` (default `5Gi`). List it with

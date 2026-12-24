@@ -70,26 +70,16 @@ public TLS and reaches Artemis over the backhaul. To publish a public service, f
 
 - Pod `Pending` with "did not have enough free storage": this is almost never a real disk problem.
   See the CSINode topology-key gotcha in `.agents/references/openebs-zfs.md`.
-- PVC never binds: the kopiur `Restore` is the populator of the PVC. If the Restore holds on
-  `MissingRecordedIdentity`, the PVC waits forever. See `towonel.md`.
 - Keys regenerated, and every invite is invalid: the chart falls back to `emptyDir` unless
   `persistence.data.type` is set. Run
   `kubectl -n towonel get pod -o yaml --context frostlink | grep -A3 'name: data'`. Make sure that
   it shows a `persistentVolumeClaim`, not `emptyDir`.
-- Backup refused with `PrivilegedMoverNotPermitted`: the mover inherited `NET_BIND_SERVICE` from
-  the edge. Patch the security context of the mover. Do not annotate the namespace for privileged
-  movers.
 - `edge_link ... disabled` in the logs: this is expected. It matters only for remote edges.
 - Never open TCP 8443 on the OCI security list. The hub speaks plain HTTP on that port.
 
 ## Backup and recovery
 
-The key material and the sqlite hub DB live on the `towonel` PVC. kopiur backs it up every hour.
-
-- To take an on-demand snapshot, run `mise run //kube/clusters/frostlink:snapshot-pvc towonel towonel`
-  (`towonel.md` § Operating).
-- To restore, use the `kopiur-restore` skill. `mise run //kube/clusters/frostlink:restore-pvc`
-  scales the workload down by itself.
-
-If you lose `invite_hash.key`, every outstanding invite stops working. So before you do anything
-that can destroy the volume, make sure that a snapshot exists.
+The key material and the sqlite hub DB live on the `towonel` PVC. kopiur does not back it up, on
+purpose: `towonel.md` § Why kopiur does not back it up says why, and § Rebuild says what to do
+when the volume is lost (a new invite for the Artemis agent). The 1Password item `towonel-keys`
+holds a manual copy of the key files only.

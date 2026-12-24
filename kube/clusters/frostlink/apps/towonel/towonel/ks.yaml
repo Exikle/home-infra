@@ -19,10 +19,6 @@ spec:
     substitute:
       APP: *app
       FROSTLINK_PUBLIC_IP: 40.233.88.33
-      KOPIUR_CAPACITY: 1Gi
-      KOPIUR_PGID: "10001"
-      KOPIUR_PUID: "10001"
-      KOPIUR_STAGING_STORAGECLASS: openebs-zfs
   wait: false
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2

@@ -4,7 +4,8 @@ import sys
 
 
 # kubectl get -f prints a List, including for a single input object.
-ANNOTATION = r"{.items[*].metadata.annotations.kustomize\.toolkit\.fluxcd\.io/ssa}"
+LIVE = r"{range .items[*]}{.metadata.name}={.metadata.annotations.kustomize\.toolkit\.fluxcd\.io/ssa}{end}"
+SSA = "kustomize.toolkit.fluxcd.io/ssa"
 
 
 def objects(obj, path, version=None, kind=None):
@@ -51,7 +52,7 @@ def main(context, kubeconfig):
         if namespace:
             identity["metadata"]["namespace"] = namespace
         result = subprocess.run(
-            [*kubectl, "get", "--ignore-not-found", "-o", f"jsonpath={ANNOTATION}", "-f", "-"],
+            [*kubectl, "get", "--ignore-not-found", "-o", f"jsonpath={LIVE}", "-f", "-"],
             input=json.dumps(identity).encode(),
             capture_output=True,
         )
@@ -64,8 +65,13 @@ def main(context, kubeconfig):
                 and kind_is_absent(kubectl, version, kind)
             ):
                 sys.exit(f"Could not read live {resource!r} ({version!r})")
-        if result.stdout == b"Ignore":
+        exists, _, live = result.stdout.decode().partition("=")
+        wanted = (metadata.get("annotations") or {}).get(SSA)
+        if live == "Ignore":
             print(f"Skipping {resource!r} (live SSA annotation is Ignore)", file=sys.stderr)
+            skipped.append(path)
+        elif exists and wanted == "IfNotPresent":
+            print(f"Skipping {resource!r} (SSA annotation is IfNotPresent and it exists)", file=sys.stderr)
             skipped.append(path)
         else:
             kept += 1

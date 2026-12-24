@@ -25,7 +25,7 @@ One `towonel-node` release has both roles turned on. It runs in its own `towonel
 | Workload    | hostNetwork DaemonSet (a turned-on edge forces this) |
 | Edge public | `edge.frostlink.dev` → `40.233.88.33`, DNS-only      |
 | Hub API     | `hub.frostlink.dev` through Envoy                    |
-| State       | sqlite on a PVC that kopiur backs up                 |
+| State       | sqlite and keys on a PVC, not backed up              |
 
 The hub and the edge share one process. A single node has nowhere to put a separate edge. The split
 exists only to run edges in other regions.
@@ -34,8 +34,7 @@ exists only to run edges in other regions.
   not the raw 8443 listener.
 - `TOWONEL_EDGE_ADVERTISED_ADDRESSES` is where agents connect to the edge. It must be the DNS-only
   A record.
-- The edge's `/data` needs only the key files and the sqlite DB. So the 1Gi `KOPIUR_CAPACITY` is
-  more than enough.
+- The edge's `/data` needs only the key files and the sqlite DB. So the 1Gi PVC is more than enough.
 - The public IP of the node in `FROSTLINK_PUBLIC_IP` is not a secret.
 
 ### The backhaul to Artemis
@@ -78,7 +77,7 @@ The hub supports `postgres`, but the team chose sqlite for these reasons:
   must tolerate a primary change).
 - The Postgres advisory lock matters only for a hub with several replicas for HA. A single node
   cannot have that.
-- The node already needs a persistent volume for its keys. So sqlite adds no new state to back up.
+- The node already needs a persistent volume for its keys. So sqlite adds no new volume.
 
 ## The data volume is not optional
 
@@ -104,22 +103,38 @@ persistence:
 Do not add `globalMounts`/`advancedMounts`. The chart already mounts the volume at `edge.dataDir`,
 and a second mount mounts the volume twice.
 
-## kopiur movers need an explicit security context
+## Why kopiur does not back it up
 
-The component is pulled in through `kube/clusters/frostlink/apps/towonel/towonel/app/kustomization.yaml`,
-not through `components:` in the Flux Kustomization. `ks.yaml` sets `KOPIUR_PUID` and
-`KOPIUR_PGID` to `"10001"`, the same as the chart, so both movers run as a plain non-root user.
+`app/pvc.yaml` is a plain PVC with `kustomize.toolkit.fluxcd.io/ssa: IfNotPresent`: Flux makes it
+when it is missing and never touches it after. It has no kopiur restore and no backup, on purpose
+(2026-12-24, #3997):
 
-Do not go back to an inherited mover identity. The old component inherited it, and both movers
-failed:
+- Garage is reached through towonel (`oci-networking.md` § The front door). Whenever this volume is
+  gone, towonel is down, so a kopiur restore of it can never reach the repository. With the default
+  `onRepositoryUnavailable: Retry` it waited forever, and so did every other restore on a rebuild.
+- The keys only matter together with `hub.db`. A fresh volume gets a fresh `hub.db`, so the agents
+  need new invites anyway (§ Rebuild).
 
-- Restore (`inheritSecurityContextFrom.snapshot`): a first deploy has no recorded snapshot, so it
-  held on `MissingRecordedIdentity`, and the PVC never bound.
-- Backup (`inheritSecurityContextFrom.pvcConsumer`): it inherited `NET_BIND_SERVICE` from the edge.
-  kopiur treats any added capability as a privileged mover and refuses it
-  (`PrivilegedMoverNotPermitted`).
+The 1Password item `towonel-keys` (vault `frostlink`) holds a manual copy of the four key files,
+base64, for repairing a damaged volume. It is not read by the cluster, and `hub.db` is not in it.
+The node also reads `TOWONEL_HUB_KEK`, `TOWONEL_INVITE_HASH_KEY` and
+`TOWONEL_HUB_OPERATOR_API_KEY` from env. Do not set `TOWONEL_IDENTITY_KEY` while `/data/node.key`
+exists: that file is raw bytes, the env value is hex, and the node refuses to start with
+`TOWONEL_IDENTITY_KEY_PATH (/data/node.key) is unreadable: stream did not contain valid UTF-8`.
 
-The namespace is not annotated for privileged movers.
+The old kopiur snapshots of this volume are kept in the `frostlink-kopiur` bucket (their `Snapshot`
+CRs were set to `Retain` before the policy was removed).
+
+## Rebuild
+
+A fresh volume means a new hub with no agents. After the towonel pod is Running:
+
+1. Issue a new invite for the Artemis agent (§ Operating):
+   `mise run --yes //kube/clusters/frostlink:towonel-invite artemis --tcp-ports 15001`.
+2. Put the token in the Artemis 1Password item (`towonel-agent.md` § Getting an invite token) and
+   force-sync the agent's ExternalSecret on Artemis.
+3. Check `agent session registered` and `tcp listeners reconciled ... bound=1` in the towonel logs.
+   Until then, Garage and every `dcunha.io` name are unreachable from Frostlink.
 
 ## DNS must be grey-cloud, and the annotation does not work
 
@@ -191,9 +206,6 @@ kubectl -n towonel run q --rm -i --restart=Never --context frostlink --image=mir
 
 # agent sessions, from the logs
 kubectl -n towonel logs ds/towonel --tail=200 --context frostlink | grep 'agent session'
-
-# on-demand backup of the key material
-mise run //kube/clusters/frostlink:snapshot-pvc towonel towonel
 ```
 
 This section owns the invite procedure. `towonel-agent.md` links here.

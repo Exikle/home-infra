@@ -62,13 +62,13 @@ Frostlink uses the same component and the same StatefulSet claim template as Art
 `miroir-local`, which Frostlink does not have, so a backup without it fails. The claim template uses
 `storageClass: openebs-zfs`.
 
-vm-single and towonel cannot use a claim template, so they add `kube/components/kopiur/pvc/`
-(towonel in `app/kustomization.yaml`, vm-single in the root `base` patch). There `APP` is the PVC
+vm-single cannot use a claim template, so it adds `kube/components/kopiur/pvc/` in the root
+`base` patch. towonel has no backup (`towonel.md` § Why kopiur does not back it up). There `APP` is the PVC
 name: vm-single sets `APP: server-volume-victoria-metrics-server-0`. To see every variable and its
 default, run `grep -rn 'KOPIUR_' kube/components/kopiur`.
 
 The mover uid is pinned, not inherited. Most apps use the default 1000. vm-single sets
-`KOPIUR_PUID`/`KOPIUR_PGID` `"65532"`, and towonel `"10001"`. apoci is 1000 even though its pod
+`KOPIUR_PUID`/`KOPIUR_PGID` `"65532"`. apoci is 1000 even though its pod
 `fsGroup` is 999; read the real ownership of the data before you pin a uid.
 
 `credentialProjection`, the `backend-reachable` preflight and the weekly quick verification come

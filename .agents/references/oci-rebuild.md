@@ -26,9 +26,12 @@ summaries here.
 3. The kopiur backups live at home. Since 2026-12-23 every Frostlink app backs up to
    `ClusterRepository/garage` (bucket `frostlink-kopiur` on Garage on atlas, at
    `garage.dcunha.io`). A rebuilding node reaches that only after Envoy and the towonel backhaul
-   are back. Until then every kopiur restore waits, or with `onMissingSnapshot: Continue` it can
-   bind an empty volume. The old `ClusterRepository/r2` (Cloudflare R2) is suspended but kept, and
-   is the fallback until an off-site copy of `garage` exists (#3994). Its history stops at
+   are back. towonel itself has no kopiur restore, so it starts on a fresh volume and needs a new
+   Artemis invite (`towonel.md` § Rebuild). Until that agent connects, every kopiur restore waits
+   and retries (`onRepositoryUnavailable` defaults to `Retry`, with no limit). It never falls back
+   to an empty volume; `onMissingSnapshot: Continue` applies only when the repository answers and
+   has no snapshot. The old `ClusterRepository/r2` (Cloudflare R2) is suspended but kept, and
+   is the fallback until an off-site copy of `garage` exists (#4006). Its history stops at
    2026-12-23, and its identities use the old `<namespace>-<policy>` form.
 
 The tailscale key of the running node lives only in its machine configuration, never in git. See
@@ -51,12 +54,12 @@ Then do these steps in order:
    `kubectl get ocirepository flux-system -n flux-system --context frostlink` shows the
    `seed-registry` URL until `flux-instance` switches it to `registry.frostlink.dev`.
 2. Before you trust the apps, make sure that every kopiur restore pulled a real snapshot. The
-   component uses `onMissingSnapshot: Continue`. So a wrong credential, an unreachable Garage, or the
-   wrong repository gives an empty volume, not an error. `phase` reads `Completed` for an empty restore too, so read the
-   resolution:
+   component uses `onMissingSnapshot: Continue`. So the wrong repository, or a bucket that answers
+   but is empty, gives an empty volume, not an error. `phase` reads `Completed` for an empty restore
+   too, so read the resolution of each claim:
 
     ```bash
-    kubectl get restore -A --context frostlink -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,RES:.status.resolved.resolution
+    kubectl get restore -A --context frostlink -o json | jq -r '.items[] | .metadata as $m | .status.claims // {} | to_entries[] | "\($m.namespace)/\(.key) \(.value.resolved.resolution // .value.phase)"'
     ```
 
     Every row must read `Snapshot`. `NoSnapshot` means an empty volume. Stop, and read
@@ -64,7 +67,7 @@ Then do these steps in order:
     database. Every device then has to register again.
 
 3. Make sure that Headscale came back with its devices.
-   `kubectl exec deploy/headscale -n network -c app --context frostlink -- headscale nodes list`
+   `kubectl exec sts/headscale -n network -c app --context frostlink -- headscale nodes list`
    shows the UCG and your devices. The UCG connects again on its own.
 4. Run `mise run //kube/clusters/frostlink/bootstrap:tailnet`. It makes a one-hour, one-time
    `tag:frostlink` key. It puts the key into `kube/clusters/frostlink/talos/patches/tailscale.yaml.j2`
@@ -91,11 +94,10 @@ Then do these steps in order:
 9. Run `kubectl delete -f kube/clusters/frostlink/bootstrap/seed-registry.yaml --context frostlink`.
    Flux does not manage the seed registry.
 
-A real rebuild did not yet prove these three things. Make sure of each one as you go:
+A real rebuild did not yet prove these two things. Make sure of each one as you go:
 
 - Headscale registers the new machine key and approves its routes again.
-- The kopiur restore waits for the repository, and does not race to an empty volume.
-- The towonel hub restore still accepts the agent invite. Headscale ingress depends on it.
+- The kopiur restores wait for the repository, and finish once the Artemis agent is back.
 
 Tasks: `phase1`, `phase2`, `zpool` and `tailnet` are the entry points. The other tasks are hidden steps
 (`config apply k8s kubeconfig talosconfig base cni seed apps tailnet-join`).
