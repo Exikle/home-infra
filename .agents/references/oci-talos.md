@@ -45,7 +45,11 @@ these three from Artemis as they are, they break the cluster:
 
 Other notes:
 
-- `cluster.etcd.extraArgs` is the only v1alpha1 block left. There is no etcd document in 1.14.
+- etcd uses `EtcdMemberConfig` (#4007). Gen emits `EtcdCAConfig` and an empty
+  `EtcdMemberConfig`, and the patch adds `extraArgs`. Do not bring back `cluster.etcd`: Talos 1.15
+  rejects it next to the gen documents (`etcd config is already set in v1alpha1 config`).
+- Bootstrap adds the API server SAN through `KubeAPIServerConfig.certExtraSANs`.
+  `cluster.apiServer` clashes with the `KubeAPIServerConfig` that gen emits.
 - A disabled `KubeProxyConfig` or `KubeCoreDNSConfig` still needs an explicit `image:`. Without it,
   the bootstrap manifests controller panic-loops. Talos pins the CoreDNS tag itself. The tag does
   not come from the Kubernetes version. Read it from the node (`spec.coreDNSImage`). Never guess

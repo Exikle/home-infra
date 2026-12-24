@@ -166,13 +166,20 @@ The templates use the 1.14 typed-document layout. Everything that is still in v1
 a concrete reason. The team audited it against the full 1.14 document catalogue on 2026-08-03. Do
 not "finish" the migration without a new check against the 1.14 stable reference:
 
-| Stays in v1alpha1                                    | Why                                                                                                                                                                                                  |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `machine.token`, `machine.ca`, `machine.type`        | No document equivalent exists. Only the _Kubernetes_ CAs got documents, not the machine CA.                                                                                                          |
-| `machine.features.diskQuotaSupport`                  | No document exists. The upstream `VolumeConfig` reference says: "project quota support is configured via machine features". This is not an oversight. Do not look for a `VolumeConfig` field for it. |
-| `cluster.etcd`                                       | No etcd document exists at all in 1.14. The config reference has no `etcd/` group. `advertisedSubnets` and `extraArgs` have nowhere else to live.                                                    |
-| PKI (`cluster.ca`, `aggregatorCA`, `serviceAccount`) | The new CA documents parse PEM. The 1Password items hold base64-DER, as v1alpha1 expects.                                                                                                            |
-| `cluster.clusterName`, `cluster.controlPlane`        | `KubeClusterConfig`. See the DO-NOT-MIGRATE warning below. This one caused an outage.                                                                                                                |
+| Stays in v1alpha1                                    | Why                                                                                                                                                                                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `machine.token`, `machine.ca`, `machine.type`        | No document equivalent exists. Only the _Kubernetes_ CAs got documents, not the machine CA.                                                                                                                               |
+| `machine.features.diskQuotaSupport`                  | No document exists. The upstream `VolumeConfig` reference says: "project quota support is configured via machine features". This is not an oversight. Do not look for a `VolumeConfig` field for it.                      |
+| `machine.files` (`/etc/lvm/lvm.conf`)                | Talos 1.15 warns that it is deprecated, but `EtcFileConfig` rejects the path (`user etc file "lvm/lvm.conf" is managed by Talos`). No document can write it yet. The DRBD/nbd `global_filter` is load-bearing for miroir. |
+| PKI (`cluster.ca`, `aggregatorCA`, `serviceAccount`) | The new CA documents parse PEM. The 1Password items hold base64-DER, as v1alpha1 expects.                                                                                                                                 |
+| `cluster.clusterName`, `cluster.controlPlane`        | `KubeClusterConfig`. See the DO-NOT-MIGRATE warning below. This one caused an outage.                                                                                                                                     |
+
+etcd moved to `EtcdCAConfig` and `EtcdMemberConfig` in 1.15 (#4007). Talos 1.15 deprecates
+`cluster.etcd` and rejects it next to the new documents. `talosctl rotate-ca --etcd` needs
+`EtcdCAConfig`. `EtcdCAConfig` parses raw PEM, but `ETCD_CA_CRT` and `ETCD_CA_KEY` hold the base64 form that
+v1alpha1 used. So `render-config` decodes `issuingCA` with `yq @base64d` after `op inject`. Both documents are
+for control planes only, so they live in `controlplane.yaml.j2`. The same change moved
+`machine.kernel` to one `KernelModuleConfig` per module.
 
 Discovery is on. `DiscoveryServiceConfig` (endpoint `discovery.talos.dev`) and
 `DiscoveryIdentityConfig` moved `cluster.id` and `secret` out of v1alpha1. They register every node

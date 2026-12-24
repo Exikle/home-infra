@@ -56,7 +56,7 @@ type="$(mise run :machine-type "$usage_node")"
 SCHEMATIC="$(mise run :schematic-id "$(mise run :schematic-type "$usage_node")")"
 export SCHEMATIC
 cluster="$(mise run //:template cluster.yaml.j2)"
-type_patch="$(mise run //:template "${type}.yaml.j2")"
+type_patch="$(mise run //:template "${type}.yaml.j2" | yq '(select(.kind == "EtcdCAConfig") | .issuingCA[]) |= @base64d')"
 node_patch="$(mise run //:template "nodes/${usage_node}.yaml.j2")"
 talosctl machineconfig patch <(printf '%s\n' "$cluster") \
     -p @<(printf '%s\n' "$type_patch") \

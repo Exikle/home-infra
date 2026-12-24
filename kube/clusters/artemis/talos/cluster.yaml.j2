@@ -10,13 +10,6 @@ machine:
     destinations:
       - endpoint: tcp://127.0.0.1:5170/
         format: json_lines
-  kernel:
-    modules:
-      - name: dm_thin_pool
-      - name: drbd
-        parameters:
-          - usermode_helper=disabled
-      - name: drbd_transport_tcp
   files:
     - path: /etc/lvm/lvm.conf
       op: overwrite
@@ -137,6 +130,20 @@ contents: |
   nconnect=8
   rsize=1048576
   wsize=1048576
+---
+apiVersion: v1alpha1
+kind: KernelModuleConfig
+name: dm_thin_pool
+---
+apiVersion: v1alpha1
+kind: KernelModuleConfig
+name: drbd
+parameters:
+  - usermode_helper=disabled
+---
+apiVersion: v1alpha1
+kind: KernelModuleConfig
+name: drbd_transport_tcp
 ---
 apiVersion: v1alpha1
 kind: CRICustomizationConfig

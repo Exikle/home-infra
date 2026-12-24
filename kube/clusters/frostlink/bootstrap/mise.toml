@@ -52,7 +52,7 @@ init_ip="${FROSTLINK_INIT_IP:?set FROSTLINK_INIT_IP to the OCI public IP}"
 mkdir -p /tmp/frostlink-bootstrap
 
 mise run //:log info "Generating Talos config..." stage "$MISE_TASK_NAME"
-printf 'machine:\n  certSANs:\n    - %s\ncluster:\n  apiServer:\n    certSANs:\n      - %s\n' \
+printf 'machine:\n  certSANs:\n    - %s\n---\napiVersion: v1alpha1\nkind: KubeAPIServerConfig\ncertExtraSANs:\n  - %s\n' \
     "$init_ip" "$init_ip" > /tmp/frostlink-bootstrap/certsans.yaml
 talosctl gen config frostlink "https://$init_ip:6443" \
     --config-patch @"$MISE_CONFIG_ROOT/../talos/patches/controlplane.yaml" \

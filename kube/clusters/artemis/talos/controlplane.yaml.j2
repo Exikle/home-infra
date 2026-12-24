@@ -14,14 +14,19 @@ cluster:
     key: op://infrastructure/talos/AGGREGATOR_CA_KEY
   serviceAccount:
     key: op://infrastructure/talos/SERVICE_ACCOUNT_KEY
-  etcd:
-    ca:
-      crt: op://infrastructure/talos/ETCD_CA_CRT
-      key: op://infrastructure/talos/ETCD_CA_KEY
-    extraArgs:
-      listen-metrics-urls: http://0.0.0.0:2381
-    advertisedSubnets:
-      - 10.10.99.0/24
+---
+apiVersion: v1alpha1
+kind: EtcdCAConfig
+issuingCA:
+  cert: op://infrastructure/talos/ETCD_CA_CRT
+  key: op://infrastructure/talos/ETCD_CA_KEY
+---
+apiVersion: v1alpha1
+kind: EtcdMemberConfig
+extraArgs:
+  listen-metrics-urls: http://0.0.0.0:2381
+advertisedSubnets:
+  - 10.10.99.0/24
 ---
 apiVersion: v1alpha1
 kind: KubeNodeConfig
