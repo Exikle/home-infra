@@ -17,7 +17,7 @@ kubectl --context frostlink -n database get pod -l cnpg.io/cluster=postgres-19,c
 
 ## Why clients must tolerate a primary change
 
-The usual trigger is a Renovate bump of the `postgresql` `ClusterImageCatalog`. Flux reconciles, the instances
+The usual trigger is a Renovate bump of the `cnpg-catalog` OCIRepository (the `home-operations-minimal-trixie` `ClusterImageCatalog`). Flux reconciles, the instances
 roll, and the primary switches over or is recreated, at any time of day. The design target is
 clients that survive the short break, not a database that never breaks.
 

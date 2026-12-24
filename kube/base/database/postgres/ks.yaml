@@ -17,7 +17,7 @@ spec:
   interval: 1h
   timeout: 10m
   dependsOn:
-    - name: cnpg-catalog
+    - name: cnpg-catalog-signed
       namespace: cnpg-system
     - name: plugin-barman-cloud
       namespace: cnpg-system

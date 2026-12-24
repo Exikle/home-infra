@@ -1,0 +1,13 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "cnpg-catalogs: never automerge. A new catalog digest moves the Postgres and extension images, which rolls postgres-19 on both clusters",
+      matchPackageNames: ["ghcr.io/home-operations/cnpg-catalogs/minimal-trixie"],
+      automerge: false,
+      prBodyNotes: [
+        "> ⛔ **Do not automerge.** A new catalog rolls `postgres-19` on both clusters (a switchover on each).",
+      ],
+    },
+  ],
+}

@@ -27,7 +27,7 @@ spec:
     apiGroup: postgresql.cnpg.io
     kind: ClusterImageCatalog
     major: 19
-    name: postgresql
+    name: home-operations-minimal-trixie
   instances: 2
   plugins:
     - isWALArchiver: true
@@ -36,8 +36,13 @@ spec:
         barmanObjectName: garage-store
         serverName: pg19
   postgresql:
+    extensions:
+      - name: pgvector
+      - name: vchord
     pg_hba:
       - hostssl all all all scram-sha-256
+    shared_preload_libraries:
+      - vchord
     synchronous:
       dataDurability: preferred
       method: any

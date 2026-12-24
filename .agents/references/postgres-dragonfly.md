@@ -21,8 +21,8 @@ Each further app migration is its own session. Use this doc when you do one.
   It imports the data with `bootstrap.initdb.import` of type `monolith`. Then you point the apps at
   it and remove the old cluster. Do not change the image of `postgres-19` to another major version.
   Both instances run on nodes in zone `pantheon` (VMs on one Proxmox host), so a pantheon outage
-  takes both down. The barman archive on atlas, and its R2 mirror, are the copies that survive that. The image comes from the `postgresql`
-  `ClusterImageCatalog` (`kube/base/cnpg-system/cnpg/catalog/`). Renovate moves it, so do not trust a version written here. The cluster opts in to the catalog's VectorChord entry through
+  takes both down. The barman archive on atlas, and its R2 mirror, are the copies that survive that. The image comes from the `home-operations-minimal-trixie`
+  `ClusterImageCatalog` (§ The image catalog). Renovate moves it, so do not trust a version written here. On both clusters, the base Cluster opts in to the catalog's pgvector and VectorChord entries through
   `postgresql.extensions`, so vector-search apps do not need a separate cluster fork. Here an image
   bump is a switchover. Clients see a short break in the connection, not an outage. Frostlink also
   runs two instances, on its one node, with the same direct connection. `database.md` wins for Frostlink.
@@ -48,11 +48,11 @@ Each further app migration is its own session. Use this doc when you do one.
 ## Where the server manifests live
 
 Both clusters share one server definition in `kube/base/database/postgres/` (issue
-[#3968](https://git.dcunha.io/Exikle/home-infra/issues/3968)). The image and the vchord image come
-from the `postgresql` `ClusterImageCatalog` in `kube/base/cnpg-system/cnpg/catalog/`. Each
+[#3968](https://git.dcunha.io/Exikle/home-infra/issues/3968)). The Postgres image and the extension images come
+from the `home-operations-minimal-trixie` `ClusterImageCatalog` (§ The image catalog). Each
 cluster's `kube/clusters/<cluster>/apps/database/postgres/cluster/kustomization.yaml` patches in
-what differs: size, storage class, `pg_hba`, extensions, the server cert and, on Frostlink, the
-pooler. Both clusters are named `postgres-19`.
+what differs: size, storage class, `pg_hba`, the server cert and, on Frostlink, the
+pooler. The extensions (pgvector, vchord) are in the base, so both clusters load them. Both clusters are named `postgres-19`.
 
 The base sets `postgresql.synchronous: {method: any, number: 1, dataDurability: preferred}`. A
 commit waits for one replica while one is healthy, and falls back to async when none is, so a
@@ -476,7 +476,7 @@ live. Apply it by hand with `kubectl apply`, not through git, and leave `postgre
 
 - `bootstrap.recovery` from an `externalClusters` entry with the plugin, `serverName: pg19`.
 - No `plugins:` WAL archiver. Otherwise the scratch cluster archives into the same store.
-- Same `imageCatalogRef` as live. On Artemis, also the `vchord` extension and
+- Same `imageCatalogRef` as live, with the `pgvector` and `vchord` extensions and
   `shared_preload_libraries`, to match the data that live holds.
 - Artemis: `storageClass: miroir-local` and a `nodeSelector` on a node with free `nvme` space
   (#3979).
@@ -505,7 +505,7 @@ skill taught "one Cluster per app, never shared" with `username`/`password` Exte
 shared cluster above replaces that policy. The team retired the skill on 2026-08-21.
 
 The fleet has exactly one CNPG `Cluster`. `kubectl get cluster -A --context artemis` lists it. Read
-the `postgresql` `ClusterImageCatalog` for the live version, because Renovate moves it. Storage is `40Gi` data + `8Gi`
+the `home-operations-minimal-trixie` `ClusterImageCatalog` for the live version, because Renovate moves it. Storage is `40Gi` data + `8Gi`
 WAL, with the `garage-store` ObjectStore at `s3://artemis-barman/` on Garage (§ Backups to Garage).
 
 ### Check the shared cluster before forking one
@@ -602,8 +602,8 @@ commit. If you do, follow these rules:
 - `xbrowsersyncgo` runs as `PG_APP: signet`. Its database, role and `signet-postgres` secret keep
   the old app name, Signet. If you rename them, the app starts on an empty database.
 - Extensions come from `POSTGRES_EXTENSIONS` (or `extensions` on an input provider). An extension
-  that needs a library image (vchord) also needs it in the Cluster's `postgresql.extensions`; only
-  Artemis has vchord.
+  that needs a library image (pgvector's `vector`, vchord) also needs it in the Cluster's
+  `postgresql.extensions`. The base Cluster lists both, so both clusters have them.
 - Do not remove old-DB keys from the ExternalSecret of the app in the same cutover apply. If the
   new pods do not go ready, helm-controller rolls back to the previous release. The pods of that
   release still use `envFrom` on the secret. With the old `DATABASE_URL` and password gone, the
@@ -632,14 +632,31 @@ commit. If you do, follow these rules:
   cluster.spec.monitoring.enablePodMonitor` says "Deprecated: This feature will be removed in an
   upcoming release. If you need this functionality, you can create a PodMonitor manually." The
   operator and the `cloudnative-pg` chart have separate versions. Do not mix them up.
-- The Postgres image and every extension image (vchord) carry no `@sha256` digest, on purpose.
-  They live in the `postgresql` `ClusterImageCatalog`, not in `Cluster.spec.imageName`. This is the
-  one exception to the digest rule in `cluster-conventions.md`. CloudNativePG and home-operations
-  rebuild these tags every week. With a digest, each rebuild was a Renovate PR that restarted every
-  database. A cluster now keeps the build that it pulled until Renovate bumps the version. Do not
-  add a digest back, in the catalog or in a `Cluster`. Renovate never adds one itself: no preset
-  turns on `docker:pinDigests`. The `pg-client` init container of silo uses the same digestless tag.
-  It pulls the build current when its pod starts, so it can be a newer weekly build of the same
-  version than the server runs. `pg_dump` and `pg_restore` only need the same major version.
+- The image catalog. The Postgres image and every extension image (pgvector, vchord) come from
+  the `home-operations-minimal-trixie` `ClusterImageCatalog`, not from `Cluster.spec.imageName`.
+  The repo does not write that catalog. [home-operations/cnpg-catalogs](https://github.com/home-operations/cnpg-catalogs)
+  publishes it as a signed OCI artifact, and the `cnpg-catalog` OCIRepository in
+  `kube/base/cnpg-system/cnpg/catalog/ocirepository.yaml` (applied by the `cnpg-catalog`
+  Kustomization) pulls it and checks the cosign signature. The `cnpg-catalog` ArtifactGenerator
+  (`catalog/artifactgenerator.yaml`) copies it into the `cnpg-catalog-signed` ExternalArtifact.
+  The `cnpg-catalog-signed` Kustomization, which depends on `cnpg-catalog`, applies that artifact
+  on both clusters. The generator exists because flate hangs on a
+  Kustomization with `path: ./` from an OCIRepository next to a self-applying one
+  ([home-operations/flate#1865](https://github.com/home-operations/flate/issues/1865)), which
+  stalls the Render Clusters check. Once that is fixed, `cnpg-catalog-signed` can point at the
+  OCIRepository again. The OCIRepository pins `ref.digest`
+  beside `tag: latest`, so a new catalog arrives only as a Renovate PR. That PR never automerges
+  (`.renovate/apps/cnpg-catalogs.json5`), because a change to the PostgreSQL 19 image or to an
+  extension image the Cluster selects rolls `postgres-19` on both clusters. A republish that
+  changes neither rolls nothing. Do not drop the digest: with `latest` alone, Flux would apply new
+  catalogs without review. An extension that needs a library image must be listed in the
+  catalog and in the Cluster's `postgresql.extensions`. The vchord `version` on the `Database`
+  (`kube/components/postgres/roles/resourceset.yaml`) has no Renovate source on purpose. Move it
+  only in the PR that bumps the catalog digest, to the version the catalog's PostgreSQL 19
+  vchord image ships, after you check that the image carries the upgrade script. The old
+  `postgresql` catalog stays until both clusters run on the new catalog, so the Cluster never
+  points at a missing catalog (#4011). The cleanup then deletes only `clusterimagecatalog.yaml`
+  and its entry in `catalog/kustomization.yaml`. Keep the `cnpg-catalog` Kustomization,
+  `ocirepository.yaml` and `artifactgenerator.yaml`: `cnpg-catalog-signed` needs them for good.
 - The ScheduledBackup cron runs in the local timezone of the pod (k8tz), not UTC. To test, start
   an on-demand `Backup` CR. Do not assume that a schedule is overdue.

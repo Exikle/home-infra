@@ -17,16 +17,12 @@ patches:
         name: postgres-19
       spec:
         postgresql:
-          extensions:
-            - name: vchord
           parameters:
             checkpoint_timeout: 30min
             maintenance_work_mem: 128MB
             max_connections: "200"
             max_wal_size: 2GB
             shared_buffers: 256MB
-          shared_preload_libraries:
-            - vchord
         resources:
           requests:
             cpu: 500m
