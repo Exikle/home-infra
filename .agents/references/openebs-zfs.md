@@ -100,11 +100,10 @@ If you change a `KOPIUR_SCHEDULE`, read § Backup staleness alerting is per-poli
 
 ### The R2 credential key is unrecoverable if repointed — read before editing
 
-The `garage` repository uses the same password as `r2`. The patch in
-`kube/clusters/frostlink/apps/kopiur-system/kopiur/garage/kustomization.yaml` and
-`kube/clusters/frostlink/apps/kopiur-system/kopiur/repository/externalsecret.yaml` both pull
-`KOPIA_PASSWORD` from the 1Password item `kopiur-frostlink`. The `-frostlink` suffix is
-load-bearing. The item named only `kopiur` belongs to Artemis. If you point this key at the wrong
+The `garage` repository uses the same password as `r2`. `kube/base/kopiur-system/kopiur/garage/externalsecret.yaml`
+(as `kopiur-${CLUSTER}`) and `kube/clusters/frostlink/apps/kopiur-system/kopiur/repository/externalsecret.yaml`
+both pull `KOPIA_PASSWORD` from the 1Password item `kopiur-frostlink`. The suffix is
+load-bearing. `kopiur-artemis` belongs to Artemis. If you point this key at the wrong
 item, it syncs with no error. It fails only later, at connect time, with
 `invalid repository password`.
 

@@ -204,8 +204,8 @@ the barman backups (#3977) and the kopiur backups (#3994) of both clusters. It i
   the R2 mirror, fields `GARAGE_MIRROR_*`). Both are in the `barman` item in the cluster's vault.
 - kopiur has its own bucket per cluster, `<cluster>-kopiur`, with one read-write key of the same
   name allowed only on it (`kopiur.md` § The garage repository). The key is in the fields
-  `GARAGE_ACCESS_KEY_ID` and `GARAGE_SECRET_ACCESS_KEY` of the item `kopiur` (vault `artemis`) or
-  `kopiur-frostlink` (vault `frostlink`).
+  `GARAGE_ACCESS_KEY_ID` and `GARAGE_SECRET_ACCESS_KEY` of the item `kopiur-<cluster>` in the
+  cluster's vault.
 
 How `garage.dcunha.io` reaches it, and the traps on the way, are in `networking.md` § Garage.
 

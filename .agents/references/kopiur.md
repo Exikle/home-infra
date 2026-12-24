@@ -98,8 +98,8 @@ annotation `kopiur.home-operations.com/allow-identity-change` (any non-empty val
 
 `kube/base/kopiur-system/kopiur/garage/` holds `ClusterRepository/garage` and the
 `kopiur-garage` ExternalSecret. The ExternalSecret builds `kopiur-garage-secret` from the
-1Password item `kopiur` (Artemis) or `kopiur-frostlink` (Frostlink, through a patch in
-`kube/clusters/frostlink/apps/kopiur-system/kopiur/garage/`). It maps `GARAGE_ACCESS_KEY_ID` and
+1Password item `kopiur-${CLUSTER}` (`kopiur-artemis` in vault `artemis`, `kopiur-frostlink` in vault
+`frostlink`). The Artemis item was named `kopiur` until 2026-12-24. It maps `GARAGE_ACCESS_KEY_ID` and
 `GARAGE_SECRET_ACCESS_KEY` to `AWS_*`, and keeps `KOPIA_PASSWORD`. The password is the same one the
 old repositories used, because `sync-to` keeps the source format and password.
 `openebs-zfs.md` § The R2 credential key is unrecoverable if repointed applies to this password

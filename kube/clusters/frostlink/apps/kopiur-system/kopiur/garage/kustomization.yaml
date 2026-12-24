@@ -4,12 +4,3 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../../../../../base/kopiur-system/kopiur/garage
-patches:
-  - target:
-      group: external-secrets.io
-      kind: ExternalSecret
-      name: kopiur-garage
-    patch: |-
-      - op: replace
-        path: /spec/dataFrom/0/extract/key
-        value: kopiur-frostlink
