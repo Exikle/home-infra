@@ -45,6 +45,13 @@ document:
       .tile { padding: 15px 20px; box-shadow: none; border-color: var(--tile-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .tile-num { font-variant-numeric: tabular-nums; }
       .tile-num { font-weight: 600; }
+      .cluster-card { padding: 12px 14px; }
+      .cluster-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; margin-bottom: 6px; }
+      .cluster-head a:first-child { text-transform: capitalize; }
+      .cluster-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; }
+      .cluster-row a > div { overflow: hidden; text-overflow: ellipsis; }
+      .load-warn { color: #ea7233; }
+      .cluster-row a:hover { text-decoration: underline; text-underline-offset: 3px; }
       .clamp2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
       .widget.activity { flex: 1; display: flex; flex-direction: column; }
       .widget.activity .widget-content { flex: 1; }
@@ -117,6 +124,43 @@ pages:
                 <div class="tile widget-content-frame"><div class="size-h6">Internet</div>{{ $v := $net.JSON.String "value" }}{{ if eq $v "Up" }}<div class="size-h3 color-positive"><span aria-hidden="true">●</span> Up</div>{{ else if eq $v "Down" }}<div class="size-h3 color-negative"><span aria-hidden="true">●</span> Down</div>{{ else }}<div class="size-h3 color-subdue"><span aria-hidden="true">●</span> Unknown</div>{{ end }}</div>
                 <div class="tile widget-content-frame"><div class="size-h6">Proxmox</div>{{ $v := $pve.JSON.String "value" }}{{ if eq $v "Up" }}<div class="size-h3 color-positive"><span aria-hidden="true">●</span> Up</div>{{ else if eq $v "Down" }}<div class="size-h3 color-negative"><span aria-hidden="true">●</span> Down</div>{{ else }}<div class="size-h3 color-subdue"><span aria-hidden="true">●</span> Unknown</div>{{ end }}</div>
                 <div class="tile widget-content-frame"><div class="size-h6">TrueNAS</div>{{ $v := $nas.JSON.String "value" }}{{ if eq $v "Up" }}<div class="size-h3 color-positive"><span aria-hidden="true">●</span> Up</div>{{ else if eq $v "Down" }}<div class="size-h3 color-negative"><span aria-hidden="true">●</span> Down</div>{{ else }}<div class="size-h3 color-subdue"><span aria-hidden="true">●</span> Unknown</div>{{ end }}</div>
+              </div>
+
+          - type: custom-api
+            title: Homelab
+            frameless: true
+            cache: 5m
+            template: |
+              {{ define "label" }}<div class="color-subdue">{{ replaceAll "Kubernetes" "K8s" (.JSON.String "title") }}</div>{{ end }}
+              {{ define "value" }}<div class="color-highlight">{{ if .JSON.Exists "value" }}{{ .JSON.String "value" }}{{ else }}–{{ end }}</div>{{ end }}
+              {{ define "load" }}{{ $v := .JSON.Float "result" }}<div class="{{ if not (.JSON.Exists "result") }}color-subdue{{ else if lt $v 75.0 }}color-positive{{ else if lt $v 90.0 }}load-warn{{ else }}color-negative{{ end }}">{{ if .JSON.Exists "value" }}{{ .JSON.String "value" }}{{ else }}–{{ end }}</div>{{ end }}
+              {{ define "cluster" }}
+              {{ $talos := newRequest (concat . "talos_version?format=json") | getResponse }}
+              {{ $k8s := newRequest (concat . "kubernetes_version?format=json") | getResponse }}
+              {{ $flux := newRequest (concat . "flux_version?format=json") | getResponse }}
+              {{ $nodes := newRequest (concat . "cluster_node_count?format=json") | getResponse }}
+              {{ $pods := newRequest (concat . "cluster_pod_count?format=json") | getResponse }}
+              {{ $cpu := newRequest (concat . "cluster_cpu_usage?format=json") | getResponse }}
+              {{ $mem := newRequest (concat . "cluster_memory_usage?format=json") | getResponse }}
+              {{ $age := newRequest (concat . "cluster_birth_age?format=json") | getResponse }}
+              {{ $name := $talos.JSON.String "labels.cluster" }}
+              {{ $kromgo := "https://github.com/home-operations/kromgo" }}
+              <div class="tile widget-content-frame cluster-card">
+                <div class="cluster-head"><a class="color-highlight" href="https://git.dcunha.io/Exikle/home-infra/src/branch/main/kube/clusters/{{ $name }}">{{ $name }}</a><a class="size-h6 color-subdue" href="{{ $kromgo }}">{{ if $nodes.JSON.Exists "result" }}{{ $n := $nodes.JSON.String "value" }}{{ $n }} {{ if eq $n "1" }}node{{ else }}nodes{{ end }}{{ else }}– nodes{{ end }}</a></div>
+                <div class="cluster-row size-h6">
+                  <a href="https://talos.dev">{{ template "label" $talos }}{{ template "value" $talos }}</a>
+                  <a href="https://kubernetes.io">{{ template "label" $k8s }}{{ template "value" $k8s }}</a>
+                  <a href="https://fluxcd.io">{{ template "label" $flux }}{{ template "value" $flux }}</a>
+                  <a href="{{ $kromgo }}">{{ template "label" $pods }}{{ template "value" $pods }}</a>
+                  <a href="{{ $kromgo }}">{{ template "label" $cpu }}{{ template "load" $cpu }}</a>
+                  <a href="{{ $kromgo }}">{{ template "label" $mem }}{{ template "load" $mem }}</a>
+                  <a href="{{ $kromgo }}">{{ template "label" $age }}{{ template "value" $age }}</a>
+                </div>
+              </div>
+              {{ end }}
+              <div class="tiles">
+                {{ template "cluster" "http://kromgo.observability.svc.cluster.local:8080/badges/" }}
+                {{ template "cluster" "https://kromgo.frostlink.dev/badges/" }}
               </div>
 
           - type: custom-api
