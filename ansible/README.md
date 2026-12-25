@@ -1,8 +1,7 @@
 # ansible/ — host configuration
 
 This directory holds every machine in the house that has an _operating system_ to configure: the
-Proxmox host `pantheon`, the TrueNAS box `atlas`, the Forgejo LXC, the macOS workstation
-`grimoire` and the Tailscale subnet router on the UniFi gateway (`ucg-max`).
+Proxmox host `pantheon`, the TrueNAS box `atlas`, the macOS workstation `grimoire` and the Tailscale subnet router on the UniFi gateway (`ucg-max`).
 
 Flux cannot see this directory. CI builds the artifact of each cluster from `kube/` only
 (`.forgejo/workflows/oci-push.yaml`). So Flux never reconciles anything here into the cluster.

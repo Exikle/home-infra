@@ -126,12 +126,12 @@ not a shell zedlet (`spare.sh` no longer exists). To add a spare, run
 
 ## What is and is not backed up on this host
 
-`vzdump` covers only LXC 105 (`forgejo`). It runs nightly at 02:00 to `bulkpool-backups`. It keeps
-7 daily, 4 weekly, and 3 monthly backups. The three Talos worker VMs (101, 102, 104) are not in
-any backup job, on purpose. The team rebuilds them from `kube/clusters/artemis/talos/` +
+No guest is in a vzdump job. The `forgejo-daily` job covered only LXC 105, which was retired
+when Forgejo moved to Hestia
+([#3800](https://git.dcunha.io/exikle/home-infra/issues/3800)). The three Talos worker VMs (101,
+102, 104) are left out on purpose. The team rebuilds them from `kube/clusters/artemis/talos/` +
 `terraform/stacks/proxmox`. They hold no data that miroir does not replicate or that kopiur
-cannot restore. If that stops being true, add them with
-`pvesh set /cluster/backup/forgejo-daily --vmid 101,102,104,105` (ZFS snapshot mode, no
+cannot restore. If that stops being true, add a vzdump job for them in ZFS snapshot mode (no
 downtime).
 
 `pve-etc-backup.timer` makes a daily tar of the host configuration in
@@ -146,10 +146,6 @@ downtime).
 
 It keeps 30 copies. If it fails, it posts to Alertmanager through `alertmanager-notify@.service`.
 This protects against the loss of the single boot SSD, which is the realistic failure.
-
-Before the Sunday Forgejo self-update, `roles/pve_guest_snapshots` takes an `auto_*` ZFS snapshot
-of CT 105 at 02:55 UTC and keeps the newest 4 (`ansible.md` § The host updates itself — do not let
-the role fight it). These snapshots live on `vmpool`. They are not off-host.
 
 Off-host since 2026-10-10: `offsite-backup.timer` (`roles/offsite_backup`) copies all of
 `/bulkpool/backups` to `atlas:/mnt/atlas/backups/pantheon` nightly at 05:30, after the 02:00

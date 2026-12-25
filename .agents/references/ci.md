@@ -112,7 +112,7 @@ for the mirror.
 
 Keep the mirror. Each standalone registry is apoci (`fediverse/apoci`), which runs inside its own
 cluster. So Flux bootstraps a cluster from a registry that the cluster hosts. The Forgejo copy on
-LXC 105 is the only artifact that survives when the cluster is down.
+Hestia is the only artifact that survives when the cluster is down.
 
 A missed webhook ping never fails the run. Flux finds the artifact on its next poll. The Frostlink
 receiver has a grey DNS record that points at the node, and CrowdSec exempts the

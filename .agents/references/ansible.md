@@ -6,14 +6,13 @@ reasons and the traps.
 
 ## Scope — what belongs here
 
-| Host                      | What Ansible owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pantheon` (10.10.99.104) | The Proxmox host OS: ZFS dataset properties (`roles/zfs`), `node_exporter`, tap and net tuning, `lldpd`, the Sunday pre-update snapshot of CT 105 (`roles/pve_guest_snapshots`), and the nightly off-site mirror of `/bulkpool/backups` to atlas (`roles/offsite_backup`). `playbooks/pantheon.yml` applies only these. Some files are managed by hand on the host and are in no repo: apt `.sources`, `sshd_config.d/10-hardening.conf`, `modprobe.d/zfs.conf` (ARC cap), the ZED→Alertmanager zedlet, `smartctl_exporter.service`, `/etc/pve/notifications.cfg`, the `pve-etc-backup` timer, `/etc/network/interfaces`, and the PCI mappings. There is no NUT (no UPS) and no `ssacli` (the HBA is LSI, not Smart Array). These files must still move into roles. Until then, the daily `/etc` tarball on `bulkpool` is the only copy. |
-| `atlas` (10.10.99.100)    | TrueNAS: the netdata `[web]` bind in `/etc/netdata/netdata.conf` and its POSTINIT restore hook (`roles/netdata_exporter`). `playbooks/atlas.yml` applies only these. Tofu owns the datasets, the NFS shares and the snapshot and scrub tasks (`terraform/stacks/truenas`). Neither tool manages the `media` SMB share. `terraform/stacks/truenas/main.tf` gives the reason.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `forgejo` (10.10.99.24)   | The Forgejo LXC (CT 105, created by tofu in `terraform/stacks/proxmox/forgejo.tf`): the OS baseline (`roles/lxc_base`), the release binary, `app.ini`, the systemd unit and the scripts (`roles/forgejo`, `playbooks/forgejo.yml`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `grimoire` (10.10.1.157)  | The MacBook workstation: `roles/macos_workstation`, `playbooks/grimoire.yml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `ucg-max` (10.10.99.1)    | The UCG Max gateway: the Tailscale subnet router (`roles/ucg_tailscale`, `playbooks/ucg-max.yml`). See the UCG Max section below. UniFi owns everything else on the box.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `crs309` (10.10.99.2)     | The Mikrotik switch: inventory only, no playbook. Tofu owns its configuration (`terraform/stacks/mikrotik`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Host                      | What Ansible owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pantheon` (10.10.99.104) | The Proxmox host OS: ZFS dataset properties (`roles/zfs`), `node_exporter`, tap and net tuning, `lldpd`, and the nightly off-site mirror of `/bulkpool/backups` to atlas (`roles/offsite_backup`). `playbooks/pantheon.yml` applies only these. Some files are managed by hand on the host and are in no repo: apt `.sources`, `sshd_config.d/10-hardening.conf`, `modprobe.d/zfs.conf` (ARC cap), the ZED→Alertmanager zedlet, `smartctl_exporter.service`, `/etc/pve/notifications.cfg`, the `pve-etc-backup` timer, `/etc/network/interfaces`, and the PCI mappings. There is no NUT (no UPS) and no `ssacli` (the HBA is LSI, not Smart Array). These files must still move into roles. Until then, the daily `/etc` tarball on `bulkpool` is the only copy. |
+| `atlas` (10.10.99.100)    | TrueNAS: the netdata `[web]` bind in `/etc/netdata/netdata.conf` and its POSTINIT restore hook (`roles/netdata_exporter`). `playbooks/atlas.yml` applies only these. Tofu owns the datasets, the NFS shares and the snapshot and scrub tasks (`terraform/stacks/truenas`). Neither tool manages the `media` SMB share. `terraform/stacks/truenas/main.tf` gives the reason.                                                                                                                                                                                                                                                                                                                                                                                      |
+| `grimoire` (10.10.1.157)  | The MacBook workstation: `roles/macos_workstation`, `playbooks/grimoire.yml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `ucg-max` (10.10.99.1)    | The UCG Max gateway: the Tailscale subnet router (`roles/ucg_tailscale`, `playbooks/ucg-max.yml`). See the UCG Max section below. UniFi owns everything else on the box.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `crs309` (10.10.99.2)     | The Mikrotik switch: inventory only, no playbook. Tofu owns its configuration (`terraform/stacks/mikrotik`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ## What does NOT belong here
 
@@ -47,214 +46,6 @@ deprecated redirects in `community.general`.
 control node. It runs on the box over SSH and calls `midclt` in a shell, so `atlas` needs SSH
 access. It has no modules for replication tasks, cloud sync or Apps. It covers snapshot tasks but
 not replication.
-
-## The forgejo role — why `app.ini` is edited key-by-key
-
-`roles/forgejo` builds a host from bare Debian, and it also converges an existing host. Since
-2026-10-10, the role does these things:
-
-1. It installs the packages.
-2. It creates the `git` user at the pinned UID/GID (103/112). These are the IDs that the original
-   community-scripts install used, so the data that came over keeps its owner.
-3. It installs the latest release.
-4. It creates an instance signing key if there is none.
-
-The role never replaces an existing signing key. A new key breaks the verification of every
-commit that the old key signed.
-
-The play ends with an `/api/healthz` check. systemd reports "started" before Forgejo reads its
-configuration. Without the check, a fatal configuration error passes. On a fresh instance,
-someone must still create the admin account by hand.
-
-The role converges the file with `community.general.ini_file`, one key at a time. It does not use a
-template. This choice is deliberate. Understand it before you change the role. A `template:` task
-renders the whole file, so it silently deletes every key that it does not reproduce. `app.ini`
-contains at least one key whose value is recorded nowhere else: `[database] PASSWD`. It is a dead
-MySQL leftover, and it has no effect under `DB_TYPE = sqlite3`. `ini_file` changes only the keys
-that the role names. It leaves everything else byte-identical.
-
-This choice has a real cost. The role does not converge keys that are absent from
-`forgejo_settings`. The role cannot see drift in a setting that it does not manage. That is the
-trade: the role leaves undeclared settings alone, and it does not destroy them.
-
-`ini_file` never removes a key on its own. To remove a key, or to move a key to another section,
-list its old location in `forgejo_settings_absent`. If you only delete it from `forgejo_settings`,
-the old copy stays in `app.ini`.
-
-### The secrets live in 1Password
-
-Some `app.ini` values are secrets. They live in the `server` section of
-`op://infrastructure/forgejo`. A second `ini_file` task with `no_log: true` applies them from
-there. The list of `app.ini` keys and their 1Password fields is `forgejo_secret_settings` in
-`roles/forgejo/defaults/main.yml`.
-
-A separate 1Password item does not hide these secrets from the clusters. The 1Password Connect
-tokens of both clusters can read the `infrastructure` vault, because the cluster's own Forgejo
-tokens live there too. To keep the secrets from the clusters, you need a vault that Connect cannot
-read. A separate item is not enough.
-
-This instance does not set `SECRET_KEY`. You must not add it. The key is absent from `app.ini`, and
-Forgejo uses its own default. If you add a value, it invalidates everything that Forgejo encrypted
-under the old value.
-
-The role applies these values and does not template them. So a `--check` run is a live
-consistency test:
-
-- If every entry of `forgejo_secret_settings` reports `ok`, the vault matches the box.
-- If one reports `changed`, the vault and the host are different. Find out which one is correct
-  before you apply.
-
-### Themes are shipped by the role, and the THEMES list is derived
-
-Forgejo shows a custom theme only when both of these are true:
-
-1. `theme-<name>.css` exists in `$WORK_PATH/custom/public/assets/css/`.
-2. `<name>` is in `[ui] THEMES`.
-
-If only one is true, nothing tells you. There is no error, and Forgejo does not offer the theme.
-
-For this reason, `forgejo_custom_themes` lists the filenames. `forgejo_theme_names` derives the
-`app.ini` value from them: it removes the `theme-` / `.css` wrapper. To add a theme, you add one
-line to one list. The two halves cannot drift apart.
-
-The `-dark` and `-light` stylesheets live in `roles/forgejo/files/themes/`. The role builds each
-auto theme (`theme-<name>.css`, which follows the OS light or dark setting) from
-`templates/theme-auto.css.j2`. That template joins the two halves into one file and puts the light
-half in a `prefers-color-scheme: light` media query. Do not go back to two `@import` lines. The
-browser fetches imported files only after the first file arrives, and the page does not paint until
-all of them are in. Forgejo serves them directly from disk, so a
-CSS change needs no restart. A change to the THEMES list does need a restart, because Forgejo reads
-`app.ini` once at boot. The task notifies the restart handler. That works only when the play runs to
-the end. For the case where it does not, see the partial-apply trap below.
-
-These are the symptoms of a missed restart:
-
-- The files are on disk.
-- `THEMES` is correct in `app.ini`.
-- The stylesheet serves `200`.
-- The theme still does not appear in Settings.
-
-The running process still holds the list that it read at boot. To find out, compare
-`systemctl show forgejo -p ActiveEnterTimestamp --value` with the mtime of `app.ini`.
-
-`anthracite` is the theme of Erwan Leboucher (`eleboucher/homelab`), and it is already in use here.
-Each file is a compiled Forgejo base, followed by a trailing `:root` block. That block maps the
-`--steel-*` (dark) or `--zinc-*` (light) colour ramp of the base onto a named palette. The trailing
-block is the whole theme. The base above it is unchanged upstream output.
-
-The base comes from an older Forgejo major. A newer major can add variables that the base never
-defines. For example, Forgejo 17 builds `--color-thin-*` (callouts, danger buttons, coloured text)
-from `--hue-*`. In light mode, it also uses `--thin-lightness` and `--regular-chroma`. A last
-`:root` block in each file holds values for those variables. The host upgrades itself across
-majors (see the cron table below). So after each Forgejo major upgrade, do these steps:
-
-1. Get the running version with `curl -s https://git.dcunha.io/api/v1/version`.
-2. Diff the variables that `index.css` references against the variables that `index.css` and each
-   theme define.
-3. Compare the result with the built-in `forgejo-dark`/`-light`.
-
-`solarized` is the default theme. Its stylesheet headers explain the colour choices.
-
-### The host updates itself — do not let the role fight it
-
-| Cron file                | When (UTC)  | What it does                                                                          |
-| ------------------------ | ----------- | ------------------------------------------------------------------------------------- |
-| `forgejo-update`         | Sun 03:00   | Installs the `latest` release from Codeberg, major versions too (the user chose this) |
-| `forgejo-status-cleanup` | Daily 04:30 | Runs `forgejo doctor cleanup-commit-status`, then a 90-day age trim in SQLite         |
-
-`forgejo-update.sh` and the role cannot both own the binary. If both own it, cron upgrades on
-Sunday, the next Ansible run puts `forgejo_version` back, and this repeats forever. For
-this reason, `forgejo_manage_binary` is false by default. An `assert` fails the play if it is true
-at the same time as `forgejo_update_cron_enabled`. Pick one owner.
-
-Since 2026-10-10, the updater makes an upgrade safe with these steps:
-
-1. It verifies the `.sha256` of the release.
-2. It flushes the queues.
-3. It stops Forgejo.
-4. It takes a `sqlite3 .backup` into `/var/lib/forgejo/backups` (it keeps the newest 3).
-5. It swaps the binary.
-6. It waits for `/api/healthz`.
-
-If the health check fails, the updater puts back both the old binary and the pre-upgrade database.
-So it also undoes the database migration of a major version.
-
-There is a second safety layer. pantheon takes a snapshot of CT 105 at Sun 02:55 UTC
-(`roles/pve_guest_snapshots`, `auto_*`, it keeps the newest 4). If both of the steps above fail,
-`pct rollback 105 <name>` restores the whole container.
-
-Other failures can happen while the service is stopped, for example a failed backup or a failed
-start. In that case, the updater puts back the old binary and database if it already swapped them.
-It starts Forgejo again, and only then sends an alert. So a failed run does not leave Forgejo down.
-
-Both cron scripts set their own `PATH`, and the updater runs `set -E`. These two settings exist for
-these reasons:
-
-- The `PATH` of cron is `/usr/bin:/bin`, which has no `runuser`.
-- Without `-E`, functions do not inherit the `ERR` trap. A failure inside `as_git` then exited with
-  no alert and no restart.
-
-On 2026-10-18, these two faults together left Forgejo stopped for 2.5 hours (#2809).
-
-The updater reports every outcome. It posts `alertname=ForgejoUpdate` to Alertmanager. This is the
-same path that the ZED bridge of pantheon uses, because chaski itself is cluster-internal. The
-severity depends on the outcome:
-
-- `info`: it upgraded.
-- `warning`: it did not upgrade, but Forgejo still serves. The causes are no asset, a bad checksum,
-  a rollback, or an unexpected exit while the service is up.
-- `critical`: Forgejo is left down.
-
-When there is nothing to do, the updater sends nothing. Info alerts expire after one hour. The other
-alerts expire after one day.
-
-The age trim stays raw SQL for this reason: `doctor cleanup-commit-status` of Forgejo removes only
-duplicates. It has no age retention. CI writes several thousand statuses a day, so the 90-day
-`DELETE` keeps the size of the table flat.
-
-### `section: DEFAULT` is a trap in `ini_file`
-
-`app.ini` starts with five keys (`APP_NAME`, `APP_SLOGAN`, `RUN_USER`, `WORK_PATH`, `RUN_MODE`)
-above the first section header. `community.general.ini_file` does not treat `section: DEFAULT` as
-that area. Instead, it adds a literal `[DEFAULT]` block to the end of the file and leaves the real
-keys unchanged. The settings then silently have no effect. `section: null` edits the area before
-the first section in place. A `--check --diff` run found this problem. That is why you must always
-do one.
-
-## Rebuilding the Forgejo container
-
-This procedure replaces the container with a fresh one that tofu builds. The new container takes
-over the identity of the old one.
-
-1. Run `pct snapshot 105 <name>`.
-2. In `terraform/stacks/proxmox/forgejo.tf`, set `vm_id = 106` and a free LAB address. Use the
-   `.20`–`.49` range. It is outside DHCP (`.50`–`.70`) and outside the Cilium pool (`.71`–`.99`).
-   You cannot use ARP to find a free address, because the UCG answers ARP for every unused address
-   with its own MAC.
-3. Run `mise run //terraform:plan proxmox`.
-4. Run `mise run --yes //terraform:apply proxmox`.
-5. Run `mise run --yes //ansible:apply forgejo -e ansible_host=<temp IP>`. It builds and starts a
-   fresh instance. The copy in the next step overwrites that instance.
-6. On pantheon, copy at the ZFS level with `rsync -aHAX --numeric-ids --delete`. Copy from
-   `/vmpool/subvol-105-disk-0/{var/lib/forgejo,etc/forgejo,home/git}` into the rootfs and data
-   volume of 106. Both containers are unprivileged with the same ID offset, so the file owners stay
-   correct.
-7. Keep Forgejo stopped on 106. A second live copy runs push mirrors and webhooks from old
-   data.
-8. Cut over. This step causes about 2 minutes of downtime:
-    1. Stop Forgejo on 105.
-    2. Make a final copy. Include `/etc/ssh/ssh_host_*`, so git clients see no host-key change.
-    3. Shut down both containers.
-    4. Use `zfs rename` on the subvols and `mv` on the configuration files: 105 → 905
-       (`onboot: 0`, `link_down=1`), and 106 → 105 with the old MAC and IP.
-9. Run the playbook again against `.24`. The copy brought the old `app.ini`, so the newer keys of
-   the role are not live until the playbook runs.
-10. Run `mise run //terraform:run proxmox state rm <address>`.
-11. Set `vm_id = 105` and the final address and MAC.
-12. Run `mise run //terraform:import proxmox <address> pantheon/105`.
-13. Apply the state-only diff. Make sure that the next plan is empty. Never run a bare `tofu`. It
-    skips `TF_ENCRYPTION` and writes the state unencrypted (`terraform.md`).
-14. After the new container runs cleanly for two weeks, delete 905 (`pct destroy 905`).
 
 ## The UCG Max role — Tailscale on a box UniFi owns
 
@@ -344,8 +135,7 @@ drifted (routes, hostname, SNAT). The role default stays `ucg_tailscale_up: fals
 
 ## Secrets
 
-`ansible/README.md` § Secrets has the lookup form and the `op://` trap, and it wins. A working
-example is the `forgejo_secret_settings` task in `ansible/roles/forgejo/tasks/main.yml`. Do not use
+`ansible/README.md` § Secrets has the lookup form and the `op://` trap, and it wins. Do not use
 ansible-vault. `AGENTS.md` rule 3 (1Password only, no SOPS) wins.
 
 ## The netdata.conf chore, solved properly
@@ -409,7 +199,7 @@ Nothing runs Ansible in CI. Run the lint and the syntax check by hand, with
 - Do not create Proxmox guests with Ansible. Tofu owns guest creation, and Ansible configures what
   is inside the guests. Two creators always cause drift.
 - LXC containers have no cloud-init, so they need `ansible_user: root`. VMs use a normal user. The
-  inventory differs on that line. `inventory/hosts.yml` already has this for the Forgejo container.
+  inventory differs on that line.
 - ZFS: set dataset properties. Never create or destroy pools. Pool operations happen once, and they
   can need a reboot. Write them as a check-and-assert, not as enforced state.
 - Run `ansible` directly. You do not need `mise exec`. The shims directory is on PATH through

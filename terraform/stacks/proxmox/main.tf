@@ -1,11 +1,5 @@
 # This stack is adopted, never authored: every resource here was imported from a
 # guest that already existed, and `tofu plan` must report no changes.
-#
-# The one exception is forgejo.tf, which was created by tofu rather than imported.
-# The original community-scripts LXC 105 was never adopted: the provider requires
-# `template_file_id` on a container, that value cannot be read back from a running
-# guest, and the attribute is ForceNew — so an invented value plans a replacement,
-# i.e. destroys Forgejo. Its replacement knows its template because tofu created it.
 data "proxmox_virtual_environment_nodes" "available" {}
 
 data "proxmox_virtual_environment_vms" "all" {}

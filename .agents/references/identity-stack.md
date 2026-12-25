@@ -99,5 +99,6 @@ This has two results:
 - If you remove yourself from `app_admin` in Zitadel, Forgejo removes your admin rights at the
   next login. The local `administrator` account (`is_admin=1`, `login_type=0`) is the break-glass
   path.
-- This setting lives in the database of Forgejo, not in `app.ini`. `ansible/roles/forgejo` cannot
-  manage it and cannot stop the fault from coming back, because an auth source is API and UI state.
+- This setting lives in the database of Forgejo, not in its configuration file. The Hestia Nix
+  module cannot manage it and cannot stop the fault from coming back, because an auth source is
+  API and UI state.
