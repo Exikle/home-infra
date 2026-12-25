@@ -68,7 +68,7 @@ jobs:
     name: Artemis
     needs: changes
     if: needs.changes.outputs.artemis == 'true'
-    uses: nightport/forgejo-workflows/.forgejo/workflows/oci-push.yaml@a6eca67cc094a6a30aaf06a9eb518f36845e7bdb
+    uses: nightport/forgejo-workflows/.forgejo/workflows/oci-push.yaml@0e74267df6536dc2241fb91027776099321c094e
     with:
       runner-label: cluster-release
       path: .
@@ -82,7 +82,7 @@ jobs:
     name: Frostlink
     needs: changes
     if: needs.changes.outputs.frostlink == 'true'
-    uses: nightport/forgejo-workflows/.forgejo/workflows/oci-push.yaml@a6eca67cc094a6a30aaf06a9eb518f36845e7bdb
+    uses: nightport/forgejo-workflows/.forgejo/workflows/oci-push.yaml@0e74267df6536dc2241fb91027776099321c094e
     with:
       runner-label: cluster-release
       path: .
