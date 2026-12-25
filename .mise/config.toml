@@ -73,7 +73,7 @@ usage = 'arg "<branch>" help="Branch name, <type>/<slug>"'
 run = '''
 main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 git -C "$main" worktree list --porcelain \
-    | awk -v b="branch refs/heads/$usage_branch" '/^worktree /{w=substr($0,10)} $0==b{print w; exit}'
+    | awk -v b="branch refs/heads/$usage_branch" '/^worktree /{w=substr($0,10)} $0==b && !found{print w; found=1}'
 '''
 
 [tasks."wt:rm"]
