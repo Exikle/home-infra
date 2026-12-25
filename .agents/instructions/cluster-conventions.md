@@ -66,6 +66,13 @@ HelmRelease uses a standalone `httproute.yaml` (for example `flux-webhook` and
 - `dataFrom.extract.key: <1password-item-name>` pulls all fields of the item.
 - Template field names must match the 1Password field names exactly. A mismatch gives an empty
   secret with no error.
+- A random value that only the app uses (a session or signing key) can come from the shared
+  `ClusterGenerator` `password32` or `password64` (alphanumeric) instead of a 1Password item:
+  `dataFrom[].sourceRef.generatorRef` with `kind: ClusterGenerator` and
+  `refreshPolicy: CreatedOnce`. The value lives only in the cluster and changes if the Secret is
+  lost, so encryption keys and anything shared outside the cluster stay in 1Password. Switching
+  an existing ExternalSecret keeps the old value until the Secret is deleted.
+  `kube/components/postgres` keeps its own namespaced `Password`.
 
 ## Deployment Philosophy (Artemis)
 
