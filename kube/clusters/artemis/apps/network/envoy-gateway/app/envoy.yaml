@@ -253,10 +253,13 @@ kind: BackendTrafficPolicy
 metadata:
   name: envoy
 spec:
-  compression:
+  compressor:
     - type: Zstd
+      zstd: {}
     - type: Brotli
+      brotli: {}
     - type: Gzip
+      gzip: {}
   connection:
     bufferLimit: 8Mi
   retry:
@@ -283,10 +286,13 @@ metadata:
   name: edge
   namespace: network
 spec:
-  compression:
+  compressor:
     - type: Zstd
+      zstd: {}
     - type: Brotli
+      brotli: {}
     - type: Gzip
+      gzip: {}
   connection:
     bufferLimit: 8Mi
   rateLimit:
