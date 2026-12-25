@@ -15,21 +15,23 @@ area/agents:
 area/backup:
   - changed-files:
       - any-glob-to-any-file:
+          - kube/base/kopiur-system/**/*
           - kube/clusters/artemis/apps/kopiur-system/**/*
-          - kube/clusters/artemis/components/kopiur/**/*
           - kube/clusters/frostlink/apps/kopiur-system/**/*
-          - kube/clusters/frostlink/components/kopiur/**/*
-          - kube/clusters/frostlink/components/kopiur-deep-verify/**/*
+          - kube/components/kopiur/**/*
+          - kube/components/kopiur-deep-verify/**/*
 area/ci:
   - changed-files:
       - any-glob-to-any-file: ".forgejo/**/*"
 area/database:
   - changed-files:
       - any-glob-to-any-file:
+          - kube/base/cnpg-system/**/*
+          - kube/base/database/**/*
+          - kube/base/dragonfly-system/**/*
+          - kube/clusters/artemis/apps/database/**/*
           - kube/clusters/frostlink/apps/database/**/*
-          - kube/clusters/frostlink/apps/cnpg-system/**/*
-          - kube/clusters/frostlink/apps/dragonfly-system/**/*
-          - kube/clusters/frostlink/components/postgres/**/*
+          - kube/components/postgres/**/*
 area/fediverse:
   - changed-files:
       - any-glob-to-any-file:
@@ -52,7 +54,10 @@ area/infra:
           - terraform/**/*
 area/kubernetes:
   - changed-files:
-      - any-glob-to-any-file: "kube/clusters/*/**/*"
+      - any-glob-to-any-file:
+          - kube/base/**/*
+          - kube/clusters/*/**/*
+          - kube/components/**/*
 area/media:
   - changed-files:
       - any-glob-to-any-file:
