@@ -3,12 +3,10 @@
 
 from pathlib import Path
 import subprocess
-import tomllib
 import unittest
 
 
-CONFIG = Path(__file__).resolve().parents[1] / ".mise/config.toml"
-LAND = tomllib.loads(CONFIG.read_text())["tasks"]["land"]["run"]
+LAND = (Path(__file__).resolve().parents[1] / ".mise/tasks/land.sh").read_text()
 KC = next(line for line in LAND.splitlines() if line.startswith("kc()"))
 RESUME_START = "# Resume the tested Kustomizations."
 RESUME = LAND[LAND.index(RESUME_START):LAND.index('\ncd "$main"')]
@@ -25,6 +23,7 @@ for cluster in $clusters; do
     targets+=("$cluster:apps/demo-config" "$cluster:apps/other")
 done
 sha=0123456789abcdef0123456789abcdef01234567
+declare -A unchanged=()
 
 kubectl() {
     [[ "$1" == --context && " $clusters " == *" $2 "* && "$3" == get && "$5" == -n ]] || return 99
