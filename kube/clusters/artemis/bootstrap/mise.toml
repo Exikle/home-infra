@@ -1,3 +1,6 @@
+[task_config]
+includes = []
+
 [tasks.cluster]
 description = "Bootstrap a Talos & Kubernetes cluster end-to-end"
 confirm = { message = "Bootstrap cluster?", default = "no" }

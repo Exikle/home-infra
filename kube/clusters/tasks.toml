@@ -1,0 +1,346 @@
+[apply-ks]
+description = "Apply local Flux Kustomization — run suspend-ks first"
+usage = '''
+arg "<ns>" help="Namespace of the Flux Kustomization"
+arg "<ks>" help="Name of the Flux Kustomization"
+'''
+run = '''
+mise run //:log info "Applying" ns "$usage_ns" ks "$usage_ks"
+rendered="$(mise run :render-ks "$usage_ns" "$usage_ks")"
+filtered="$(printf '%s\n' "$rendered" \
+    | python3 "$MISE_MONOREPO_ROOT/scripts/filter-ssa-ignore.py" "$KUBE_CONTEXT" "$KUBECONFIG")"
+if [[ -n "$filtered" ]]; then
+    printf '%s\n' "$filtered" \
+        | kubectl --context "$KUBE_CONTEXT" --kubeconfig "$KUBECONFIG" apply \
+            --server-side --force-conflicts --field-manager=kustomize-controller -f - 2>/dev/null \
+        || { status=$?; mise run //:log error "Server-side apply failed" ns "$usage_ns" ks "$usage_ks"; exit "$status"; }
+fi
+mise run //:log info "Applied" ns "$usage_ns" ks "$usage_ks"
+'''
+
+[browse-pvc]
+description = "Browse a PVC"
+interactive = true
+usage = '''
+arg "<ns>" help="Namespace of the PVC"
+arg "<claim>" help="Name of the PVC"
+'''
+run = '''
+mise run //:log info "Browsing PVC, pod is removed on exit" ns "$usage_ns" pvc "$usage_claim"
+kubectl --context "$KUBE_CONTEXT" run -n "$usage_ns" "browse-pvc-$usage_claim" -it --rm --restart=Never \
+    --image=mirror.gcr.io/alpine:latest \
+    --overrides='{"spec":{"containers":[{"name":"browse-pvc-{{ usage.claim }}","image":"mirror.gcr.io/alpine:latest","stdin":true,"tty":true,"command":["/bin/sh"],"workingDir":"/mnt","volumeMounts":[{"mountPath":"/mnt","name":"data"}]}],"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"{{ usage.claim }}"}}]}}'
+'''
+
+[debug-node]
+description = "Debug a node"
+interactive = true
+usage = 'arg "<node>" help="Name of the node"'
+run = '''
+mise run //:log info "Debugging node with sysadmin profile, pod is removed on exit" node "$usage_node"
+trap 'kubectl --context "$KUBE_CONTEXT" delete pod -n default -l app.kubernetes.io/managed-by=kubectl-debug --field-selector "spec.nodeName=$usage_node" --ignore-not-found --wait=false' EXIT
+kubectl --context "$KUBE_CONTEXT" debug "node/$usage_node" -n default -it --image=mirror.gcr.io/alpine:latest --profile=sysadmin
+'''
+
+[delete-ks]
+description = "Delete only the objects one Kustomization renders from local files, never the root — run suspend-ks first"
+usage = '''
+arg "<ns>" help="Namespace of the Flux Kustomization"
+arg "<ks>" help="Name of the Flux Kustomization"
+'''
+run = '''
+[[ "$usage_ns/$usage_ks" != "flux-system/flux-system" ]] \
+    || mise run //:log fatal "Refusing the root, it owns every other Kustomization" ns "$usage_ns" ks "$usage_ks"
+mise run //:log warn "Deleting" ns "$usage_ns" ks "$usage_ks"
+mise run :render-ks "$usage_ns" "$usage_ks" \
+    | yq "select(.metadata.labels.\"kustomize.toolkit.fluxcd.io/name\" == \"$usage_ks\" and .metadata.labels.\"kustomize.toolkit.fluxcd.io/namespace\" == \"$usage_ns\")" \
+    | kubectl --context "$KUBE_CONTEXT" delete -f -
+mise run //:log info "Deleted" ns "$usage_ns" ks "$usage_ks"
+'''
+
+[diff-ks]
+description = "Diff a locally rendered Kustomization against the live cluster — exits 1 if they differ"
+usage = '''
+arg "<ns>" help="Namespace of the Flux Kustomization"
+arg "<ks>" help="Name of the Flux Kustomization"
+'''
+run = '''
+mise run //:log info "Diffing against live cluster" ns "$usage_ns" ks "$usage_ks"
+rendered="$(mise run :render-ks "$usage_ns" "$usage_ks")"
+if printf '%s\n' "$rendered" \
+    | KUBECTL_EXTERNAL_DIFF="dyff between --omit-header --set-exit-code" \
+      kubectl --context "$KUBE_CONTEXT" diff --server-side --force-conflicts -f -; then
+    mise run //:log info "No differences" ns "$usage_ns" ks "$usage_ks"
+else
+    mise run //:log warn "Differences found" ns "$usage_ns" ks "$usage_ks"
+    exit 1
+fi
+'''
+
+[toggle-kopiur]
+description = "Suspend or resume kopiur — the controller only; the webhook stays up"
+usage = '''
+arg "<state>" help="suspend or resume" {
+  choices "suspend" "resume"
+}
+'''
+run = '''
+replicas=0
+[[ "$usage_state" == "suspend" ]] || replicas=1
+mise run //:log info "Toggling kopiur" state "$usage_state"
+flux --context "$KUBE_CONTEXT" -n kopiur-system "$usage_state" kustomization kopiur
+flux --context "$KUBE_CONTEXT" -n kopiur-system "$usage_state" helmrelease kopiur
+kubectl --context "$KUBE_CONTEXT" -n kopiur-system scale deployment kopiur-controller --replicas "$replicas"
+mise run //:log info "kopiur toggled" state "$usage_state"
+'''
+
+[prune-pods]
+description = "Delete every pod that is not Running — Succeeded, Failed, Pending or Unknown"
+run = '''
+mise run //:log info "Pruning pods that are not Running"
+kubectl --context "$KUBE_CONTEXT" delete pods -A --field-selector='status.phase!=Running' --ignore-not-found=true
+'''
+
+[scale-workload]
+description = "Scale one Deployment or StatefulSet to a replica count (0 stops it, N brings it back)"
+usage = '''
+arg "<ns>" help="Namespace of the workload"
+arg "<workload>" help="deploy/<name> or sts/<name>"
+arg "<replicas>" help="Replica count, 0 or more"
+'''
+confirm = { message = "Scale {{ usage.ns }}/{{ usage.workload }} to {{ usage.replicas }} replicas?", default = "no" }
+run = '''
+case "$usage_workload" in
+    deploy/* | sts/*) ;;
+    *) mise run //:log fatal "Workload must be deploy/<name> or sts/<name>" workload "$usage_workload" ;;
+esac
+[[ "$usage_replicas" =~ ^[0-9]+$ ]] || mise run //:log fatal "Replicas must be a whole number" replicas "$usage_replicas"
+before="$(kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" get "$usage_workload" -o jsonpath='{.spec.replicas}')"
+mise run //:log info "Scaling" ns "$usage_ns" workload "$usage_workload" from "$before" to "$usage_replicas"
+kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" scale "$usage_workload" --replicas="$usage_replicas"
+'''
+
+[resume-ks]
+description = "Resume one Flux Kustomization — resume the root first if it is also suspended"
+usage = '''
+arg "<ns>" help="Namespace of the Flux Kustomization"
+arg "<ks>" help="Name of the Flux Kustomization"
+'''
+run = '''
+self="//${MISE_CONFIG_ROOT#"$MISE_MONOREPO_ROOT"/}"
+mise run //:log info "Resuming" ns "$usage_ns" ks "$usage_ks"
+
+if [[ "$usage_ns/$usage_ks" != "flux-system/flux-system" ]]; then
+    root="$(kubectl --context "$KUBE_CONTEXT" -n flux-system get kustomization flux-system \
+        -o jsonpath='{.spec.suspend}' 2>/dev/null || true)"
+    [[ "$root" != "true" ]] || mise run //:log fatal \
+        "Root still suspended, resume it first: mise run $self:resume-ks flux-system flux-system"
+fi
+
+if [[ "$usage_ns/$usage_ks" == "flux-system/flux-system" ]]; then
+    kubectl --context "$KUBE_CONTEXT" -n flux-system annotate fluxinstance flux --overwrite \
+        fluxcd.controlplane.io/reconcile=enabled "reconcile.fluxcd.io/requestedAt=$(date +%s)" >/dev/null
+    mise run //:log info "Unpaused FluxInstance" name flux
+fi
+
+flux --context "$KUBE_CONTEXT" -n "$usage_ns" resume kustomization "$usage_ks" --timeout 10m \
+    || mise run //:log fatal "Could not resume" ns "$usage_ns" ks "$usage_ks"
+mise run //:log info "Resumed" ns "$usage_ns" ks "$usage_ks"
+
+left="$(kubectl --context "$KUBE_CONTEXT" get kustomization -A \
+    -o jsonpath='{range .items[?(@.spec.suspend==true)]}{.metadata.namespace}/{.metadata.name} {end}')"
+[[ -z "$left" ]] || mise run //:log warn "Still suspended — resume these too" targets "$left"
+'''
+
+[snapshot-pvc]
+description = "Snapshot kopiur SnapshotPolicies now — one policy (waits for it), a whole namespace, or all if no args"
+usage = '''
+arg "[ns]" help="Namespace; all namespaces if omitted"
+arg "[policy]" help="One SnapshotPolicy, usually the app; needs a namespace"
+'''
+run = '''
+ns="${usage_ns:-}"
+policy="${usage_policy:-}"
+[[ -z "$policy" || -n "$ns" ]] || mise run //:log fatal "A policy needs a namespace"
+
+if [[ -n "$policy" ]]; then
+    mise run //:log info "Snapshotting and waiting" ns "$ns" policy "$policy"
+    kopiur --context "$KUBE_CONTEXT" snapshot now --policy "$policy" -n "$ns" --wait --timeout 2h
+    exit 0
+fi
+
+scope=(-A)
+[[ -z "$ns" ]] || scope=(-n "$ns")
+
+n=0
+while read -r pns pname; do
+    [[ -n "$pname" ]] || continue
+    mise run //:log info "Snapshotting" ns "$pns" policy "$pname"
+    kopiur --context "$KUBE_CONTEXT" snapshot now --policy "$pname" -n "$pns"
+    n=$((n + 1))
+done < <(kubectl --context "$KUBE_CONTEXT" get snapshotpolicies "${scope[@]}" --no-headers \
+    -o custom-columns=':.metadata.namespace,:.metadata.name')
+
+mise run //:log info "Snapshots requested" count "$n"
+'''
+
+[suspend-ks]
+description = "Suspend one Flux Kustomization — suspend the root separately, or it reverts your edits"
+usage = '''
+arg "<ns>" help="Namespace of the Flux Kustomization"
+arg "<ks>" help="Name of the Flux Kustomization"
+'''
+run = '''
+self="//${MISE_CONFIG_ROOT#"$MISE_MONOREPO_ROOT"/}"
+mise run //:log info "Suspending" ns "$usage_ns" ks "$usage_ks"
+
+if [[ "$usage_ns/$usage_ks" == "flux-system/flux-system" ]]; then
+    kubectl --context "$KUBE_CONTEXT" -n flux-system annotate fluxinstance flux --overwrite \
+        fluxcd.controlplane.io/reconcile=disabled >/dev/null
+    mise run //:log info "Paused FluxInstance" name flux
+fi
+
+case "$(kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" get kustomization "$usage_ks" -o jsonpath='{.spec.suspend}' 2>/dev/null || echo missing)" in
+    true) mise run //:log info "Already suspended" ns "$usage_ns" ks "$usage_ks" ;;
+    missing)
+        [[ "$usage_ns/$usage_ks" != "flux-system/flux-system" ]] \
+            || mise run //:log fatal "Root Kustomization not found — wrong context?" ns "$usage_ns" ks "$usage_ks"
+        mise run //:log warn "Not in cluster yet, nothing to suspend" ns "$usage_ns" ks "$usage_ks" ;;
+    *)
+        flux --context "$KUBE_CONTEXT" -n "$usage_ns" suspend kustomization "$usage_ks" >/dev/null 2>&1 \
+            || mise run //:log fatal "Could not suspend" ns "$usage_ns" ks "$usage_ks"
+        mise run //:log info "Suspended" ns "$usage_ns" ks "$usage_ks" ;;
+esac
+
+if [[ "$usage_ns/$usage_ks" != "flux-system/flux-system" ]]; then
+    root="$(kubectl --context "$KUBE_CONTEXT" -n flux-system get kustomization flux-system \
+        -o jsonpath='{.spec.suspend}' 2>/dev/null || true)"
+    [[ "$root" == "true" ]] || mise run //:log warn \
+        "Root NOT suspended, it will revert your edits: mise run $self:suspend-ks flux-system flux-system"
+fi
+'''
+
+[sync-flux]
+description = "Sync a resource; optionally filter to a single name"
+usage = '''
+arg "<resource>" help="Kind of resource to sync" {
+  choices "hr" "ks" "gitrepo" "ocirepo" "es" "artifactgenerator"
+}
+arg "[name]" help="Only this name"
+'''
+run = '''
+filter="${usage_name:-}"
+kubectl --context "$KUBE_CONTEXT" get "$usage_resource" --no-headers -A | while read -r ns rname _; do
+    [[ -n "$filter" && "$rname" != "$filter" ]] && continue
+    kubectl --context "$KUBE_CONTEXT" -n "$ns" annotate --field-manager flux-client-side-apply --overwrite "$usage_resource" "$rname" \
+        "force-sync=$(date +%s)" \
+        "reconcile.fluxcd.io/requestedAt=$(date +%s)" \
+        "reconcile.fluxcd.io/forceAt=$(date +%s)"
+done
+'''
+
+[release-snapshot]
+description = "Remove the cleanup finalizer from one kopiur Snapshot that is stuck deleting; its data stays in the repository"
+usage = '''
+arg "<ns>" help="Namespace of the Snapshot"
+arg "<snapshot>" help="Name of the Snapshot"
+'''
+confirm = { message = "Remove the finalizer from Snapshot {{ usage.ns }}/{{ usage.snapshot }}? kopiur will not clean it out of the repository.", default = "no" }
+run = '''
+deleting="$(kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" get snapshot "$usage_snapshot" -o jsonpath='{.metadata.deletionTimestamp}')"
+if [[ -z "$deleting" ]]; then
+    mise run //:log fatal "Snapshot is not being deleted, so nothing is stuck" ns "$usage_ns" snapshot "$usage_snapshot"
+    exit 1
+fi
+kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" patch snapshot "$usage_snapshot" --type=merge -p '{"metadata":{"finalizers":null}}'
+mise run //:log warn "Finalizer removed; the kopia snapshot may stay in the repository until maintenance" ns "$usage_ns" snapshot "$usage_snapshot"
+'''
+
+[unstick-hr]
+description = "Retry a stuck HelmRelease: force a one-off install or upgrade and reset its failure count"
+usage = '''
+arg "<ns>" help="Namespace of the HelmRelease"
+arg "<hr>" help="Name of the HelmRelease"
+'''
+run = '''
+flux --context "$KUBE_CONTEXT" -n "$usage_ns" reconcile helmrelease "$usage_hr" --force --reset
+'''
+
+[reset-hr]
+description = "Last resort for a HelmRelease that unstick-hr cannot fix: delete its Helm release history and reinstall"
+usage = '''
+arg "<ns>" help="Namespace of the HelmRelease"
+arg "<hr>" help="Name of the HelmRelease"
+'''
+confirm = { message = "Delete the Helm release history of {{ usage.ns }}/{{ usage.hr }}? Rollback to earlier revisions is lost.", default = "no" }
+run = '''
+kc() { kubectl --context "$KUBE_CONTEXT" "$@"; }
+release="$(kc -n "$usage_ns" get helmrelease "$usage_hr" -o jsonpath='{.status.history[0].name}')"
+storage="$(kc -n "$usage_ns" get helmrelease "$usage_hr" -o jsonpath='{.status.storageNamespace}')"
+release="${release:-$usage_hr}"
+storage="${storage:-$usage_ns}"
+mise run //:log warn "Deleting Helm release history" release "$release" namespace "$storage"
+flux --context "$KUBE_CONTEXT" -n "$usage_ns" suspend helmrelease "$usage_hr"
+kc -n "$storage" delete secret -l "owner=helm,name=$release"
+flux --context "$KUBE_CONTEXT" -n "$usage_ns" resume helmrelease "$usage_hr"
+'''
+
+[view-secret]
+description = "View a secret with every value base64-decoded"
+usage = '''
+arg "<ns>" help="Namespace of the secret"
+arg "<secret>" help="Name of the secret"
+'''
+run = '''
+kubectl --context "$KUBE_CONTEXT" get secret -n "$usage_ns" "$usage_secret" -o yaml | yq '.data | map_values(@base64d)'
+'''
+
+[test-ks]
+description = "Suspend the root and the named Kustomizations, then apply each from this worktree — then wait for the user and run land"
+usage = '''
+arg "<ns>" help="Namespace of the Flux Kustomizations"
+arg "<ks>" var=#true help="Names of the Flux Kustomizations to test"
+'''
+run = '''
+self="//${MISE_CONFIG_ROOT#"$MISE_MONOREPO_ROOT"/}"
+[[ "$(git rev-parse --absolute-git-dir)" != "$(git rev-parse --path-format=absolute --git-common-dir)" ]] \
+    || mise run //:log fatal "Run this from a worktree, apply-ks renders the tree of the working directory" next "start a T3 worktree thread (AGENTS.md rule 7)"
+eval "targets=(${usage_ks:-})"
+
+mise run "$self:suspend-ks" flux-system flux-system
+for ks in "${targets[@]}"; do
+    mise run "$self:suspend-ks" "$usage_ns" "$ks"
+done
+for ks in "${targets[@]}"; do
+    mise run "$self:apply-ks" "$usage_ns" "$ks"
+done
+
+mise run //:log info "Suspended" root flux-system/flux-system targets "${targets[*]/#/$usage_ns/}"
+mise run //:log info "Now wait for the user to confirm the live deployment, then run land"
+'''
+
+[render-ks]
+hide = true
+usage = '''
+arg "<ns>"
+arg "<ks>"
+'''
+run = '''
+if [[ "$usage_ns/$usage_ks" == "flux-system/flux-system" ]]; then
+    flux --context "$KUBE_CONTEXT" build kustomization flux-system -n flux-system --path "$MISE_CONFIG_ROOT/apps"
+    exit 0
+fi
+if [[ "$usage_ns/$usage_ks" == "flux-system/base" ]]; then
+    flux build kustomization base -n flux-system --path "$MISE_MONOREPO_ROOT/kube/base" \
+        --kustomization-file "$MISE_CONFIG_ROOT/apps/flux-system/base/ks.yaml" --dry-run
+    exit 0
+fi
+app="$MISE_CONFIG_ROOT/apps/agentgateway-system/agentgateway"
+if [[ "$usage_ns/$usage_ks" == "agentgateway-system/agentgateway-crds" && -d "$app/crds" ]]; then
+    flux build kustomization "$usage_ks" -n "$usage_ns" --path "$app/crds" \
+        --kustomization-file "$app/ks.yaml" --dry-run
+    exit 0
+fi
+FLATE_ALLOW_MISSING_KINDS=Secret flate build ks --no-progress --path "$MISE_CONFIG_ROOT" \
+    --namespace "$usage_ns" --output yaml "$usage_ks"
+'''

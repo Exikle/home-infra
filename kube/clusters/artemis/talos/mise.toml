@@ -1,3 +1,6 @@
+[task_config]
+includes = []
+
 [task_templates.node]
 usage = '''
 complete "node" run="find \"$(git rev-parse --show-toplevel)/kube/clusters/artemis/talos/nodes\" -name '*.yaml.j2' -exec basename {} .yaml.j2 \\; | sort"
