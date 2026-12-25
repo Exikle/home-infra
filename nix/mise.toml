@@ -1,0 +1,27 @@
+[tasks.check]
+description = "Check the flake and every NixOS configuration in it"
+dir = "{{config_root}}/.."
+run = "nix flake check path:./nix"
+
+[tasks.build]
+description = "Build the hestia system closure without switching to it"
+dir = "{{config_root}}/.."
+run = "nix build 'path:./nix#nixosConfigurations.hestia.config.system.build.toplevel'"
+
+[tasks.iso]
+description = "Build the hestia-installer USB image; the ISO lands under ./result/iso/ at the repo root"
+dir = "{{config_root}}/.."
+run = "nix build 'path:./nix#nixosConfigurations.hestia-installer.config.system.build.isoImage'"
+
+[tasks.install]
+description = "Install hestia with nixos-anywhere on a machine booted from the installer (ERASES the disk in disk-config.nix)"
+dir = "{{config_root}}/.."
+usage = 'arg "<ip>" help="Address of the live installer, from ip -br address"'
+confirm = { message = "Install hestia on root@{{ usage.ip }}? Disko erases the disk named in hosts/hestia/disk-config.nix.", default = "no" }
+run = '''
+nix run github:nix-community/nixos-anywhere -- --flake 'path:./nix#hestia' --target-host "root@$usage_ip"
+'''
+
+[tasks.update]
+description = "Update the flake inputs in nix/flake.lock"
+run = "nix flake update"

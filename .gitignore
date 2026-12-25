@@ -53,3 +53,5 @@ ansible/collections/
 # Byproduct of scripts/test-eval-scorer.py importing the eval harness by path
 __pycache__/
 *.pyc
+
+/result

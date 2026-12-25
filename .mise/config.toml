@@ -14,6 +14,7 @@ config_roots = [
   "kube/clusters/*",
   "kube/clusters/*/bootstrap",
   "kube/clusters/*/talos",
+  "nix",
   "terraform",
 ]
 
