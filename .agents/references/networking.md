@@ -393,7 +393,8 @@ opts in with `PreferDualStack`/`RequireDualStack`.
   The node ULA is never an egress source, because nothing upstream routes `fd00::/8`.
 - Cilium does not change running pods. A pod that was created before the Cilium agent of its node
   restarted has no IPv6 until the pod restarts. The command below counts those pods.
-- CoreDNS still answers NODATA for every AAAA (§ CoreDNS, Guard 2).
+- CoreDNS answers NODATA for AAAA in `dcunha.io` only. Other names get their real AAAA (§ CoreDNS,
+  Guard 2).
 - IPv6 LoadBalancer IPs over BGP are not done. Cilium sends an IPv4 next hop for IPv6 routes on the
   existing sessions, and the UCG has no stable IPv6 to peer with.
 
@@ -452,7 +453,7 @@ manifest.
 ### Plugin order is load-bearing
 
 ```text
-kubernetes → autopath → template(ANY ANY dcunha.io) → template(ANY AAAA .) → forward
+kubernetes → autopath → template(ANY ANY dcunha.io) → template(ANY AAAA dcunha.io) → forward
 ```
 
 The order of the two `template` blocks is load-bearing. Guard 1 must come before Guard 2 (see
@@ -481,33 +482,35 @@ The answer must be NXDOMAIN. A NODATA lets the walk through the search domains c
 The team deleted the Cloudflare wildcard that caused this on 2026-10-04, with the tunnel. So upstream
 now answers these names NXDOMAIN by itself. The guard is still in place.
 
-### Guard 2 is unscoped — `template ANY AAAA .`
+### Guard 2 — `template ANY AAAA dcunha.io`, NODATA for our own zone
 
-Guard 2 matches `.`, which is every zone and not only `dcunha.io`. So every AAAA query gets NODATA
-(NOERROR, no answer, no fallthrough). Pods only ever dial IPv4 by name, as they did before
-dual-stack. Narrowing it is [#2364](https://git.dcunha.io/Exikle/home-infra/issues/2364).
+Guard 2 answers every AAAA query in `dcunha.io` with NODATA (NOERROR, no answer, no fallthrough).
+Names outside `dcunha.io` get their real AAAA, because every running pod has IPv6 now. It matched
+`.` (every zone) until [#2364](https://git.dcunha.io/Exikle/home-infra/issues/2364) narrowed it on
+2026-12-24.
 
 The guard started for this reason. The internal split-horizon overrides only the A record, so a
 public AAAA passed through unchanged. A pod with no IPv6 had no route to that address, and any
 client that tried it first failed with "network is unreachable". This happened at random times,
 across tasks and hosts that had no relation. The `authority` SOA lets resolvers cache the NODATA,
-so they do not ask again on every lookup.
+so they do not ask again on every lookup. The split-horizon still has no AAAA for `dcunha.io`
+(§ the LAN-side AAAA leak above), so the guard stays on that zone.
 
 Two constraints hold it in place:
 
 - Its position still matters. It must stay after Guard 1. If it comes first, it answers AAAA for
   `ghcr.io.dcunha.io` with NODATA before Guard 1 can return NXDOMAIN. That breaks the fix for the
   search-domain hijack again.
-- It catches `cluster.local` AAAA too, because `template` comes before `kubernetes` in the plugin
-  chain of CoreDNS. Services are IPv4-only by default, so NODATA is correct for them. A Service that
-  opts into dual-stack loses its AAAA to this guard. List those Services with
+- Do not widen it back to `.` while pods run with IPv6. A wide guard also catches `cluster.local`
+  AAAA, because `template` comes before `kubernetes` in the plugin chain of CoreDNS, so a Service
+  that opts into dual-stack would lose its AAAA. List those Services with
   `kubectl get svc -A -o json | jq -r '.items[] | select(.spec.ipFamilyPolicy != "SingleStack") | "\(.metadata.namespace)/\(.metadata.name)"'`.
-  The cluster is dual-stack now, so revert this first when you narrow Guard 2.
 
-The condition for narrowing it is that every running pod has IPv6. Before you narrow it, count
-the pods that do not:
+A pod that has no IPv6 can get a real AAAA for a public name now and fail with
+`network is unreachable`. Count those pods with
 `kubectl get pods -A -o json | jq '[.items[] | select(.spec.hostNetwork != true and .status.phase == "Running" and (.status.podIPs | length) < 2)] | length'`.
-Nothing about Matter blocks it. See _CoreDNS plays no part in Matter_.
+The count should be 0. A pod that was created before its node's Cilium agent came back with IPv6
+needs a restart. Nothing about Matter depends on this guard. See _CoreDNS plays no part in Matter_.
 
 ### Verifying a CoreDNS change
 
@@ -534,6 +537,7 @@ expected results are:
 | `AAAA git.dcunha.io`     | NOERROR, 0 answers |
 | `A ghcr.io.dcunha.io`    | NXDOMAIN           |
 | `AAAA ghcr.io.dcunha.io` | NXDOMAIN           |
+| `AAAA google.com`        | real answer        |
 
 Make sure of the result live from a glibc pod (`kubectl exec -n database postgres-19-1 -c postgres`).
 musl images resolve names in a different way, and they hide the original class of bug.
@@ -759,4 +763,4 @@ Follow this safe sequence:
 Matter/Thread discovery is mDNS over multicast (`ff02::fb`). It uses the resolver of the CHIP stack
 itself. The pods run `hosts: files dns` with no mDNS NSS module. The `fd00:10:10:152::/64` and
 Thread ULA ranges have no unicast DNS records in either direction. So CoreDNS changes cannot affect
-the Matter fabric, and Guard 2 does not need to stay wide for it.
+the Matter fabric, and Guard 2 does not need to be wide for it.
