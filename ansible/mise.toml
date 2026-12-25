@@ -80,7 +80,7 @@ usage = 'arg "<user>" help="Headscale user ID that owns the router node (headsca
 confirm = { message = "Mint a new Headscale key and overwrite UCG_AUTHKEY in infrastructure/headscale?", default = "no" }
 run = '''
 kubeconfig="$(git rev-parse --show-toplevel)/kube/clusters/frostlink/kubeconfig"
-key="$(kubectl --kubeconfig "$kubeconfig" --context frostlink -n network exec deploy/headscale -c app -- \
+key="$(kubectl --kubeconfig "$kubeconfig" --context frostlink -n network exec sts/headscale -c app -- \
     headscale preauthkeys create --user "$usage_user" --tags tag:home-router --expiration 1h -o json | jq -er '.key')"
 op item edit headscale --vault infrastructure "ucg-max router.UCG_AUTHKEY[concealed]=$key" >/dev/null
 mise run //:log info "Stored a fresh key in UCG_AUTHKEY; it expires in 1 hour" user "$usage_user"

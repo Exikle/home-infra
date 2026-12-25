@@ -5,7 +5,6 @@ includes = ["../tasks.toml"]
 KUBECONFIG = "{{config_root}}/kubeconfig"
 TALOSCONFIG = "{{config_root}}/talosconfig"
 KUBE_CONTEXT = "artemis"
-FLUX_ARTIFACT_IGNORE = "/*,!/kube/,/kube/*,!/kube/base/,!/kube/components/,!/kube/clusters/,/kube/clusters/*,!/kube/clusters/artemis/,/kube/clusters/artemis/talos/,/kube/clusters/artemis/bootstrap/,/kube/clusters/artemis/mise.toml,/kube/clusters/artemis/kubeconfig,/kube/clusters/artemis/talosconfig"
 
 [tasks.check-postgres]
 description = "Check an app can reach Postgres with its own libpq DSN (url key) over sslmode=verify-full"

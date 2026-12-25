@@ -5,7 +5,6 @@ includes = ["../tasks.toml"]
 KUBECONFIG = "{{config_root}}/kubeconfig"
 TALOSCONFIG = "{{config_root}}/talosconfig"
 KUBE_CONTEXT = "frostlink"
-FLUX_ARTIFACT_IGNORE = "/*,!/kube/,/kube/*,!/kube/base/,!/kube/components/,!/kube/clusters/,/kube/clusters/*,!/kube/clusters/frostlink/,/kube/clusters/frostlink/talos/,/kube/clusters/frostlink/bootstrap/,/kube/clusters/frostlink/mise.toml,/kube/clusters/frostlink/kubeconfig,/kube/clusters/frostlink/talosconfig"
 
 [tasks.restore-pvc]
 description = "Restore a PVC from its latest kopiur snapshot (DESTRUCTIVE, deletes the PVC; offset 0 = latest)"

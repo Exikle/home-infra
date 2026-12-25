@@ -1,13 +1,13 @@
 [task_templates.stack]
 usage = '''
 arg "<stack>" help="Stack name in stacks/"
-arg "[args]" var=#true help="Extra arguments for tofu"
 complete "stack" run="find \"$(git rev-parse --show-toplevel)/terraform/stacks\" -mindepth 2 -maxdepth 2 -name main.tf -printf '%h\\n' | xargs -rn1 basename | sort"
 '''
 
 [tasks.init]
 description = "Initialise a stack (downloads providers, configures the backend)"
 extends = "stack"
+usage = 'arg "[args]" var=#true help="Extra arguments for tofu"'
 run = '''
 eval "args=(${usage_args:-})"
 mise run :run "$usage_stack" init "${args[@]}"
@@ -16,6 +16,7 @@ mise run :run "$usage_stack" init "${args[@]}"
 [tasks.plan]
 description = "Show what a stack would change — always run this before apply"
 extends = "stack"
+usage = 'arg "[args]" var=#true help="Extra arguments for tofu"'
 run = '''
 eval "args=(${usage_args:-})"
 mise run :run "$usage_stack" plan "${args[@]}"
@@ -24,6 +25,7 @@ mise run :run "$usage_stack" plan "${args[@]}"
 [tasks.apply]
 description = "Apply a stack"
 extends = "stack"
+usage = 'arg "[args]" var=#true help="Extra arguments for tofu"'
 confirm = { message = "Apply OpenTofu changes to stack {{ usage.stack }}?", default = "no" }
 run = '''
 eval "args=(${usage_args:-})"
@@ -32,8 +34,8 @@ mise run :run "$usage_stack" apply "${args[@]}"
 
 [tasks.import]
 description = "Import an existing object into state (address, then provider-specific id)"
+extends = "stack"
 usage = '''
-arg "<stack>" help="Stack name in stacks/"
 arg "<address>" help="Resource address"
 arg "<id>" help="Provider-specific id"
 '''
@@ -41,12 +43,13 @@ run = 'mise run :run "$usage_stack" import "$usage_address" "$usage_id"'
 
 [tasks.validate]
 description = "Validate a stack"
-usage = 'arg "<stack>" help="Stack name in stacks/"'
+extends = "stack"
 run = 'mise run :run "$usage_stack" validate'
 
 [tasks.show]
 description = "Show the current state of a stack"
 extends = "stack"
+usage = 'arg "[args]" var=#true help="Extra arguments for tofu"'
 run = '''
 eval "args=(${usage_args:-})"
 mise run :run "$usage_stack" show "${args[@]}"
@@ -57,7 +60,7 @@ description = "Format all OpenTofu files in place"
 run = 'tofu fmt -recursive .'
 
 [tasks.fmt-check]
-description = "Check formatting without writing — used by CI"
+description = "Check formatting without writing — the hk tofu step runs the same check"
 run = 'tofu fmt -recursive -check -diff .'
 
 [tasks.stacks]
