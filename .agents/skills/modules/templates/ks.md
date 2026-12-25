@@ -133,8 +133,8 @@ stack.
   silently resolves to the local namespace.
 - Set `wait: true` when another Kustomization `dependsOn` this one and needs its objects Ready.
   Set `wait: false` otherwise, and always with kopiur.
-- The root injects `retryInterval: 1m` into every child (`flux-patterns.md` § Key Rules). Set
-  `retryInterval` only to override it. Set `timeout` only when the app is known to be slow to
-  reconcile.
+- The defaults patch sets `retryInterval: 1m` on every child and wins over the child
+  (`flux-patterns.md` § Defaults). Do not set `retryInterval`. Set `timeout` only when the app is
+  known to be slow to reconcile.
 - `healthChecks` goes last, after `wait`. Only a small number of apps need it. One example is a
   CRD-bearing operator whose dependents must not start until a named object exists.

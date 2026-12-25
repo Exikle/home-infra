@@ -16,6 +16,5 @@ spec:
     kind: ExternalArtifact
     name: lldpd
   interval: 1h
-  retryInterval: 2m
   timeout: 5m
   wait: false

@@ -15,5 +15,4 @@ spec:
     kind: ExternalArtifact
     name: trawl
   interval: 1h
-  retryInterval: 1m
   wait: true

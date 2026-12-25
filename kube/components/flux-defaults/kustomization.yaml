@@ -17,16 +17,34 @@ patches:
               metadata:
                 name: _
               spec:
+                driftDetection:
+                  ignore:
+                    - paths: ["/spec/replicas"]
+                      target:
+                        group: apps
+                        kind: (Deployment|StatefulSet)
+                    - paths: ["/spec/suspend"]
+                      target:
+                        group: batch
+                        kind: CronJob
+                    - paths: ["/webhooks"]
+                      target:
+                        group: admissionregistration.k8s.io
+                        kind: (MutatingWebhookConfiguration|ValidatingWebhookConfiguration)
+                  mode: enabled
                 install:
                   crds: CreateReplace
+                  serverSideApply: true
                   strategy:
                     name: RetryOnFailure
                 rollback:
                   cleanupOnFail: true
                   recreate: true
+                  serverSideApply: enabled
                 upgrade:
                   cleanupOnFail: true
                   crds: CreateReplace
+                  serverSideApply: enabled
                   strategy:
                     name: RemediateOnFailure
                   remediation:

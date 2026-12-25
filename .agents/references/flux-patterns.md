@@ -114,9 +114,8 @@ Never delete the Helm release Secrets by hand. `reset-hr` is the only route.
   registry serves (`oci-rebuild.md`).
 - `interval: 1h` is the standard in `ks.yaml`. `grep -h 'interval:' kube/clusters/artemis/apps/*/*/ks.yaml | sort | uniq -c`
   shows the exceptions.
-- The child-defaults patch that the FluxInstance puts on the root injects `retryInterval: 1m`. An
-  explicit one in a child is redundant. It does no harm, but do not add it "because it is
-  missing". It is not missing.
+- The child-defaults patch injects `retryInterval: 1m` and wins over a value in the child
+  (§ Defaults). Do not set `retryInterval` in a `ks.yaml`.
 
 The live source of truth is `FluxInstance/flux` in `flux-system`. It syncs `kind: OCIRepository`
 from `oci://registry.dcunha.io/exikle/artemis`. To read the controller versions, run
@@ -213,6 +212,72 @@ kustomize-controller also gets an in-memory `temp` volume, so builds do not touc
 Check that a new flag exists in the running controller version before you add it. An unknown flag
 crash-loops the controller. Read the version with the command in § Key Rules, then look for the
 flag in the controller's `main.go` at that tag.
+
+## Defaults
+
+Every Flux Kustomization and HelmRelease on both clusters gets the same defaults from a
+Kustomization `spec.patches` entry. The body lives in two places, because neither one reaches
+the other's Kustomizations (`app-structure.md` § Shared apps):
+
+- `kube/components/flux-defaults/kustomization.yaml` patches the Kustomizations that `base`
+  applies.
+- the root patch in `kube/base/flux-system/flux-instance/app/helmrelease.yaml` patches every
+  other Kustomization (those without the label `home-infra/flux-defaults: from-component`).
+
+The hk step `flux-defaults` (`scripts/check-flux-defaults.py`) fails when the two bodies or
+targets differ. Change both in the same commit.
+
+What they set, and why:
+
+| Field                                                  | Value                                      | Why                                                                                   |
+| ------------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Kustomization `deletionPolicy`                         | `WaitForTermination`                       | A removed Kustomization waits until its objects are gone.                             |
+| Kustomization `retryInterval`                          | `1m`                                       | A failed apply retries soon, not after the full `interval`.                           |
+| `install.strategy` / `upgrade.strategy`                | `RetryOnFailure` / `RemediateOnFailure`    | A failed install retries as an upgrade. A failed upgrade rolls back.                  |
+| `upgrade.remediation`                                  | `retries: 2`, `remediateLastFailure: true` | Two retries, then back to the last good release.                                      |
+| `install.crds` / `upgrade.crds`                        | `CreateReplace`                            | Chart CRDs update with the chart. The Flux default `Create` never updates them.       |
+| `upgrade.cleanupOnFail` / `rollback.cleanupOnFail`     | `true`                                     | A failed upgrade deletes the new objects it made.                                     |
+| `rollback.recreate`                                    | `true`                                     | No effect since Flux v2.8 (HelmRelease docs). Kept until the field is removed.        |
+| `install.serverSideApply`                              | `true`                                     | The helm-controller default, set so the choice is visible.                            |
+| `upgrade.serverSideApply` / `rollback.serverSideApply` | `enabled`                                  | The default `auto` keeps a release on client-side apply if it was installed that way. |
+| `driftDetection.mode`                                  | `enabled`                                  | Helm puts back any live change to a field the chart sets.                             |
+
+`install.remediation` is not set: it applies only with the `RemediateOnFailure` install strategy,
+and the defaults use `RetryOnFailure`. The `install.remediation.retries` that apps used to set
+(siren had `-1`) did nothing for that reason.
+
+Drift detection compares the live object against the chart with a server-side dry-run, and it
+only runs while the release is in sync. The shared `driftDetection.ignore` list skips fields that
+a controller owns on purpose:
+
+- `/spec/replicas` on Deployment and StatefulSet: the zeroscaler HPAs (Artemis), and
+  `scale-workload`.
+- `/spec/suspend` on CronJob: a suspended job stays suspended.
+- `/webhooks` on Mutating/ValidatingWebhookConfiguration: cert-manager cainjector, CNPG,
+  external-secrets, kopiur, tuppr and envoy-gateway write the `caBundle` into charts' webhooks.
+
+A field that nobody else owns gets reverted to the chart. That includes a hand edit with
+`kubectl edit`, `kubectl set` or Freelens: put the change in git instead. `kubectl rollout
+restart` and Reloader only touch the pod template annotations, and the chart does not set those,
+so drift detection leaves them alone. To list who else owns fields on Helm objects, read
+`metadata.managedFields` (`kubectl get <kind> -A -l app.kubernetes.io/managed-by=Helm
+--show-managed-fields -o json`).
+
+Precedence: the defaults patch is a strategic merge applied by kustomize-controller after it
+builds the child. A field set in both the patch and an app's HelmRelease ends up with the patch
+value. A field only the app sets survives. So an app cannot override a default from its
+`helmrelease.yaml`. Only fields the patch does not touch are real per-app settings. The ones in
+use today:
+
+- `miroir` `upgrade.timeout: 20m`: the agent DaemonSet rolls one pod at a time, and seven
+  nodes do not finish inside Helm's default 5m.
+- Frostlink `gatus-sidecar` `upgrade.force: true`: its `Recreate` strategy needs a forced
+  upgrade (#25).
+
+To list them, run `rg -l '^\s{2}(install|upgrade|rollback):' kube --glob helmrelease.yaml`.
+Do not restate a default in an app: it changes nothing and misleads the reader. An app that
+needs a different value for a default field needs a change to the defaults for everyone, or a
+per-app patch in its `app/kustomization.yaml`.
 
 ## kopiur CRs stall `wait: true` health checks
 

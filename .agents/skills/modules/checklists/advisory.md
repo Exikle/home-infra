@@ -29,12 +29,12 @@ Frostlink differences:
 
 ## Reliability
 
-| #   | Check                                                                                                                                                                                                                               |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A6a | The probe paths are weak. The probes hit `/`, not a dedicated `/ping`, `/health`, or `/healthz` endpoint. This is noisy and can hide real failures.                                                                                 |
-| A7  | Do not flag a `ks.yaml` that has no `retryInterval`. The root Kustomization injects `retryInterval: 1m` on both clusters. Flag a `ks.yaml` that overrides it with a long value (`.agents/references/flux-patterns.md` § Key Rules). |
-| A8  | The `dependsOn` chain looks incomplete. Make sure that the real dependencies of the app (storage, secrets, CNPG) are listed.                                                                                                        |
-| A14 | The app uses static `replicas`, but it is a stateless web-facing workload. Consider an HPA (`minReplicas`/`maxReplicas`) for traffic-driven scaling instead of a hardcoded count.                                                   |
+| #   | Check                                                                                                                                                                                                                                                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A6a | The probe paths are weak. The probes hit `/`, not a dedicated `/ping`, `/health`, or `/healthz` endpoint. This is noisy and can hide real failures.                                                                                                      |
+| A7  | Do not flag a `ks.yaml` that has no `retryInterval`. The root Kustomization injects `retryInterval: 1m` on both clusters. Flag a `ks.yaml` that sets it at all: the patch wins, so the value is dead (`.agents/references/flux-patterns.md` § Defaults). |
+| A8  | The `dependsOn` chain looks incomplete. Make sure that the real dependencies of the app (storage, secrets, CNPG) are listed.                                                                                                                             |
+| A14 | The app uses static `replicas`, but it is a stateless web-facing workload. Consider an HPA (`minReplicas`/`maxReplicas`) for traffic-driven scaling instead of a hardcoded count.                                                                        |
 
 ---
 

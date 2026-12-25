@@ -152,7 +152,8 @@ defaults (`crds: CreateReplace`, the remediation settings). That patch replaces 
   own per-cluster patches stay.
 - `kube/base/kustomization.yaml` uses the component `kube/components/flux-defaults`, which sets
   the same defaults on every shared Kustomization. If you change the defaults, change both the
-  component and the FluxInstance patch in `flux-instance/app/helmrelease.yaml`.
+  component and the FluxInstance patch in `flux-instance/app/helmrelease.yaml`. The hk step
+  `flux-defaults` fails when they differ (`flux-patterns.md` § Defaults).
 
 Every namespace lives once, in `kube/base/<ns>/namespace.yaml`, and its base menu lists it. Both
 clusters get every namespace, so a cluster can hold a namespace that it runs nothing in. Where the

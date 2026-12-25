@@ -15,15 +15,6 @@ spec:
         tag: 0.69.0
       url: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-operator
   interval: 1h
-  install:
-    crds: CreateReplace
-    remediation:
-      retries: 3
-  upgrade:
-    cleanupOnFail: true
-    crds: CreateReplace
-    remediation:
-      retries: 3
   values:
     fullnameOverride: vm-operator
 

@@ -15,13 +15,6 @@ spec:
         tag: 6.0.1
       url: oci://ghcr.io/prometheus-community/charts/prometheus-node-exporter
   interval: 1h
-  install:
-    remediation:
-      retries: 3
-  upgrade:
-    cleanupOnFail: true
-    remediation:
-      retries: 3
   values:
     fullnameOverride: node-exporter
 

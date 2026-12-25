@@ -15,8 +15,6 @@ spec:
         tag: 0.11.6
       url: oci://ghcr.io/home-operations/charts/kopiur
   interval: 1h
-  upgrade:
-    crds: CreateReplace
   valuesFrom:
     - kind: ConfigMap
       name: kopiur-values

@@ -15,7 +15,6 @@ spec:
     kind: ExternalArtifact
     name: llmkube
   interval: 1h
-  retryInterval: 1m
   timeout: 5m
   wait: true
 ---
@@ -35,7 +34,6 @@ spec:
     kind: ExternalArtifact
     name: llmkube
   interval: 1h
-  retryInterval: 1m
   timeout: 15m
   dependsOn:
     - name: llmkube

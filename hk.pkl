@@ -82,6 +82,12 @@ local linters = new Mapping<String, Step> {
     check = "hooks/python scripts/check-kube-menus.py"
   }
 
+  // The two copies of the Flux defaults stay equal (#4040, flux-patterns.md § Defaults).
+  ["flux-defaults"] {
+    glob = List("kube/components/flux-defaults/kustomization.yaml", "kube/base/flux-system/flux-instance/app/helmrelease.yaml")
+    check = "hooks/python scripts/check-flux-defaults.py"
+  }
+
   // --- Agent config -----------------------------------------------------------------------
   ["agent-hooks-generated"] {
     glob = List(".claude/hooks/*", ".opencode/plugins/guard-destructive.js")

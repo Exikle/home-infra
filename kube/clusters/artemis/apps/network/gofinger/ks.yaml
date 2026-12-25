@@ -15,6 +15,5 @@ spec:
     kind: ExternalArtifact
     name: gofinger
   interval: 1h
-  retryInterval: 2m
   timeout: 5m
   wait: false

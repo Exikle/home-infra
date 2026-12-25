@@ -15,13 +15,6 @@ spec:
         tag: 9.2.0
       url: oci://ghcr.io/prometheus-community/charts/kube-state-metrics
   interval: 1h
-  install:
-    remediation:
-      retries: 3
-  upgrade:
-    cleanupOnFail: true
-    remediation:
-      retries: 3
   values:
     fullnameOverride: kube-state-metrics
     prometheus:
