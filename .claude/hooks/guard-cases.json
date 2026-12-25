@@ -616,6 +616,13 @@
     { "command": "mise run //terraform:run x", "subagent": true, "expect": "ask" },
     { "command": "mise run //ansible:apply", "subagent": true, "expect": "ask" },
     { "command": "mise run //ansible:ucg-authkey", "subagent": true, "expect": "ask" },
+    { "command": "mise run //nix:check", "subagent": true, "expect": "allow" },
+    {
+      "command": "mise run //kube/clusters/frostlink:scale-workload ns deploy/x 0",
+      "subagent": true,
+      "expect": "ask"
+    },
+    { "command": "mise run //nix:install 10.0.0.1", "subagent": true, "expect": "ask" },
     {
       "command": "mise run //kube/clusters/frostlink/bootstrap:phase1",
       "subagent": true,
@@ -780,6 +787,12 @@
     { "command": "mise run //terraform:run x", "subagent": false, "expect": "allow" },
     { "command": "mise run //ansible:apply", "subagent": false, "expect": "allow" },
     { "command": "mise run //ansible:ucg-authkey", "subagent": false, "expect": "allow" },
+    {
+      "command": "mise run //kube/clusters/frostlink:scale-workload ns deploy/x 0",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "mise run //nix:install 10.0.0.1", "subagent": false, "expect": "allow" },
     {
       "command": "mise run //kube/clusters/frostlink/bootstrap:phase1",
       "subagent": false,
