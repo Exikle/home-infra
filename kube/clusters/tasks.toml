@@ -67,7 +67,9 @@ arg "<ks>" help="Name of the Flux Kustomization"
 run = '''
 mise run //:log info "Diffing against live cluster" ns "$usage_ns" ks "$usage_ks"
 rendered="$(mise run :render-ks "$usage_ns" "$usage_ks")"
-if printf '%s\n' "$rendered" \
+filtered="$(printf '%s\n' "$rendered" \
+    | python3 "$MISE_MONOREPO_ROOT/scripts/filter-ssa-ignore.py" "$KUBE_CONTEXT" "$KUBECONFIG")"
+if [[ -z "$filtered" ]] || printf '%s\n' "$filtered" \
     | KUBECTL_EXTERNAL_DIFF="dyff between --omit-header --set-exit-code" \
       kubectl --context "$KUBE_CONTEXT" diff --server-side --force-conflicts -f -; then
     mise run //:log info "No differences" ns "$usage_ns" ks "$usage_ks"
