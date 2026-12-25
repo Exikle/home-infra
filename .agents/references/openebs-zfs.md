@@ -193,8 +193,8 @@ For a populator `Restore`, the controller writes these fields under `status.clai
 not under `status.resolved`. The `restore-pvc` task reads them there. It also compares
 `resolved.kopiaSnapshotID` with the Succeeded `Snapshot` at the requested offset, and it fails if
 an offset above 0 used the latest snapshot. The offset is pinned when the PVC first claims the
-`Restore`, so the task creates the `Restore` and the PVC itself while the Kustomization is suspended
-for an offset above 0.
+`Restore`. A later patch is ignored, and Flux recreates the `Restore` with offset 0. So the task
+creates the `Restore` and the PVC itself while the Kustomization is suspended for an offset above 0.
 
 You cannot see the pin in `phase`, which reads `Completed` in both cases. To audit the whole fleet,
 run one command:

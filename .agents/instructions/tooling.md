@@ -10,6 +10,22 @@ root. `mise tasks --all` lists every task with its description. A plain `mise ta
 lists only the root tasks. Each folder in `[monorepo] config_roots` (`.mise/config.toml`) keeps
 its tasks in its own `mise.toml`.
 
+Some tasks live in shared files. They still run under each cluster's path, with that cluster's
+`KUBECONFIG` and `KUBE_CONTEXT`:
+
+- `kube/clusters/tasks.toml`: the Kustomization, HelmRelease, PVC and pod tasks of both clusters.
+- `kube/clusters/bootstrap-tasks.toml`: the `base` and `apps` bootstrap stages. Each cluster's bootstrap
+  `mise.toml` sets `BOOTSTRAP_FIELD_MANAGER`.
+- `kube/clusters/talos-tasks.toml`: the hidden `talos-endpoint` helper.
+- `kube/clusters/tasks/frostlink/`: Frostlink file tasks (`restore-pvc`).
+- `.mise/tasks/`: root file tasks (`land`).
+
+A cluster `mise.toml` loads its shared files with `[task_config] includes`. That list replaces
+the default task folders, and the root's `[task_config]` cascades to child roots. So every
+`talos/` and `bootstrap/` config sets its own `includes`, `[]` if it has none. Otherwise it
+inherits the cluster's list and lists the cluster tasks a second time. A file task needs the
+executable bit and its own `set -euo pipefail`, because the shared `shell` does not apply to it.
+
 These tasks carry a rule that their name does not show. The same names exist under
 `//kube/clusters/frostlink:`.
 
@@ -28,8 +44,11 @@ mise run //kube/clusters/frostlink/talos:upgrade <version>   # Frostlink: upgrad
 mise run //ai:lint-agents                                    # audit this repo's own agent config
 mise run //:wt:setup                                         # copy .worktreeinclude files into a new worktree (AGENTS.md rule 7)
 mise run //:wt:rm <type>/<slug>                              # refuses unless the branch is an ancestor of main
+mise run //nix:install <ip>                                  # hestia: nixos-anywhere ERASES the disk in disk-config.nix
 ```
 
+- `snapshot-pvc <ns> <policy>` waits until the snapshot finishes. With only a namespace, or with
+  no arguments, it starts a snapshot of every policy in scope and does not wait.
 - `restore-pvc` takes different arguments on each cluster. On Frostlink it deletes the PVC. Read
   `openebs-zfs.md` § Restore before you run it there. On Artemis it restores in place and scales
   the app to zero while it runs.

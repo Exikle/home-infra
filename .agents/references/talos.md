@@ -44,6 +44,9 @@ Run `validate` after you edit a template. Run `diff-node` before `apply-node`. A
 3. `kube/clusters/artemis/talos/nodes/<node>.yaml.j2`. It holds the hostname, the labels and the
    install disk.
 
+The first two templates go through one `op inject` call. The node file is plain YAML. It is not
+rendered and must not hold `{{` or `op://`. `machine-type` reads it with `yq`.
+
 A patch to the v1alpha1 document merges per struct field, and some structs are leaves.
 `PEMEncodedCertificateAndKey` is one. A patch that sets only `ca.key` replaces the whole pair and
 renders `crt: ""`. The result is a control plane with no CA certificate, and it validates clean.
@@ -53,7 +56,8 @@ merge by kind + `name`, so partial overrides there are safe.
 `cluster.yaml.j2` defines the installer image once, in its `UnattendedInstallConfig`, as
 `factory.talos.dev/installer/{{ ENV.SCHEMATIC }}:<version>`. `render-config` derives the schematic
 type from the node name, resolves it against the Image Factory, and injects the ID. The mapping
-lives in `kube/clusters/artemis/talos/mise.toml` § `schematic-type`:
+lives in `kube/clusters/artemis/talos/mise.toml` § `schematic-type`. It stays there because
+talosctl rejects unknown keys in a node file:
 
 | Node name pattern | Schematic      |
 | ----------------- | -------------- |

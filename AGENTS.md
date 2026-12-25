@@ -39,7 +39,8 @@ Flux folders of that cluster, so Flux cannot see `terraform/`, `ansible/`, `talo
 real folder.
 
 A cluster task names its cluster in its path: `mise run //kube/clusters/artemis:apply-ks` and
-`mise run //kube/clusters/frostlink:apply-ks` are different tasks. Each cluster folder sets its own
+`mise run //kube/clusters/frostlink:apply-ks` are different tasks. Most of them come from one
+shared file, `kube/clusters/tasks.toml` (`tooling.md` § mise tasks). Each cluster folder sets its own
 `KUBECONFIG`, `TALOSCONFIG` and `KUBE_CONTEXT`, and the repo root sets none. Run a cluster task
 by its full path. Do not use a bare `kubectl`, because it reaches Artemis with no warning.
 Outside a task, pass the context on both clusters: `--context artemis` or

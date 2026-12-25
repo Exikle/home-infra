@@ -12,6 +12,16 @@ Import it in each host that needs it. Set addresses and other host values in the
 
 The Forgejo module installs the GitHub theme, its page templates, and its wording. See the [theme update notes](../.agents/references/hestia.md#forgejo-theme).
 
+## Tasks
+
+`nix/mise.toml` holds the tasks for this flake. They need Nix on the machine.
+
+- `mise run //nix:check` runs `nix flake check`.
+- `mise run //nix:build` builds the hestia system.
+- `mise run //nix:iso` builds the USB installer. The image lands in `result/iso/` at the repo root.
+- `mise run //nix:install <ip>` installs hestia. See [Install to the SATA disk](#install-to-the-sata-disk).
+- `mise run //nix:update` updates `flake.lock`.
+
 ## Boot the USB installer
 
 1. Write `hestia-installer.iso` to a USB stick as a disk image. This erases the stick.
@@ -36,11 +46,13 @@ Systemd-boot uses a 1 GiB EFI system partition mounted at `/boot`.
 
 Do not run `nixos-anywhere` until the target IP and disk ID match hestia. Disko erases the disk named in `disk-config.nix`.
 
-From the repo root on a machine with Nix and access to the installer's SSH key, run this command. Replace `<ip>` with the installer IP address.
+From the repo root on a machine with Nix and access to the installer's SSH key, run this command. Replace `<ip>` with the installer IP address. It asks before it starts.
 
 ```sh
-nix run github:nix-community/nixos-anywhere -- --flake 'path:./nix#hestia' --target-host root@<ip>
+mise run //nix:install <ip>
 ```
+
+It runs `nix run github:nix-community/nixos-anywhere -- --flake 'path:./nix#hestia' --target-host root@<ip>`.
 
 Remove the USB stick after installation. Boot from the SATA disk. Log in at `exikle@10.10.99.204` with your SSH key. The installed system uses VLAN 1099 on `eno1`. If SSH does not connect, use the local console to inspect the boot and network status. Run `sudo tailscale up` on hestia if you want to sign in to Tailscale.
 
