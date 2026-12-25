@@ -94,16 +94,6 @@ spec:
               kind: OCIRepository
               name: flux-system
           - patch: |-
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --concurrent=10
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --requeue-dependency=5s
-            target:
-              kind: Deployment
-              name: (kustomize-controller|helm-controller|source-controller)
-          - patch: |-
               apiVersion: apps/v1
               kind: Deployment
               metadata:
@@ -122,7 +112,44 @@ spec:
           - patch: |-
               - op: add
                 path: /spec/template/spec/containers/0/args/-
+                value: --concurrent=10
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --requeue-dependency=5s
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --interval-jitter-percentage=25
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --watch-configs-label-selector=owner!=helm
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --oom-watch-memory-threshold=95
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --oom-watch-interval=500ms
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --feature-gates=CancelHealthCheckOnNewRevision=true,DisableChartDigestTracking=true,OOMWatch=true
+            target:
+              kind: Deployment
+              name: helm-controller
+          - patch: |-
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
                 value: --concurrent=20
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --requeue-dependency=5s
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --interval-jitter-percentage=25
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --watch-configs-label-selector=owner!=helm
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --feature-gates=CancelHealthCheckOnNewRevision=true
               - op: replace
                 path: /spec/template/spec/volumes/0
                 value:
@@ -135,6 +162,15 @@ spec:
           - patch: |-
               - op: add
                 path: /spec/template/spec/containers/0/args/-
+                value: --concurrent=10
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --requeue-dependency=5s
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --interval-jitter-percentage=25
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
                 value: --helm-cache-max-size=10
               - op: add
                 path: /spec/template/spec/containers/0/args/-
@@ -142,10 +178,6 @@ spec:
               - op: add
                 path: /spec/template/spec/containers/0/args/-
                 value: --helm-cache-purge-interval=5m
-            target:
-              kind: Deployment
-              name: source-controller
-          - patch: |-
               - op: add
                 path: /spec/template/spec/containers/0/args/-
                 value: --feature-gates=CacheSecretsAndConfigMaps=true
@@ -155,34 +187,7 @@ spec:
           - patch: |-
               - op: add
                 path: /spec/template/spec/containers/0/args/-
-                value: --feature-gates=OOMWatch=true
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --oom-watch-memory-threshold=95
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --oom-watch-interval=500ms
+                value: --interval-jitter-percentage=25
             target:
               kind: Deployment
-              name: helm-controller
-          - patch: |-
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --feature-gates=DisableChartDigestTracking=true
-            target:
-              kind: Deployment
-              name: helm-controller
-          - patch: |-
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --watch-configs-label-selector=owner!=helm
-            target:
-              kind: Deployment
-              name: (helm-controller|kustomize-controller)
-          - patch: |-
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --feature-gates=CancelHealthCheckOnNewRevision=true
-            target:
-              kind: Deployment
-              name: kustomize-controller
+              name: source-watcher

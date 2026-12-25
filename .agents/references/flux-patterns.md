@@ -188,6 +188,32 @@ Put per-app kustomize overrides in the `app/kustomization.yaml` of the app. The 
 the child evaluates `patches:` there, and the parent does not touch it. Do not add `spec.patches`
 to a `ks.yaml`.
 
+## Controller flags
+
+The same FluxInstance HelmRelease sets the controller flags in `instance.kustomize.patches`. There
+is one args patch per controller, so each controller's flags are in one place. Each flag appears
+once per controller. The only extra flag is the `--feature-gates=ExternalArtifact=true` that Flux
+adds itself. Repeated `--feature-gates` flags do add up, but one combined flag is easier to read.
+A shared patch sets the 2Gi `manager` memory limit on helm-, kustomize- and source-controller.
+
+| Flag                                                                                 | Controllers                      | Why                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--concurrent=10` (`20` on kustomize-controller)                                     | helm, kustomize, source          | More parallel reconciles than the defaults (4, 4 and 2). kustomize-controller has the most objects, so it gets the most workers.                                                   |
+| `--requeue-dependency=5s`                                                            | helm, kustomize, source          | A child whose `dependsOn` is not Ready retries after 5s, not 30s, so a chain of Kustomizations settles faster.                                                                     |
+| `--interval-jitter-percentage=25`                                                    | helm, kustomize, source, watcher | Spreads reconciles that share an interval, so they do not all fire at once after a restart or a mass resume. It helps Frostlink, one node, the most. Default 5, must be below 100. |
+| `--watch-configs-label-selector=owner!=helm`                                         | helm, kustomize                  | Watches the ConfigMaps and Secrets that releases read, but skips Helm's own release Secrets.                                                                                       |
+| `CancelHealthCheckOnNewRevision`                                                     | helm, kustomize                  | A new revision cancels a health check that is still waiting, so a fix to a broken release lands at once, not after the timeout. Off by default on helm-controller.                 |
+| `OOMWatch`, `--oom-watch-memory-threshold=95`, `--oom-watch-interval=500ms`          | helm                             | helm-controller shuts itself down cleanly near its memory limit instead of being OOM-killed in the middle of an upgrade.                                                           |
+| `DisableChartDigestTracking`                                                         | helm                             | An OCI chart whose digest changes but whose version stays the same does not trigger an upgrade.                                                                                    |
+| `--helm-cache-max-size=10`, `--helm-cache-ttl=60m`, `--helm-cache-purge-interval=5m` | source                           | Caches Helm repository indexes in memory instead of reloading them for each chart.                                                                                                 |
+| `CacheSecretsAndConfigMaps`                                                          | source                           | Reads Secrets and ConfigMaps from the informer cache, not straight from the API server.                                                                                            |
+
+kustomize-controller also gets an in-memory `temp` volume, so builds do not touch the disk.
+
+Check that a new flag exists in the running controller version before you add it. An unknown flag
+crash-loops the controller. Read the version with the command in § Key Rules, then look for the
+flag in the controller's `main.go` at that tag.
+
 ## kopiur CRs stall `wait: true` health checks
 
 Older kopiur wrote `status.observedGeneration` on a `SnapshotSchedule` at its first reconcile and
