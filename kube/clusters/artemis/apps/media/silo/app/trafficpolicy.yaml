@@ -5,12 +5,7 @@ kind: BackendTrafficPolicy
 metadata:
   name: silo
 spec:
-  compression:
-    - type: Zstd
-    - type: Brotli
-    - type: Gzip
-  connection:
-    bufferLimit: 8Mi
+  mergeType: JSONMerge
   rateLimit:
     local:
       rules:
@@ -28,21 +23,13 @@ spec:
             unit: Minute
         - clientSelectors:
             - sourceCIDR:
+                invert: true
                 type: Distinct
-                value: 0.0.0.0/0
+                value: 10.10.0.0/17
           limit:
             requests: 1200
             unit: Minute
-  retry:
-    retryOn:
-      triggers:
-        - connect-failure
-        - reset-before-request
   targetRefs:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: silo-app
-  tcpKeepalive: {}
-  timeout:
-    http:
-      requestTimeout: 0s

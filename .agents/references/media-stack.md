@@ -294,22 +294,18 @@ again.
   off, silo accepts the webhooks (202) and silently drops them. The full scan runs every night
   (`scanner.schedule` `0 4 * * *`). Real-time monitoring reports `unsupported_filesystem` on NFS
   and does nothing. autopulse did this job for Jellyfin, and it was retired with Jellyfin.
-- Silo has its own edge rate-limit policy. `BackendTrafficPolicy/silo` overrides `network/edge`
-  for the `silo-app` route. The login rule of the gateway matches `api/v1/auth/.*`. Without the
-  override, that rule throttles TV sign-in (device polling every 3s) and token refresh. The
-  override limits only `^/api/v2/auth/(login|device/start)$`. silo retired the v1 auth paths:
-  `POST /api/v1/auth/login` returns `410 Gone` (checked 2026-11-18), so v1 needs no limit. The
-  override copies the other fields of
-  `edge`, because an override does not inherit them. If `edge` changes, change both.
-  `mergeType: StrategicMerge` does not work here. It keeps the rule of the gateway beside the
-  rule of the route.
-- The gateway rewrites Jellyfin user IDs. Jellyfin clients send user IDs as 32 hex digits
-  without dashes. The compat API of silo matches only the UUID with dashes. So `/Users/{id}/…`,
-  `UserViews` and `Shows/NextUp` returned 404. `EnvoyExtensionPolicy/silo-jellyfin` runs a Lua
-  filter on the `silo-jellyfin` route. The filter adds the dashes after `/Users/` and in
-  `userId=`. The filter is Lua, because the regex rewrite of Envoy cannot change the query
-  string. It works only because `extensionApis.enableLua: true` is set on the Envoy Gateway
-  controller (off by default). Remove the policy when silo upstream accepts both forms.
+- Silo has its own edge rate-limit rules. `BackendTrafficPolicy/silo` uses
+  `mergeType: JSONMerge` on the `silo-app` route. It states only its two rate-limit rules and
+  gets everything else (compressor, buffer, retry, keepalive, timeout) from `network/edge`.
+  JSONMerge replaces whole arrays, so silo's rules replace the rules of `edge`. The login rule
+  of the gateway matches `api/v1/auth/.*`. If it applied, it would throttle TV sign-in (device
+  polling every 3s) and token refresh. Silo limits only `^/api/v2/auth/(login|device/start)$`.
+  silo retired the v1 auth paths: `POST /api/v1/auth/login` returns `410 Gone` (checked
+  2026-11-18), so v1 needs no limit. `mergeType: StrategicMerge` still does not work here. It
+  appends the rules of the route to the rules of the gateway, so the login rule of `edge` stays.
+- Silo accepts Jellyfin user IDs with or without dashes since build-3845 (upstream commit
+  `5a6c64b1`, 2026-11-05). The Lua rewrite policy `EnvoyExtensionPolicy/silo-jellyfin` that
+  added the dashes was removed.
 - Silo took over the identity of Jellyfin, so the Jellyfin apps did not have to sign in again.
   `jellyfin_compat.server_id` is the ID of Jellyfin, `server_name` is `Artemis`, and
   `public_url` is `https://jellyfin.dcunha.io`.

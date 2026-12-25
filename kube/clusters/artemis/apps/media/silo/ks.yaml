@@ -25,4 +25,4 @@ spec:
       OIDC_GROUPS: app-admin;app-ops;app-users
       OIDC_LOGOUTS: /login
       POSTGRES_EXTENSIONS: citext;pg_trgm;vector
-  wait: false
+  wait: true
