@@ -1,0 +1,29 @@
+[base]
+hide = true
+run = '''
+manager="${BOOTSTRAP_FIELD_MANAGER:?set BOOTSTRAP_FIELD_MANAGER in the bootstrap mise.toml}"
+apply() { kubectl --context "$KUBE_CONTEXT" apply --server-side --field-manager "$manager" --force-conflicts -f -; }
+mise run //:log info "Applying namespaces..." stage "$MISE_TASK_NAME"
+find ../apps -mindepth 1 -maxdepth 1 -type d | while IFS= read -r dir; do
+    if ! kustomize build "$dir" | yq ea -e 'select(.kind == "Namespace")' | apply; then
+        mise run //:log fatal "Failed to apply namespace" stage "$MISE_TASK_NAME" namespace "$(basename "$dir")"
+    fi
+done
+mise run //:log info "Applying bootstrap resources..." stage "$MISE_TASK_NAME"
+if ! mise run //:template resources.yaml.j2 | apply; then
+    mise run //:log fatal "Failed to apply resources" stage "$MISE_TASK_NAME"
+fi
+mise run //:log info "Applying CRDs..." stage "$MISE_TASK_NAME"
+if ! helmfile -f helmfile.d/00-crds.yaml template -q | yq ea -e 'select(.kind == "CustomResourceDefinition")' | apply; then
+    mise run //:log fatal "Failed to apply CRDs" stage "$MISE_TASK_NAME"
+fi
+'''
+
+[apps]
+hide = true
+run = '''
+mise run //:log info "Syncing apps via helmfile..." stage "$MISE_TASK_NAME"
+if ! helmfile --kube-context "$KUBE_CONTEXT" -f helmfile.d/01-apps.yaml sync --hide-notes; then
+    mise run //:log fatal "Failed to sync helmfile apps" stage "$MISE_TASK_NAME"
+fi
+'''
