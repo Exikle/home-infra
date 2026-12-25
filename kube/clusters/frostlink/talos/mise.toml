@@ -1,5 +1,5 @@
 [task_config]
-includes = []
+includes = ["../../talos-tasks.toml"]
 
 [tasks.upgrade]
 description = "Upgrade Talos on the frostlink node to the current schematic and the given version (single node: a full cluster outage)"
@@ -7,7 +7,7 @@ usage = 'arg "<version>" help="Talos version, for example v1.14.4"'
 confirm = { message = "Upgrade the only frostlink node to {{ usage.version }}? The whole cluster goes down.", default = "no" }
 run = '''
 schematic="$(mise run :schematic-id)"
-endpoint="$(talosctl --context "$KUBE_CONTEXT" config info -o yaml | yq -e '.endpoints[0]')"
+endpoint="$(mise run :talos-endpoint)"
 mise run //:log warn "Upgrading the only node" node "$endpoint" version "$usage_version" schematic "$schematic"
 talosctl --context "$KUBE_CONTEXT" -n "$endpoint" upgrade \
     --image "factory.talos.dev/installer/$schematic:$usage_version" \
@@ -26,7 +26,7 @@ case "$(realpath "$usage_file")" in
     exit 2
     ;;
 esac
-endpoint="$(talosctl --context "$KUBE_CONTEXT" config info -o yaml | yq -e '.endpoints[0]')"
+endpoint="$(mise run :talos-endpoint)"
 talosctl --context "$KUBE_CONTEXT" -n "$endpoint" patch machineconfig --patch-file "$usage_file" --dry-run
 '''
 
@@ -44,7 +44,7 @@ case "$(realpath "$usage_file")" in
     exit 2
     ;;
 esac
-endpoint="$(talosctl --context "$KUBE_CONTEXT" config info -o yaml | yq -e '.endpoints[0]')"
+endpoint="$(mise run :talos-endpoint)"
 mise run //:log warn "Patching the only node" node "$endpoint" file "$usage_file" mode "$usage_mode"
 talosctl --context "$KUBE_CONTEXT" -n "$endpoint" patch machineconfig --patch-file "$usage_file" --mode "$usage_mode"
 '''

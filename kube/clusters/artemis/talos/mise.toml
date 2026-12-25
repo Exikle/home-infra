@@ -1,5 +1,5 @@
 [task_config]
-includes = []
+includes = ["../../talos-tasks.toml"]
 
 [task_templates.node]
 usage = '''
@@ -55,15 +55,17 @@ description = "Render Talos config for a node"
 extends = "node"
 usage = 'arg "<node>" help="Node to render the config for"'
 run = '''
+node="nodes/${usage_node}.yaml.j2"
 type="$(mise run :machine-type "$usage_node")"
 SCHEMATIC="$(mise run :schematic-id "$(mise run :schematic-type "$usage_node")")"
 export SCHEMATIC
-cluster="$(mise run //:template cluster.yaml.j2)"
-type_patch="$(mise run //:template "${type}.yaml.j2" | yq '(select(.kind == "EtcdCAConfig") | .issuingCA[]) |= @base64d')"
-node_patch="$(mise run //:template "nodes/${usage_node}.yaml.j2")"
+split='#--- render-config split ---'
+rendered="$({ minijinja-cli cluster.yaml.j2; printf '%s\n' "$split"; minijinja-cli "${type}.yaml.j2"; } | op inject)"
+cluster="${rendered%%$'\n'"$split"$'\n'*}"
+type_patch="$(printf '%s\n' "${rendered#*$'\n'"$split"$'\n'}" | yq '(select(.kind == "EtcdCAConfig") | .issuingCA[]) |= @base64d')"
 talosctl machineconfig patch <(printf '%s\n' "$cluster") \
     -p @<(printf '%s\n' "$type_patch") \
-    -p @<(printf '%s\n' "$node_patch")
+    -p @"$node"
 '''
 
 [tasks.reset-node]
@@ -97,7 +99,7 @@ description = "Upgrade Kubernetes version on the cluster"
 usage = 'arg "<version>" help="Kubernetes version"'
 confirm = { message = "Upgrade Kubernetes to {{ usage.version }}?", default = "no" }
 run = '''
-controller="$(talosctl config info -o yaml | yq -r -e '.endpoints[0]')"
+controller="$(mise run :talos-endpoint)"
 talosctl -n "$controller" upgrade-k8s --to "$usage_version"
 '''
 
@@ -140,7 +142,7 @@ exit "$rc"
 hide = true
 usage = 'arg "<node>"'
 run = '''
-mise run //:template "nodes/${usage_node}.yaml.j2" | yq -r -e 'select(.machine) | .machine.type'
+yq -r -e 'select(.machine) | .machine.type' "nodes/${usage_node}.yaml.j2"
 '''
 
 [tasks.machine-image]

@@ -1,0 +1,8 @@
+[talos-endpoint]
+hide = true
+usage = 'flag "--all" help="Print every endpoint on one line, not only the first"'
+run = '''
+query='.endpoints[0]'
+[[ "${usage_all:-}" != "true" ]] || query='.endpoints | join(" ")'
+talosctl config info -o yaml | yq -r -e "$query"
+'''

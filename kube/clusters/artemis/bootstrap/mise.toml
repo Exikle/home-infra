@@ -1,5 +1,5 @@
 [task_config]
-includes = ["../../bootstrap-tasks.toml"]
+includes = ["../../bootstrap-tasks.toml", "../../talos-tasks.toml"]
 
 [env]
 BOOTSTRAP_FIELD_MANAGER = "kustomize-controller"
@@ -39,7 +39,7 @@ done
 hide = true
 run = '''
 mise run //:log info "Running stage..." stage "$MISE_TASK_NAME"
-controller="$(talosctl config info -o yaml | yq -r -e '.endpoints[0]')"
+controller="$(mise run :talos-endpoint)"
 until op=$(talosctl -n "$controller" bootstrap 2>&1 || true) && [[ "$op" == *"AlreadyExists"* ]]; do
     mise run //:log info "Kubernetes bootstrap in progress. Retrying in 5 seconds..." stage "$MISE_TASK_NAME"
     sleep 5
@@ -51,7 +51,7 @@ hide = true
 usage = 'arg "[lb]" default="cilium"'
 run = '''
 mise run //:log info "Running stage..." stage "$MISE_TASK_NAME"
-controller="$(talosctl config info -o yaml | yq -r -e '.endpoints[0]')"
+controller="$(mise run :talos-endpoint)"
 if ! talosctl kubeconfig -n "$controller" -f --force-context-name "$KUBE_CONTEXT" "$(dirname "$KUBECONFIG")"; then
     mise run //:log fatal "Failed to fetch kubeconfig" stage "$MISE_TASK_NAME"
 fi
@@ -67,7 +67,7 @@ fi
 hide = true
 run = '''
 mise run //:log info "Running stage..." stage "$MISE_TASK_NAME"
-controlplanes="$(talosctl config info -o yaml | yq -r -e '.endpoints | join(" ")')"
+controlplanes="$(mise run :talos-endpoint --all)"
 for n in $controlplanes; do
     until [[ "$(curl -ks -o /dev/null -w '%{http_code}' --connect-timeout 2 "https://${n}:6443/readyz")" == "200" ]]; do
         mise run //:log info "Waiting for kube-apiserver. Retrying in 5 seconds..." stage "$MISE_TASK_NAME" node "$n"
