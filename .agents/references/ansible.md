@@ -198,8 +198,8 @@ Nothing runs Ansible in CI. Run the lint and the syntax check by hand, with
   so it can write only under `/mnt/atlas/backups/pantheon`.
 - Do not create Proxmox guests with Ansible. Tofu owns guest creation, and Ansible configures what
   is inside the guests. Two creators always cause drift.
-- LXC containers have no cloud-init, so they need `ansible_user: root`. VMs use a normal user. The
-  inventory differs on that line.
+- If you add an LXC guest to the inventory, set `ansible_user: root` on it. LXC containers have no
+  cloud-init, so unlike the VMs they get no normal user.
 - ZFS: set dataset properties. Never create or destroy pools. Pool operations happen once, and they
   can need a reboot. Write them as a check-and-assert, not as enforced state.
 - Run `ansible` directly. You do not need `mise exec`. The shims directory is on PATH through

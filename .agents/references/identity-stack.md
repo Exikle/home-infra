@@ -89,9 +89,8 @@ the claim. A correct configuration reads `Scopes = ["groups"]`. Forgejo stores i
 To read the current values, run:
 
 ```bash
-ssh root@10.10.99.24 "sqlite3 /var/lib/forgejo/data/forgejo.db \
-  \"SELECT json_extract(cfg,'\$.AdminGroup'), json_extract(cfg,'\$.GroupClaimName'), \
-     json_extract(cfg,'\$.Scopes') FROM login_source;\""
+ssh 10.10.99.204 "sudo -u git psql -h /run/postgresql -U forgejo -d forgejo -Atc \
+  \"SELECT cfg::json->>'AdminGroup', cfg::json->>'GroupClaimName', cfg::json->'Scopes' FROM login_source;\""
 ```
 
 This has two results:
