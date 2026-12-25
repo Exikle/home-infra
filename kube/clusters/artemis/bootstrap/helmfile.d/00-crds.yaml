@@ -26,6 +26,8 @@ defaultInherit: default
 releases:
   - name: cloudflare-dns
     namespace: network
+    values:
+      - ./templates/values.yaml.gotmpl
 
   - name: envoy-gateway
     namespace: network
