@@ -48,6 +48,8 @@ the label of the job names.
 | `buildkit`                                 | `podspec-buildkit`     | Image builds. It mounts the buildkitd client cert                            |
 | `docker`, `multiarch`                      | `podspec-dind`         | A privileged dind sidecar, for workflows that need dockerd                   |
 | `talos`                                    | `podspec-talos`        | talosctl jobs. It mounts a Talos API service account                         |
+| `cluster-release` (own runner, capacity 1) | `podspec-release`      | The `oci-push` jobs that publish a cluster artifact. No actions cache        |
+| `gate` (own runner, capacity 2)            | `podspec-gate`         | Tiny jobs that only call the API or git (50m CPU). No actions cache          |
 
 Keep the runner and the plugin on the same major version. The plugin protocol changed between 12.x
 and 13.x, and a mismatched pair does not run jobs. Renovate does not group the two images. So when
@@ -62,10 +64,17 @@ The plugin has these behaviours, which the chart does not make clear:
 - Job pods carry the label `app.kubernetes.io/managed-by: forgejo-runner`. The plugin ignores pod
   labels that you set in a podspec. Select job pods by that label. The NetworkPolicy of buildkit
   does this.
-- The actions cache works from job pods. `actions/cache` and `cache: true` of `jdx/mise-action`
-  connect to the cache server of the runner on 8088/8089. The cache lives on the `/data` emptyDir
-  of the runner pod, so a runner restart empties it. The first run after a rollout is always a
-  miss.
+- The actions cache works from job pods of the main runner only. `actions/cache` connects to the
+  cache server of the runner on 8088/8089. It lives on the `forgejo-runner-cache` PVC
+  (`/data/cache`), so it survives a runner restart. The `cluster-release` and `gate` runners run
+  with `cache.enabled: false`, so a cache step there always misses.
+- The cache is scoped to the repo, not the branch. Any run that is not from a PR (a push, a
+  `workflow_dispatch` from any branch, a merged PR's `closed` event) saves into one shared space.
+  A `pull_request` run saves into its own PR's space, reads that first and then the shared space,
+  and never reads another PR's. So a PR restores what `main` saved, and a PR cannot poison `main`.
+  A `workflow_dispatch` from a feature branch can write what `main` later restores. That is
+  accepted, because anyone who can start one can already push to `main`. Runner 13.x serves only the v1 cache API, and
+  `@actions/cache` picks v1 on its own off github.com.
 - The memory limit of the plugin sidecar is raised to 512Mi. Upstream reports that the 128Mi of the
   chart runs out of memory at capacity 3. This runner runs at a higher capacity. To read it, run
   `grep capacity: kube/clusters/artemis/apps/forgejo/forgejo-runner/app/helmrelease.yaml`.
@@ -92,8 +101,9 @@ a workflow that uses a new label, do these steps:
 
 The caller in this repo (`.forgejo/workflows/oci-push.yaml`) first runs a `changes` job. That job
 picks the clusters that the push reaches (`commit-style.md` § Frostlink). Then it runs one job per
-picked cluster. Each of these jobs calls the shared `oci-push` workflow, which is one job with one
-step. It runs on `ubuntu-latest` with the `ci-toolbox` image. The step does this:
+picked cluster. Each of these jobs calls the shared `oci-push`
+workflow, which is one job with one step. It runs on the `runner-label` that the caller passes
+(`cluster-release`) with the `ci-toolbox` image. The step does this:
 
 1. It shallow-clones the commit. The `path` input names the folder that becomes the artifact
    root, and `ignore-paths` names what to leave out. This repo passes `path: .` and an ignore
@@ -128,52 +138,73 @@ costs time).
 
 `.forgejo/workflows/render.yaml` runs in three cases:
 
-- On each push to `main` that changes `kube/**`.
+- On each push to `main` that changes a folder Flux reads: `kube/base/`, `kube/components/`, or a
+  cluster's `apps/` or `components/`.
 - On each pull request, whatever it changes.
 - By hand (`workflow_dispatch`).
 
-First, a `changes` job picks the clusters with the same rule as `oci-push.yaml`. A change under
-`kube/base/` or `kube/components/` reaches both clusters. A change under
-`kube/clusters/<cluster>/apps/` or `components/` reaches only that cluster. A manual run renders
-both. For a pull request, the job reads the file list of the PR from the API. The
-`pull_request.base.sha` of the event is `main` at the time that the PR opened. It is not the merge
-base. So a diff against it also holds everything that merged since then.
+It is one job, `Result`, on purpose. Each extra job is a pod and a `needs:` hop (§ Workflow shape).
+The old chain of `changes`, one render job per cluster, and `Result` spent about 20s of an 80s run
+on that.
 
-Then one job per picked cluster runs on the default runner image. The job installs `flate` with
-`mise-action` from the shared mise-config pin. It removes the folder of the other cluster, as the
-Flux artifact of the cluster does. Then it runs `flate build all --path .` from the repo root, with
-`FLATE_ALLOW_MISSING_KINDS=Secret` and `FLATE_DISABLE_CHART_DIGEST_TRACKING=true`. If the render
-breaks, the job fails. A cluster that the
-change does not reach gets no render job. If the change reaches no cluster, one placeholder job,
-`Render none`, runs and skips all its steps. Forgejo creates no job at all from an empty matrix,
-and a job that `needs` it then stays `blocked` forever (seen on #3456).
+1. The first step picks the clusters. A change under `kube/base/` or `kube/components/` reaches
+   both. A change under `kube/clusters/<cluster>/apps/` or `components/` reaches only that one. A
+   manual run, a push with no previous commit, or a file list it cannot read renders both. For a pull request, it
+   reads the file list of the PR from the API. The `pull_request.base.sha` of the event is `main`
+   at the time that the PR opened, not the merge base, so a diff against it would also hold
+   everything that merged since. If no cluster is picked, every later step is skipped and the job
+   passes. Otherwise the step checks out the commit with a depth-1 `git fetch`, reads the flate pin
+   from the mise-config `cluster.toml` that `.mise/config.toml` includes, and hashes every chart
+   reference for the cache key.
+2. On a Renovate PR that touches the Frostlink Talos or Kubernetes pins, it checks that the release
+   exists (factory.talos.dev, the kubelet and kube-proxy images). Frostlink is one node, so a bump
+   to a version that is not out yet must not merge.
+3. `actions/cache` restores the flate binary and its chart cache (`FLATE_CACHE_DIR`). The key is the
+   flate version, the picked clusters and the chart hash. A miss falls back to the closest older
+   key, so a single chart bump pulls only that chart.
+4. It runs `flate build all --path kube/clusters/<cluster>` for each picked cluster, one after the
+   other, with `FLATE_ALLOW_MISSING_KINDS=Secret` (a Secret that 1Password creates exists only
+   live) and `FLATE_DISABLE_CHART_DIGEST_TRACKING=true` (an exact chart version stays cached). If
+   the binary was not in the cache, it downloads the release and checks its sigstore bundle with
+   `cosign verify-blob` against the flate release workflow identity, the same trust that mise
+   gets from GitHub attestations. It ends with
+   `flate cache gc --max-age 168h`, so the cache does not grow without end.
 
-A last job, `Result`, always runs. It passes when the `changes` job passed and every render job
-passed or was skipped. Branch protection on `main` requires its status,
-`Render Clusters / Result (pull_request)`, beside `Kritika / Review`. The per-cluster render
-checks cannot be required, because a PR that does not reach a cluster never gets that check, and
-Forgejo then waits for it forever. That is also why the workflow runs on every pull request: a PR
-outside `kube/` still needs a `Result` status.
+The job does not use `mise-action` or `actions/checkout`. Even on a cache hit, `mise-action`
+restored a 113 MB cache and fetched mise-config twice, which took as long as the render. The flate
+version still lives in one place, mise-config, so Renovate bumps it once.
+
+`--path kube/clusters/<cluster>` renders the same documents as a tree with the other cluster
+removed, which is what the artifact of the cluster holds (checked on 2026-12-25 with flate 0.8.1).
+flate resolves every `spec.path` from the repo root, and from 0.8.1 it runs the `apps`
+ArtifactGenerator offline, so this view equals what Flux gets. The render still applies the
+per-cluster `valuesFrom` ConfigMaps (`app-structure.md` § Per-cluster values). A full render, not
+flate's `--base` changed-only mode, is deliberate: `--base` skips the root layer, so a change under
+`kube/base/` or `kube/components/` would not be checked everywhere.
+
+Branch protection on `main` requires `Render Clusters / Result (pull_request)` beside
+`Kritika / Review`. Forgejo counts a skipped required check as passed, but a check that never
+reported stays pending forever. That is why the workflow runs on every pull request with no
+`paths:` filter, and why the job name stays `Result`.
 
 This gate matters because `platformAutomerge` is on. Forgejo merges an armed Renovate PR as soon as
 the required checks pass. Before the gate, only Kritika was required, so PRs merged while the
 render still ran (#3441 on 2026-11-22).
 
-The render reads the git checkout, not the artifact. flate resolves every `spec.path` from the repo
-root, and from 0.8.1 it runs the `apps` ArtifactGenerator offline. So this view equals what Flux
-gets. The job removes the other cluster, because a render of the repo root with both clusters
-fails. Locally, `--path kube/clusters/<cluster>` gives the same render (`flux-validate` skill).
-`FLATE_ALLOW_MISSING_KINDS=Secret` lets the render go on
-when a Secret exists only in the live cluster, such as one that 1Password creates. The render
-still applies the per-cluster `valuesFrom` ConfigMaps (`app-structure.md` § Per-cluster values).
+The push render after a squash merge stays. Branch protection does not block an outdated branch,
+so the merged tree is not the tree that the PR rendered.
+
+With no `concurrency:` block, Forgejo cancels an older run of the same workflow on a new push to
+the same branch or PR by itself. A `cancel-in-progress: false` block turns that off.
 
 ---
 
 ## `lint` — the workflow files themselves
 
-`.forgejo/workflows/lint.yaml` runs on a pull request that changes `.forgejo/`, or by hand. It
-runs actionlint and zizmor on the workflow and action files that the pull request changes. A
-manual run checks every workflow. Both tools use the same flags as their steps in `hk.pkl`, so the
+`.forgejo/workflows/lint.yaml` runs on a pull request that changes a workflow, an action,
+`.forgejo/actionlint.yaml` or `zizmor.yml`, or by hand. It runs actionlint and zizmor on the
+workflow and action files that the pull request changes. A change to either linter config, or a
+manual run, checks every workflow. Both tools use the same flags as their steps in `hk.pkl`, so the
 pre-commit hook and CI agree. actionlint reads `.forgejo/actionlint.yaml`, copied from `nightport/containers`.
 
 It exists because Renovate's pin bumps never run the local hooks. It is not a required check.
@@ -308,7 +339,8 @@ original test harness.
   than ~15s of real work in parallel.
 - Put tools into the job image. Do not install them at run time. `ci-toolbox` carries git, jq, yq,
   python3, curl, flux, cosign, docker and buildx. `apk add` costs ~5s a job, and a download from
-  GitHub can fail.
+  GitHub can fail. The one exception is flate in `render` (§ `render`): it is cached, so it
+  downloads only after a flate bump.
 - Shared logic for small jobs lives in `ci-toolbox` (`run: ci <command>`). You can test it locally
   with `podman run … ci <command> --dry-run`.
 - The vulnerability scan is one job for every app. The grype database is a download of ~4 minutes,

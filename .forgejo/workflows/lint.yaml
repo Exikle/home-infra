@@ -5,7 +5,10 @@ name: Lint Workflows
 on:
   pull_request:
     paths:
-      - .forgejo/**
+      - .forgejo/actionlint.yaml
+      - .forgejo/actions/**
+      - .forgejo/workflows/**
+      - zizmor.yml
   workflow_dispatch:
 
 concurrency:
@@ -39,6 +42,7 @@ jobs:
           const { API_URL, GIT_TOKEN, PR_NUMBER, FORGEJO_OUTPUT } = process.env;
           const workflows = [];
           const actions = [];
+          let configChanged = false;
           for (let page = 1; ; page++) {
             const response = spawnSync("curl", [
               "-fsS", "-H", `Authorization: token ${GIT_TOKEN}`,
@@ -51,10 +55,16 @@ jobs:
             const files = JSON.parse(response.stdout) ?? [];
             if (files.length === 0) break;
             for (const { filename, status } of files) {
+              if (filename === ".forgejo/actionlint.yaml" || filename === "zizmor.yml") configChanged = true;
               if (status === "deleted") continue;
               if (/^\.forgejo\/workflows\/[^/]+\.ya?ml$/.test(filename)) workflows.push(filename);
               if (/^\.forgejo\/actions\/.+\/action\.ya?ml$/.test(filename)) actions.push(filename);
             }
+          }
+          // A changed linter config re-checks every workflow: an empty output lints them all.
+          if (configChanged) {
+            appendFileSync(FORGEJO_OUTPUT, "workflows=\nall=\n");
+            process.exit(0);
           }
           const all = [...workflows, ...actions];
           appendFileSync(FORGEJO_OUTPUT, `workflows=${JSON.stringify(workflows)}\nall=${JSON.stringify(all)}\n`);

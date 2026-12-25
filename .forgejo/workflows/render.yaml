@@ -8,7 +8,10 @@ on:
     branches:
       - main
     paths:
-      - kube/**
+      - kube/base/**
+      - kube/components/**
+      - kube/clusters/*/apps/**
+      - kube/clusters/*/components/**
   workflow_dispatch:
 
 # permissions: unsupported in Forgejo — grant via repo Settings → Actions → Authorized Integrations
@@ -16,58 +19,76 @@ on:
 #   contents: read
 
 jobs:
-  changes:
-    name: Which clusters changed
+  # One job, so the required check `Render Clusters / Result (pull_request)` keeps its name and
+  # every PR pays for one pod. A PR that reaches no cluster stops after the first step.
+  result:
+    name: Result
+    # The runner's default image: it ships node (for actions/cache), git, yq, curl and docker.
     runs-on: ubuntu-latest
-    container: git.dcunha.io/nightport/ci-toolbox:0.2.0
-    timeout-minutes: 5
-    outputs:
-      artemis: ${{ steps.diff.outputs.artemis }}
-      frostlink: ${{ steps.diff.outputs.frostlink }}
+    timeout-minutes: 10
+    env:
+      FLATE_ALLOW_MISSING_KINDS: Secret
+      FLATE_CACHE_DIR: /tmp/flate
+      FLATE_DISABLE_CHART_DIGEST_TRACKING: "true"
     steps:
       # Same rule as oci-push.yaml: kube/base and kube/components reach both clusters, a cluster's
-      # apps and components reach only that cluster. A manual run renders both.
-      - name: Diff the change
-        id: diff
+      # apps and components reach only that cluster. A manual run renders both. When a cluster is
+      # picked, the commit is checked out here, the flate pin is read from mise-config, and the
+      # chart cache key is the hash of every chart reference.
+      - name: Pick clusters and check out
+        id: prepare
         shell: bash
         env:
           API_URL: ${{ forgejo.server_url }}/api/v1/repos/${{ forgejo.repository }}
+          SERVER_URL: ${{ forgejo.server_url }}
           CLONE_URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}.git
           GIT_TOKEN: ${{ forgejo.token }}
           EVENT: ${{ forgejo.event_name }}
           PUSH_BEFORE: ${{ forgejo.event.before }}
-          PUSH_SHA: ${{ forgejo.sha }}
+          SHA: ${{ forgejo.event.pull_request.head.sha || forgejo.sha }}
           PR_NUMBER: ${{ forgejo.event.pull_request.number }}
         run: |-
           set -euo pipefail
-          both() { printf 'artemis=true\nfrostlink=true\n' >> "$FORGEJO_OUTPUT"; exit 0; }
+          git_() { git -c "http.extraHeader=Authorization: token ${GIT_TOKEN}" "$@"; }
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
           : > "$tmp/paths"
+          all=false checked_out=false
           case "$EVENT" in
             # The PR's own file list. pull_request.base.sha is main when the PR opened, not the
             # merge base, so a sha diff would include everything merged since.
             pull_request)
               page=1
               while :; do
-                curl -sf -H "Authorization: token ${GIT_TOKEN}" "${API_URL}/pulls/${PR_NUMBER}/files?limit=50&page=${page}" |
-                  jq -j '(. // [])[] | (.filename, (.previous_filename // empty)) + "\u0000"' > "$tmp/page" || both
+                if ! curl -sf --retry 3 -H "Authorization: token ${GIT_TOKEN}" "${API_URL}/pulls/${PR_NUMBER}/files?limit=50&page=${page}" |
+                  jq -j '(. // [])[] | (.filename, (.previous_filename // empty)) + "\u0000"' > "$tmp/page"; then
+                  all=true
+                  break
+                fi
                 [ -s "$tmp/page" ] || break
                 cat "$tmp/page" >> "$tmp/paths"
                 page=$((page + 1))
               done
               ;;
             push)
-              { [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; } || both
-              git init -q src && cd src
-              git -c "http.extraHeader=Authorization: token ${GIT_TOKEN}" \
-                fetch -q --depth 1 "$CLONE_URL" "$PUSH_SHA" "$PUSH_BEFORE"
-              git diff --name-only --no-renames -z "$PUSH_BEFORE" "$PUSH_SHA" > "$tmp/paths"
+              if [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+                git init -q .
+                git_ fetch -q --depth 1 "$CLONE_URL" "$SHA"
+                if git_ fetch -q --depth 1 --filter=blob:none "$CLONE_URL" "$PUSH_BEFORE"; then
+                  git diff-tree -r --name-only --no-renames -z "$PUSH_BEFORE" "$SHA" > "$tmp/paths"
+                else
+                  all=true
+                fi
+                git checkout -q --detach "$SHA"
+                checked_out=true
+              else
+                all=true
+              fi
               ;;
-            *) both ;;
+            *) all=true ;;
           esac
+          artemis=$all frostlink=$all check_pins=$all
           printf 'changed:\n'
-          artemis=false frostlink=false check_pins=false
           while IFS= read -r -d '' file; do
             printf '%q\n' "$file"
             case "$file" in
@@ -79,16 +100,33 @@ jobs:
               check_pins=true
             fi
           done < "$tmp/paths"
-          if [ "$check_pins" = false ]; then
-            echo 'check_pins=false' >> "$FORGEJO_OUTPUT"
+          clusters=""
+          [ "$artemis" = false ] || clusters="artemis"
+          [ "$frostlink" = false ] || clusters="${clusters:+$clusters }frostlink"
+          printf 'clusters=%s\ncheck_pins=%s\n' "$clusters" "$check_pins" | tee -a "$FORGEJO_OUTPUT"
+          [ -n "$clusters" ] || exit 0
+          if [ "$checked_out" = false ]; then
+            git init -q .
+            git_ fetch -q --depth 1 "$CLONE_URL" "$SHA"
+            git checkout -q --detach "$SHA"
           fi
-          printf 'artemis=%s\nfrostlink=%s\n' "$artemis" "$frostlink" >> "$FORGEJO_OUTPUT"
+          ref=$(sed -n 's|.*/mise-config\.git//cluster\.toml?ref=\([0-9a-f]\{40\}\).*|\1|p' .mise/config.toml)
+          [ -n "$ref" ] || { echo "No mise-config cluster.toml pin in .mise/config.toml"; exit 1; }
+          toml=$(curl -fsS --retry 3 "${SERVER_URL}/nightport/mise-config/raw/commit/${ref}/cluster.toml") ||
+            { echo "Could not fetch mise-config ${ref}"; exit 1; }
+          version=$(sed -n 's|^"github:home-operations/flate" = "\([^"]*\)"$|\1|p' <<< "$toml")
+          [ -n "$version" ] || { echo "No flate pin in mise-config ${ref}"; exit 1; }
+          # A file yq cannot parse is left for flate to report; the key then only loses precision.
+          charts=$({ grep -rlE --include='*.yaml' '^kind: (HelmRelease|OCIRepository|HelmRepository)$' kube || true; } | LC_ALL=C sort |
+            xargs -r yq ea -N -o=json -I=0 'select(.kind == "HelmRelease" or .kind == "OCIRepository" or .kind == "HelmRepository") | [.kind, .metadata.name, .spec.chart, .spec.chartRef, .spec.url, .spec.ref]' 2>/dev/null |
+            sha256sum | cut -c1-16) || charts=none
+          printf 'flate=%s\ncharts=%s\nscope=%s\n' "$version" "$charts" "${clusters// /-}" | tee -a "$FORGEJO_OUTPUT"
 
       - name: Verify Frostlink release artifacts
         if: >-
           forgejo.event_name == 'pull_request' &&
           startsWith(forgejo.event.pull_request.head.ref, 'renovate-') &&
-          steps.diff.outputs.check_pins != 'false'
+          steps.prepare.outputs.check_pins == 'true'
         shell: bash
         env:
           API_URL: ${{ forgejo.server_url }}/api/v1/repos/${{ forgejo.repository }}
@@ -109,70 +147,52 @@ jobs:
           [[ $proxy == "registry.k8s.io/kube-proxy:${kubelet}" ]]
           docker manifest inspect "$proxy" >/dev/null
 
-  artemis:
-    name: Render artemis
-    needs: changes
-    if: needs.changes.result == 'success' && needs.changes.outputs.artemis == 'true'
-    # The runner's default image: Debian-based and ships node, so checkout and the cached
-    # mise install work as actions.
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      CLUSTER: artemis
-    steps: &render-steps
-      - name: Checkout
-        uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Holds the flate binary and its chart cache. A PR run reads what main saved but saves only
+      # into its own PR scope. A new chart reference makes a new key, restored from the closest
+      # older one.
+      - name: Restore flate cache
+        if: steps.prepare.outputs.clusters != ''
+        uses: https://github.com/actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          persist-credentials: false
+          path: |
+            /tmp/flate
+            /tmp/flate-bin
+          key: flate-v1-${{ steps.prepare.outputs.flate }}-${{ steps.prepare.outputs.scope }}-${{ steps.prepare.outputs.charts }}
+          restore-keys: |
+            flate-v1-${{ steps.prepare.outputs.flate }}-${{ steps.prepare.outputs.scope }}-
+            flate-v1-${{ steps.prepare.outputs.flate }}-
+            flate-v1-
 
-      # flate comes from the shared mise-config pin, the same version as local render-ks.
-      - name: Install Tools
-        uses: https://github.com/jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-        with:
-          install_args: github:home-operations/flate
-          cache: true
-
-      # Renders every Kustomization and HelmRelease the cluster's Flux would see, from the repo
-      # root (spec.path values are repo-root-relative). The other cluster's folder is removed
-      # first, as it is from the cluster's Flux artifact. Secrets that exist only live are skipped.
+      # Renders every Kustomization and HelmRelease each picked cluster's Flux would see.
+      # `--path kube/clusters/<cluster>` gives the same output as the cluster's artifact.
+      # Secrets that exist only live are skipped.
       - name: Render
-        env:
-          FLATE_ALLOW_MISSING_KINDS: Secret
-          FLATE_DISABLE_CHART_DIGEST_TRACKING: "true"
-        run: |-
-          for d in kube/clusters/*/; do [ "$d" = "kube/clusters/${CLUSTER}/" ] || rm -rf "$d"; done
-          flate build all --no-progress --path . > /dev/null
-
-  frostlink:
-    name: Render frostlink
-    needs: changes
-    if: needs.changes.result == 'success' && needs.changes.outputs.frostlink == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      CLUSTER: frostlink
-    steps: *render-steps
-
-  # The one check branch protection requires. It always reports: it passes when no cluster
-  # needed a render, and fails when the diff or any render failed.
-  result:
-    name: Result
-    needs: [changes, artemis, frostlink]
-    if: always()
-    runs-on: ubuntu-latest
-    container: git.dcunha.io/nightport/ci-toolbox:0.2.0
-    timeout-minutes: 5
-    steps:
-      - name: Check the render jobs
+        if: steps.prepare.outputs.clusters != ''
         shell: bash
         env:
-          CHANGES: ${{ needs.changes.result }}
-          ARTEMIS: ${{ needs.artemis.result }}
-          FROSTLINK: ${{ needs.frostlink.result }}
-          ARTEMIS_SELECTED: ${{ needs.changes.outputs.artemis }}
-          FROSTLINK_SELECTED: ${{ needs.changes.outputs.frostlink }}
+          CLUSTERS: ${{ steps.prepare.outputs.clusters }}
+          FLATE_VERSION: ${{ steps.prepare.outputs.flate }}
         run: |-
-          echo "changes=${CHANGES} artemis=${ARTEMIS} frostlink=${FROSTLINK}"
-          [ "$CHANGES" = success ] || exit 1
-          case "${ARTEMIS_SELECTED}:${ARTEMIS}" in true:success|false:skipped) ;; *) exit 1 ;; esac
-          case "${FROSTLINK_SELECTED}:${FROSTLINK}" in true:success|false:skipped) ;; *) exit 1 ;; esac
+          set -euo pipefail
+          bin="/tmp/flate-bin/${FLATE_VERSION}/flate"
+          if [ ! -x "$bin" ]; then
+            case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; *) exit 1 ;; esac
+            archive="flate_${FLATE_VERSION}_linux_${arch}.tar.gz"
+            url="https://github.com/home-operations/flate/releases/download/v${FLATE_VERSION}/${archive}"
+            dl=$(mktemp -d)
+            curl -fsSL --retry 3 -o "$dl/$archive" "$url"
+            curl -fsSL --retry 3 -o "$dl/$archive.sigstore.json" "$url.sigstore.json"
+            cosign verify-blob --bundle "$dl/$archive.sigstore.json" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              --certificate-identity-regexp '^https://github.com/home-operations/flate/' "$dl/$archive"
+            rm -rf /tmp/flate-bin
+            mkdir -p "${bin%/*}"
+            tar -xzf "$dl/$archive" -C "${bin%/*}" flate
+          fi
+          fail=0
+          for c in $CLUSTERS; do
+            echo "Rendering $c"
+            "$bin" build all --no-progress --path "kube/clusters/$c" > /dev/null || fail=1
+          done
+          "$bin" cache gc --max-age 168h > /dev/null || true
+          exit "$fail"

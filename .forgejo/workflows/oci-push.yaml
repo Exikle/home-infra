@@ -7,7 +7,10 @@ on:
     branches:
       - main
     paths:
-      - kube/**
+      - kube/base/**
+      - kube/components/**
+      - kube/clusters/*/apps/**
+      - kube/clusters/*/components/**
   workflow_dispatch:
 
 # Forgejo has workflow-level concurrency only. cancel-in-progress is false so that a push to one
