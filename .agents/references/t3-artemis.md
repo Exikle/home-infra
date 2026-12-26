@@ -31,7 +31,9 @@ Before approving tasks, verify clone, tests and a disposable branch push, and th
 
 ## Real repos
 
-`Exikle/home-infra` and `Exikle/dotfiles` are cloned in `/data/work` and added as T3 projects. Both use the pilot's key, registered on each repo as the read-only deploy key `t3-artemis read-only`. Forgejo refuses a push to either one.
+`Exikle/home-infra`, `Exikle/dotfiles`, `nightport/containers`, `nightport/forgejo-workflows`, `nightport/renovate-config` and `nightport/mise-config` are cloned in `/data/work` and added as T3 projects. All six use the pilot's key, registered on each repo as the read-only deploy key `t3-artemis read-only`. Forgejo refuses a push to any of them. When adding a key through the API, send `read_only: true` and read it back before cloning: a missing value means write access.
+
+To remove one repo, save any unlanded diffs, then run `t3 project remove --force <project>`, which deletes its chats. Delete its worktrees under `/data/.t3/worktrees`, its clone and its deploy key, in that order.
 
 Keep these keys read-only. A pushed branch can bring its own workflow, and Actions can read the signing, registry and package secrets. A write key can also make a private repo public through a push option.
 
@@ -39,7 +41,7 @@ The worker cannot push finished work. In its worktree, run `git add -N .`, then 
 
 ## Stop the pilot
 
-With the owner supervising, revoke the Forgejo deploy keys on all three repos and T3 client/peer access first. Disable model access by removing the dedicated Gateway as part of teardown; archiving the 1Password item alone does not revoke a synced key. The kopiur backups stay in Garage after teardown, with the tokens and clones. Decide first whether to purge them: once Flux prunes the policy, the `Snapshot` objects needed for a purge are gone. To purge, delete those objects in batches of 10 or fewer (`kopiur.md`). Then, if landed, revert the pilot manifests and let Flux prune them. Before stopping the pod, remove both real projects with `t3 project remove`, then delete their worktrees under `/data/.t3/worktrees` and the clones `/data/work/home-infra` and `/data/work/dotfiles`; `dotfiles` is private. Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
+With the owner supervising, revoke the Forgejo deploy keys on all seven repos and T3 client/peer access first. Disable model access by removing the dedicated Gateway as part of teardown; archiving the 1Password item alone does not revoke a synced key. The kopiur backups stay in Garage after teardown, with the tokens and clones. Decide first whether to purge them: once Flux prunes the policy, the `Snapshot` objects needed for a purge are gone. To purge, delete those objects in batches of 10 or fewer (`kopiur.md`). Then, if landed, revert the pilot manifests and let Flux prune them. Before stopping the pod, remove all six real projects with `t3 project remove --force`, which deletes their chats. Then delete their worktrees under `/data/.t3/worktrees` and the clones `home-infra`, `dotfiles`, `containers`, `forgejo-workflows`, `renovate-config` and `mise-config` in `/data/work`; `dotfiles` is private. Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
 
 If the live test was aborted **before landing**, a Git revert does not remove manually applied objects. Confirm the pilot objects below belong to this test and that the two new Flux Kustomizations have not landed. The owner then removes only these Artemis objects by name. Stop on error; do not strip controller finalizers or delete the PVC.
 
@@ -65,9 +67,9 @@ If this test suspended `cortex/cliproxyapi`, resume it with `mise run //kube/clu
 
 ## Pilot limits and decision
 
-Node and Python only, with no package installs, Go or Rust. `jq`, `yq`, `kustomize`, `shellcheck`, `oxfmt` and `uv` are in the image, with the wheels `hooks/python` needs, so most repo checks run offline. `mise`, `hk`, `kubectl` and `flux` are left out: they need internet or cluster access. Keep tests small: exceeding the worker's 4 GiB memory limit can trigger the critical `OomKilled` alert. Both machines share the desktop's plan limits. Select the Artemis environment and project by name; delegation is not load balanced.
+Node and Python only, with no package installs, Go or Rust. `jq`, `yq`, `kustomize`, `shellcheck`, `oxfmt` and `uv` are in the image, with the wheels `hooks/python` needs, so most repo checks run offline. `containers` also needs `hadolint`, `actionlint` and `zizmor`; run its checks on arcana. `mise`, `hk`, `kubectl` and `flux` are left out: they need internet or cluster access. Keep tests small: exceeding the worker's 4 GiB memory limit can trigger the critical `OomKilled` alert. Both machines share the desktop's plan limits. Select the Artemis environment and project by name; delegation is not load balanced.
 
-Decision, 2026-12-26: keep the worker. With arcana's only route to it cut, it finished a task in the pilot repo and pushed a reviewable branch, which passed the lead's re-test (6 of 6). arcana powered off and long tasks are not tested. [Real repos](#real-repos) are read-only. The `full-access` link was kept for them because the worker cannot push to them or reach the cluster or internet. Review it again before giving it a write key, internet or cluster access.
+Decision, 2026-12-26: keep the worker. With arcana's only route to it cut, it finished a task in the pilot repo and pushed a reviewable branch, which passed the lead's re-test (6 of 6). arcana powered off and long tasks are not tested. [Real repos](#real-repos) are read-only. The `full-access` link was kept for them because the worker cannot push to them or reach the cluster or internet. It was reviewed again the same day for the four public `nightport` repos. Review it again before giving it a write key, internet or cluster access.
 
 ## Model access
 
