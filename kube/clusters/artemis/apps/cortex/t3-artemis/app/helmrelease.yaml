@@ -1,0 +1,114 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: t3-artemis
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.4.0
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  suspend: true
+  values:
+    defaultPodOptions:
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
+      imagePullSecrets:
+        - name: t3-artemis-registry
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+    controllers:
+      t3-artemis:
+        replicas: 1
+        containers:
+          app:
+            image:
+              repository: git.dcunha.io/nightport/t3-artemis
+              tag: 0.1.18@sha256:0000000000000000000000000000000000000000000000000000000000000000
+            env:
+              DO_NOT_TRACK: "1"
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /.well-known/t3/environment
+                    port: &port 3773
+            resources:
+              requests:
+                cpu: 500m
+                ephemeral-storage: 1Gi
+                memory: 1Gi
+              limits:
+                cpu: "2"
+                ephemeral-storage: 4Gi
+                memory: 4Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+              readOnlyRootFilesystem: true
+    externalSecrets:
+      registry:
+        data:
+          - remoteRef:
+              key: t3-artemis-registry
+              property: DOCKER_CONFIG_JSON
+            secretKey: .dockerconfigjson
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          name: t3-artemis-registry
+          template:
+            type: kubernetes.io/dockerconfigjson
+    persistence:
+      data:
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        retain: true
+        size: 20Gi
+        globalMounts:
+          - path: /data
+      tmp:
+        type: emptyDir
+        sizeLimit: 2Gi
+        globalMounts:
+          - path: /tmp
+    route:
+      app:
+        hostnames:
+          - t3-artemis.dcunha.io
+        parentRefs:
+          - name: internal-gateway
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: http
+            timeouts:
+              request: 0s
+    service:
+      app:
+        ports:
+          http:
+            port: *port

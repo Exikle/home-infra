@@ -1,0 +1,18 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: t3-artemis
+spec:
+  targetNamespace: cortex
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: t3-artemis
+  path: ./kube/clusters/artemis/apps/cortex/t3-artemis/app
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: t3-artemis
+  interval: 1h
+  wait: true
