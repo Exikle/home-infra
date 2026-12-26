@@ -62,6 +62,8 @@ The gateway and CLIProxyAPI ExternalSecrets read `CLIPROXYAPI_API_KEY` from the 
 1Password item. CLIProxyAPI accepts that key from agentgateway. Its control panel is off. Its
 management API is on, and agentgateway sends `/v8/management` to it, but only for the `ops` key
 (the HTTPRoute and AgentgatewayPolicy in `agentgateway/models/management.yaml`).
+T3 Code still calls `/v0/management`, so the same HTTPRoute rewrites the three paths that T3 uses
+to their `/v8/management` names. Remove those rules when T3 calls `/v8/management` itself.
 A NetworkPolicy allows ingress on TCP 8317 from agentgateway pods in `cortex`.
 
 CLIProxyAPI pauses Claude and Codex requests by model after a rate limit. Other models can

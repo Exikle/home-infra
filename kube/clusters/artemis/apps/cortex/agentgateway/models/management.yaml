@@ -15,6 +15,42 @@ spec:
       backendRefs:
         - name: cliproxyapi
           port: 8317
+    - matches:
+        - path:
+            value: /v0/management/auth-files
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /v8/management/credentials
+      backendRefs:
+        - name: cliproxyapi
+          port: 8317
+    - matches:
+        - path:
+            value: /v0/management/api-call
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /v8/management/requests/api-call
+      backendRefs:
+        - name: cliproxyapi
+          port: 8317
+    - matches:
+        - path:
+            value: /v0/management/reset-quota
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /v8/management/routing/cooldown/reset
+      backendRefs:
+        - name: cliproxyapi
+          port: 8317
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
 apiVersion: agentgateway.dev/v1alpha1
