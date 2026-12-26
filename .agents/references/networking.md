@@ -697,6 +697,27 @@ Formatting the iSCSI disk works over ISAPI: `PUT /ISAPI/ContentMgmt/Storage/nas/
 factory reset, redo all of these steps. The programs that make these calls, with build and run
 steps, are in the private repo <https://git.dcunha.io/Exikle/hik-nvr-tools>.
 
+### Camera alerts
+
+Home Assistant sends phone alerts from the NVR's intrusion (field detection) events on the four
+outdoor cameras: channels 1, 3, 4 and 6. Plain motion is not used, because at night camera grain
+and the flickering clock text set it off 20 to 50 times an hour. The HA side is
+`automation.camera_motion_alerts`, with one 10-minute `timer.<camera>_motion_alert_cooldown` for
+each camera.
+
+The NVR side lives only on the NVR, so redo it after a factory reset:
+
+- `PUT /ISAPI/Smart/FieldDetection/<ch>`: enabled, sensitivity 50. Something must stay in the
+  zone for 3 seconds (5 on channel 3). Zones use 0 to 1000 coordinates:
+    - channels 1 and 6: x 10 to 990, y 10 to 850.
+    - channel 4 (Driveway): x 150 to 990, y 10 to 660.
+    - channel 3 (Left Side): the polygon (10,130), (10,570), (990,420), (990,130). It covers only
+      the upper part of the picture, because the lower part is a building.
+- `PUT /ISAPI/Event/triggers/fielddetection-<ch>`: add the `center` notification next to
+  `record`, so the NVR sends the event to HA.
+- In HA, the field detection binary sensors come up disabled when the integration is added.
+  Enable them.
+
 ## Multus — IoT VLAN Attachment
 
 Some pods need direct L2 access to IoT VLAN 1152, for example home-automation apps and Matter
