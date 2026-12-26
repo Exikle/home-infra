@@ -1,6 +1,6 @@
 # Artemis T3 Code pilot
 
-Do not land the intermediate commits on their own. This is one worker, not a pool: T3 keeps SQLite, peer identity and the operator's checkout on a retained 20 GiB claim. `Recreate` avoids sharing the claim between T3 pods. The claim is not a backup.
+Do not land the intermediate commits on their own. This is one worker, not a pool: T3 keeps SQLite, peer identity and the operator's checkout on a retained 20 GiB claim. `Recreate` avoids sharing the claim between T3 pods. kopiur backs the claim up every hour to Garage on atlas, the only backup copy. The backup holds everything on the claim: T3 access tokens, chat history and the clones in `/data/work`, including private `dotfiles`. `restore-pvc` keeps files that are newer than the snapshot, and a stale SQLite `-wal` or `-shm` file can damage the restored database. For an exact copy, stop the app and use `kopiur restore --enable-file-deletion`.
 
 ## Creation and rollout order
 
@@ -39,7 +39,7 @@ The worker cannot push finished work. In its worktree, run `git add -N .`, then 
 
 ## Stop the pilot
 
-With the owner supervising, revoke the Forgejo deploy keys on all three repos and T3 client/peer access first. Disable model access by removing the dedicated Gateway as part of teardown; archiving the 1Password item alone does not revoke a synced key. If landed, revert the pilot manifests and let Flux prune them. Before stopping the pod, remove both real projects with `t3 project remove`, then delete their worktrees under `/data/.t3/worktrees` and the clones `/data/work/home-infra` and `/data/work/dotfiles`; `dotfiles` is private. Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
+With the owner supervising, revoke the Forgejo deploy keys on all three repos and T3 client/peer access first. Disable model access by removing the dedicated Gateway as part of teardown; archiving the 1Password item alone does not revoke a synced key. The kopiur backups stay in Garage after teardown, with the tokens and clones. Decide first whether to purge them: once Flux prunes the policy, the `Snapshot` objects needed for a purge are gone. To purge, delete those objects in batches of 10 or fewer (`kopiur.md`). Then, if landed, revert the pilot manifests and let Flux prune them. Before stopping the pod, remove both real projects with `t3 project remove`, then delete their worktrees under `/data/.t3/worktrees` and the clones `/data/work/home-infra` and `/data/work/dotfiles`; `dotfiles` is private. Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
 
 If the live test was aborted **before landing**, a Git revert does not remove manually applied objects. Confirm the pilot objects below belong to this test and that the two new Flux Kustomizations have not landed. The owner then removes only these Artemis objects by name. Stop on error; do not strip controller finalizers or delete the PVC.
 

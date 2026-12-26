@@ -15,4 +15,14 @@ spec:
     kind: ExternalArtifact
     name: t3-artemis
   interval: 1h
-  wait: true
+  components:
+    - ../../../../../../components/kopiur
+  postBuild:
+    substitute:
+      APP: t3-artemis
+  wait: false
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: t3-artemis
+      namespace: cortex

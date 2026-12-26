@@ -210,7 +210,7 @@ number stays stale for an hour. Read the `kopiur-controller` logs instead.
 
 An app that kopiur backs up runs as a StatefulSet. Its `volumeClaimTemplates` entry restores from
 kopiur when the claim is created. This is the pattern of szinn/k8s-homelab and
-onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small example.
+onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small example. The exception is `cortex/t3-artemis`: its PVC comes from the HelmRelease, so its `app/kustomization.yaml` patches the policy source and removes the `Restore`.
 
 - In the `ks.yaml`, add `../../../../../../components/kopiur` to the components.
 - In the HelmRelease, set the controller to `type: statefulset` with
