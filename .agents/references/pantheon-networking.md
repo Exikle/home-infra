@@ -151,10 +151,6 @@ The VLAN is now trunked end to end, so the `cam` NAD works on any node:
 - `vmbr0` `bridge-vids` is `1062,1099,1152`
 - All three `qemu-server` configs carry `trunks=1062;1099;1152`
 
-frigate is pinned by `node.kubernetes.io/gpu-tier: gen9` for its GPU, not for networking. That
-label is on the three bare-metal control-plane nodes, not on a pantheon VM. `gpu.md` § Two
-lanes, one per card has how frigate gets its GPU.
-
 Verified end to end on 2026-09-17: a pod on `talos-gpu-01` annotated onto the `cam` NAD came up
 with `net1 = 10.10.62.250/24`. It pinged the CAM gateway `10.10.62.1` at 0% loss, 0.59ms
 average.

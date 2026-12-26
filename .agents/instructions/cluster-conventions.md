@@ -108,7 +108,6 @@ Rows marked (Artemis) do not hold on Frostlink (`frostlink.md` § Common mistake
 ## GPU Workloads (Artemis)
 
 The allocation mechanism follows the card, not the app. DRA claims serve the Arc A380 and the HD
-530 iGPUs of the control-plane nodes (for example Frigate gets an HD 530 through the
-`frigate-igpu` `ResourceClaimTemplate`). Affinity keys on `node.kubernetes.io/gpu-tier`, not
+530 iGPUs of the control-plane nodes. Affinity keys on `node.kubernetes.io/gpu-tier`, not
 `extensions.talos.dev/i915`. `gpu.md` has the CEL selector rules and the `ResourceClaimTemplate`
 immutability trap.

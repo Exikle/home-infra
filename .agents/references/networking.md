@@ -218,7 +218,7 @@ an external hostname. `AGENTS.md` rule 5 is the home for that rule, and it wins.
 | 1001 | HME  | 10.10.1.0/24    | none                    | Trusted home                                               |
 | 1099 | LAB  | 10.10.99.0/24   | `2607:fea8:4e1f:3800::` | Servers, K8s nodes                                         |
 | 1152 | IOT  | 10.10.152.0/24  | `2607:fea8:4e1f:3801::` | IoT (reachable from worker pods)                           |
-| 1062 | CAM  | 10.10.62.0/24   | none                    | Cameras, reached by frigate through the `cam` NAD          |
+| 1062 | CAM  | 10.10.62.0/24   | none                    | Cameras and the camera NVR (see Camera NVR below)          |
 | 1151 | GST  | 10.10.151.0/24  | none                    | Guest                                                      |
 | 1088 | TST  | 192.168.88.0/24 | none                    | Testing                                                    |
 | 1    | LAN  | 192.168.1.0/24  | none                    | Native/untagged on the UCG and CRS309 uplinks and pantheon |
@@ -278,7 +278,9 @@ except:
 
 | Rule (description as shown in UniFi)                       | Effect                                                |
 | ---------------------------------------------------------- | ----------------------------------------------------- |
-| Block CAM VLAN from Internet / to Local Networks           | Cameras reach only frigate. NTP to Cloudflare allowed |
+| Allow CAM NVR to atlas (iSCSI)                             | NVR to 10.10.99.100, all ports                        |
+| Allow CAM NVR to Home Assistant (events)                   | NVR to 10.10.99.25, tcp/8123                          |
+| Block CAM VLAN from Internet / to Local Networks           | Nothing local is reachable. NTP to Cloudflare allowed |
 | Block GST VLAN to Local Networks (IoT allowed for casting) | Guest reaches the internet and IOT only               |
 
 The guest rule leaves out IOT on purpose, so guests can cast to TVs and speakers. The mDNS
@@ -664,16 +666,45 @@ LoadBalancer now. The ClusterMesh one was removed. List them with
 Gateway replicas are not pinned. So the nodes that they land on change with every reschedule
 (`kubectl get pods -n network -o wide -l gateway.envoyproxy.io/owning-gateway-name`).
 
+## Camera NVR
+
+The cameras record to a hardware NVR, not to a pod. It is an ENR31P8-8 (Hikvision OEM) at
+`10.10.62.10` on the CAM VLAN. The login is the 1Password item `nvr` in the `artemis` vault.
+Home Assistant on hestia reads it with the `hikvision_next` HACS integration. The NVR pushes
+motion, intrusion and line events to the alarm server `http://10.10.99.25:8123`. HA runs a fork
+of `hikvision_next` until upstream fixes a bug that drops all but one camera on HA 2026.9 and
+later (#4053).
+
+The NVR records every wired channel to its own 1 TB disk (disk id 2, read/write). It also writes a
+redundant copy to atlas over iSCSI (disk id 17, property `Redund`). It runs in Group storage mode,
+with redundant recording on for every channel. atlas serves a 1 TiB zvol as the iSCSI target, and
+only `10.10.62.10` may log in (`terraform/stacks/truenas/iscsi.tf`). The two NVR allow rules in
+§ Firewall let this traffic through, above the block rule for CAM.
+
+Why iSCSI and not NFS: the NVR's NFS client sends its calls over UDP only. nfsd on atlas is
+TCP-only, and TrueNAS has no UDP option. The NVR does not offer SMB.
+
+The NVR web page and its HTTP ISAPI have no IP SAN page or endpoint (they return 404). The iSCSI
+disk was added with the Hikvision HCNetSDK on port 8000:
+
+- `NET_DVR_SET_NET_DISKCFG` (1039): `byNetDiskType=1`, port 3260, and `sDirectory` set to the IQN
+  that the NVR discovered.
+- `NET_DVR_SET_DEVICECFG_V40` (1101): `byStorageMode=0`.
+- `NET_DVR_SET_HDCFG` (1055): `byHDAttr=1`, which makes the disk a redundant copy.
+- `NET_DVR_SET_RECORDCFG_V30` (1005): `byRedundancyRec=1`, once for each channel.
+
+Formatting the iSCSI disk works over ISAPI: `PUT /ISAPI/ContentMgmt/Storage/nas/17/format`. After a
+factory reset, redo all of these steps.
+
 ## Multus — IoT VLAN Attachment
 
 Some pods need direct L2 access to IoT VLAN 1152, for example home-automation apps and Matter
 Server. Multus gives them a second interface, `net1`. The network attachment definition (NAD) is
 named `iot`, in `kube-system`.
-A second NAD, `cam` in `kube-system`, puts frigate on the camera VLAN 1062. Every node has a
-`bond0.1062` interface (`kube/clusters/artemis/talos/cluster.yaml.j2`), so frigate can run on any
-node that its GPU selector allows. Its node selector is `node.kubernetes.io/gpu-tier: gen9`. It
-gets the HD 530 iGPU through a DRA (dynamic resource allocation) claim from the `frigate-igpu`
-ResourceClaimTemplate (`gpu.intel.com`, PCI ID `0x1912`). See `gpu.md`.
+A second NAD, `cam` in `kube-system`, attaches a pod to the camera VLAN 1062. Every node has a
+`bond0.1062` interface (`kube/clusters/artemis/talos/cluster.yaml.j2`). No workload uses the `cam`
+NAD now. Frigate did, and it is gone. To check, run
+`rg '"name": "cam"' kube -g helmrelease.yaml`.
 
 ### Annotation format
 

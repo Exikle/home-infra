@@ -390,8 +390,8 @@ Direct mounts the live PVC, with no VolumeSnapshot and no staged PVC. Do not pro
 - The churn that it removes is cheap. A `replicas: 1` miroir volume has no DRBD layer. It is a
   plain lvmthin volume, and staging already moved to `miroir-local`.
 - Direct is a crash-consistent live read. It reads a database file and its `-wal` moments apart.
-  Many backed-up PVCs hold a database, and several are in WAL mode (`komga`, `frigate`,
-  `qbittorrent`, `seerr`, `rensaio`). A connection to Postgres does not mean that the
+  Many backed-up PVCs hold a database, and several are in WAL mode (`komga`, `qbittorrent`,
+  `seerr`, `rensaio`). A connection to Postgres does not mean that the
   PVC has no secondary database.
 - Scanning trap: `find -printf` is GNU-only, and busybox exits silently, which reads as clean.
   `find / -xdev` never enters a PVC. Derive the mountPath from the pod spec and scan that path.

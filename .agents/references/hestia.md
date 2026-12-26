@@ -154,7 +154,6 @@ one and keeps the old one running.
   coordinator at `tcp://10.10.152.90:6638`. The add-on has `boot: auto` and its watchdog on. The
   coordinator takes one client. The cluster copy is removed. Never run it together with the
   add-on. Before you bring it back, set `boot` to `manual` and stop the add-on.
-- Frigate stays in the cluster. It publishes to the new broker with its own login.
 - The names `hass.dcunha.io` and `home-assistant.dcunha.io` go to the VM. The IoT address
   `10.10.152.10` is a second address on `enp6s0`, next to `10.10.152.30`.
 - Homebridge uses the new broker. Its MQTT block in `config.json` points at
@@ -219,7 +218,7 @@ Before you bring any app back, make sure that it does not clash with the VM:
    `ha apps stop 45df7312_zigbee2mqtt`, and wait until it is stopped. Copy `database.db`,
    `state.json` and `coordinator_backup.json` from the add-on folder onto the volume first. The
    add-on has newer state than the volume.
-3. Mosquitto: the cluster broker is not needed. Frigate and Homebridge use the broker on the VM.
+3. Mosquitto: the cluster broker is not needed. Homebridge uses the broker on the VM.
 4. Matter: the old fabric is removed from each device. A volume restore does not put it back. To use
    a Matter server in the cluster again, open a commissioning window on each device from the new Home
    Assistant, and add the device with a new code.

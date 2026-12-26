@@ -20,14 +20,11 @@ kubectl get resourceslices -o json | jq '.items[].spec.devices[].attributes'
 ## GPU allocation
 
 `intel-gpu-resource-driver` serves both GPU models through DRA. `silo` uses the Arc A380, with one
-consumer at a time. Frigate uses the HD 530 GPUs on the control-plane nodes.
+consumer at a time. No workload uses the HD 530 GPUs on the control-plane nodes now.
 
-Frigate gets its GPU through DRA. Its HelmRelease sets the node selector
-`node.kubernetes.io/gpu-tier: gen9`, so it can run on any of the three control-plane nodes. Its
-`ResourceClaimTemplate`, `frigate-igpu`, selects the HD 530 with
-`device.attributes["gpu.intel.com"].pciId == "0x1912"`. Each Frigate pod gets its own claim
-from that template. To see the node it runs on now, run
-`kubectl get pod -n home-automation frigate-0 -o wide`.
+Frigate was the last one. Its OpenVINO detector hung the HD 530 of `talos-cp-03` (an `rcs0` GPU
+hang) and leaked about 8 GB of i915 GEM memory, and the kube-apiserver was OOM-killed. So Frigate
+was removed. Treat any compute load on these iGPUs as a risk.
 
 ## Node affinity keys
 
