@@ -1,0 +1,15 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: [
+        "kube/clusters/artemis/apps/forgejo/forgejo-runner/app/resources/podspec-*.yaml",
+      ],
+      matchStrings: [
+        "(?:^|\\r?\\n)[ \\t]+image:[ \\t]+[\"']?(?<depName>[^@\\s\"']+):(?<currentValue>[^@\\s/\"']+)@(?<currentDigest>sha256:[a-f0-9]{64})[\"']?[ \\t]*(?:\\r?\\n|$)",
+      ],
+      datasourceTemplate: "docker",
+    },
+  ],
+}

@@ -243,7 +243,7 @@ v3.
 Dashboard revisions are bare integers, so every bump reads as `major`. That is the shape of the
 datasource, not a breaking change. For this reason, `cluster.json` sets `automerge: true` and
 `ignoreTests: true` on `matchDatasources: ["custom.grafana-dashboards"]` +
-`matchUpdateTypes: ["major"]`. `.renovate/frostlink.json5` turns this off for Frostlink.
+`matchUpdateTypes: ["major"]`. There are no dashboard pins under the Frostlink path.
 
 This repo has no `automergeType` override. For why `branch` is not an option, read
 Commit Signing — Model A above.
@@ -252,26 +252,26 @@ Commit Signing — Model A above.
 
 ## Lock File Maintenance
 
-The `lockFileMaintenance` block lives in `cluster.json`, not in this repo.
+The shared `cluster.json` preset schedules OpenTofu lock maintenance before 04:00 on the first
+of each month. It refreshes `.terraform.lock.hcl` files under `terraform/stacks/`. Merge the PR
+by hand: provider updates can change real hardware.
 
-This repo has no `mise.lock` any more (`lockfile = false` in `.mise/config.toml`). Every mise tool
-is an exact pin that Renovate bumps, so a lock only added churn. Lock maintenance here
-now refreshes the OpenTofu `.terraform.lock.hcl` files under `terraform/stacks/`.
+This repo has no `mise.lock` (`lockfile = false` in `.mise/config.toml`). Renovate updates the
+exact mise pins instead.
 
-Lock maintenance needs its own schedule (monthly, set in the preset). Without it, the top-level
-nightly window runs it every night.
+### Nix on hestia
 
-Automerge is off on purpose. Provider lock bumps change what talks to real hardware, so a human
-reads the monthly PR.
+`.renovaterc.json5` schedules `nix/flake.lock` maintenance every Monday, from 00:00 to 03:59
+Toronto time. Merge Nix updates by hand. Comin deploys them to hestia from `main`.
 
 ---
 
 ## Grouping
 
-Every shared group lives in `cluster.json` of `nightport/renovate-config`. To list them, run
-`git -C ~/renovate-config show origin/main:cluster.json | grep -n groupName`. The only local group
-is the Frostlink `cnpg` group in `.renovate/frostlink.json5` (§ Frostlink). For `minimumGroupSize`, read
-the last paragraph of § Schedule and release age.
+To list groups in the shared cluster preset, run
+`git -C /home/exikle/src/nightport/renovate-config show origin/main:cluster.json | grep -n groupName`.
+Local groups live in `.renovate/`. The Zitadel app and login image tags update together only when
+both images have the same target tag. For `minimumGroupSize`, read § Schedule and release age.
 
 ---
 
@@ -314,9 +314,7 @@ only the ones that match `discoveryFilters`. A new repo in either owner needs on
 `dawn-bot` reaches the `nightport` repos through the `Bots` team of that org. A repo in a new org
 needs both a filter entry and access for `dawn-bot`.
 
-`renovate-config`, `mise-config` and `forgejo-workflows` hold the shared presets, the shared mise
-pins and the CI workflows, so they run with home-infra and not on the Monday schedule. Between
-2026-11-30 and 2026-12-16 no job covered them, and their pins went stale.
+The infrastructure job does not run `mise-config` or `forgejo-workflows`.
 
 The `apps` job runs only on Monday, because the `app` preset of `nightport/renovate-config` sets
 `schedule: ["before 6am on monday"]` (America/Toronto). Outside that window, Renovate does nothing
@@ -380,9 +378,16 @@ throttles most at the top of the hour.
 The caches are disposable. If you delete the folder contents or flush index 3, the next run is
 slow once and then writes the cache again.
 
-`timestamp-optional` lets an update through `minimumReleaseAge` when its datasource publishes no
-release timestamp. The default (`timestamp-required`) holds such an update pending forever. That
-is why the Talos and Kubernetes PRs of Frostlink never opened (frostlink#345).
+### Which updates wait
+
+`default.json` holds Go, JavaScript, Python and Rust updates for 3 days. It also holds
+`github-actions` minor, patch and digest updates for 3 days, or 1 minute for `actions/*` and
+`renovatebot/*`. The shared `timestamp-optional` setting lets an update through if its release
+has no timestamp.
+
+The Frostlink Talos and Kubernetes pins wait 7 days and use GitHub release timestamps. They
+require a timestamp. This rule matches only Frostlink paths. The talosctl pin in
+`.mise/config.toml` has no release-age hold.
 
 Do not extend `home-operations/renovate-config`. That repo was deleted around 2026-10-30. The
 `type/*` labels that it gave now live in `default.json` of `nightport/renovate-config`. The
@@ -507,9 +512,8 @@ kritika does not approve. The gate is the `Kritika / Review` status:
 `.renovaterc.json5` and the shared presets still decide what can merge on its own. Two rules skip
 the gate with `ignoreTests: true`:
 
-- Grafana dashboards on Artemis (`cluster.json`) automerge, even though every revision is a
-  major. That is accepted, because a dashboard is read-only. `.renovate/frostlink.json5` turns this off for
-  Frostlink.
+- Grafana dashboards (`cluster.json`) automerge, even though every revision is a major. A
+  dashboard is read-only.
 - Forgejo Actions (`default.json`) automerge the same way.
 
 No other major automerges. A package that a rule holds by name never automerges either.
@@ -641,20 +645,17 @@ over waiting for v45. Also, if the team missed an internal host, enforcement sto
 
 ## Where Artemis and Frostlink deliberately differ
 
-The two clusters share one Renovate configuration, and the mechanisms are similar. So the
-differences are easy to copy wrongly. The rules of Frostlink are scoped to
-`kube/clusters/frostlink/**` (§ Frostlink below). These differences are intentional:
+Frostlink's rules match `kube/clusters/frostlink/**` only. They do not apply to shared apps
+under `kube/base/`, even though Frostlink runs them too.
 
-|                            | Artemis                                      | Frostlink                                                      |
-| -------------------------- | -------------------------------------------- | -------------------------------------------------------------- |
-| Container-digest automerge | unscoped: every `docker` digest              | scoped to `matchPackageNames: ["/home-operations/"]`           |
-| Talos automerge guard      | shared (`cluster.json`), datasource-agnostic | same shared guard, plus a local 7-day `minimumReleaseAge` hold |
-| tuppr guard                | not needed (the Talos guard covers it)       | `matchFileNames` + `minimumReleaseAge: "7 days"`               |
-| Grafana dashboards         | automerge (`cluster.json`)                   | do not automerge                                               |
-| Update window              | `* 0-3 * * *`                                | at any time                                                    |
-| CNPG updates               | not grouped locally                          | one `cnpg` group, in a Saturday window (`* 4-6 * * 6`)         |
+| Rule                       | Artemis and shared paths                                    | Frostlink paths                                                            |
+| -------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Container digest automerge | Shared preset permits it unless another rule holds it       | Only `home-operations` images are eligible, unless another rule holds them |
+| Talos and Kubernetes       | Shared hand-merge guard                                     | Same guard, plus a 7-day release-age hold                                  |
+| Branch creation            | 00:00–03:59 Toronto time, unless another rule sets a window | At any time, subject to release-age holds                                  |
 
-Before you "harmonise" a row, read the rationale of both files for it.
+CNPG lives in `kube/base/`. The shared cluster preset holds CNPG updates for hand merge. There
+is no Frostlink-only CNPG group or Saturday window.
 
 ---
 
@@ -667,12 +668,10 @@ only the reasons. The two cluster presets and the guards above apply to both clu
 - Single node. A merged tuppr bump reboots the only node, and there is nowhere to drain to. So the
   tuppr upgrade files (`kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/`) never
   automerge, and they wait 7 days. The never-automerge rule must stay after the broad automerge
-  rules, because later `packageRules` win. The Talos and Kubernetes groups come from the cluster
-  preset.
-- Why Talos and Kubernetes PRs open at once. The talos-factory datasource publishes no release
-  timestamp. Neither do the `ghcr.io/siderolabs/kubelet` and `registry.k8s.io/kube-proxy` tags. So
-  Renovate cannot enforce the 7-day wait. `automerge: false` is what keeps them safe. The talosctl
-  pin in `.mise/config.toml` has a timestamp, so its 7 days apply.
+  rules, because later `packageRules` win. The Frostlink pins use their own Talos and Kubernetes
+  groups.
+- The Talos Factory installer, Sidero kubelet and kube-proxy pins use GitHub releases so Renovate
+  can enforce the 7-day wait. See § Which updates wait.
 - Kubernetes is pinned in two files. One is `kubernetesupgrade.yaml` (kubelet). The other is
   `kube/clusters/frostlink/talos/patches/controlplane.yaml` (`kube-proxy`). The second pin is
   necessary because Talos 1.14 wants an explicit `image:` on a disabled `KubeProxyConfig` (read
@@ -685,15 +684,9 @@ only the reasons. The two cluster presets and the guards above apply to both clu
   Without the zer0ver guard, a 0.x minor merges unattended. flux-operator and the
   victoria-metrics charts are the exception (§ The zer0ver guard). Their 0.x minors automerge on
   Frostlink too.
-- Container digests. Only trusted digests (`/home-operations/`) automerge. Other digests wait for a
-  human.
-- Update window. Frostlink updates at any time, not only in the Artemis window.
 - Groups. Cilium and Envoy Gateway use the shared groups of `cluster.json`. The `cilium` group has
   `minimumGroupSize: 2`, so a lone Cilium chart bump waits on the Dependency Dashboard
-  (§ Schedule and release age). The local CNPG group batches the updates that roll the Postgres
-  instances and move the primary, in a Saturday window. It does not prevent the outage
-  (`database.md` § Why clients must tolerate a primary change).
-- Dashboards. Grafana dashboard updates do not automerge on Frostlink.
+  (§ Schedule and release age).
 - external-dns never automerges, on both clusters (`cluster.json`). v0.22.0 changed the default
   annotation prefix with no fallback, and it deleted a whole zone on Frostlink.
 - `# renovate:` marker in `talosupgrade.yaml`. It resolves through the talos-factory datasource

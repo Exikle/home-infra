@@ -30,7 +30,6 @@ spec:
         containers:
           app:
             image:
-              # renovate: datasource=docker depName=dock.mau.dev/mautrix/discord
               repository: dock.mau.dev/mautrix/discord
               tag: v0.7.8@sha256:c4d9a347a000e2adba0ff10f98fd3ea81d6a0b9fd471ac17a6b086c959e9b2e4
             args:

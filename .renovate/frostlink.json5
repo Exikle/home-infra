@@ -18,12 +18,6 @@
       ignoreTests: false,
     },
     {
-      description: "Frostlink: Grafana dashboards do not auto-merge",
-      matchFileNames: ["kube/clusters/frostlink/**"],
-      matchDatasources: ["custom.grafana-dashboards"],
-      automerge: false,
-    },
-    {
       description: "Frostlink: update at any time, not only in the Artemis window",
       matchFileNames: ["kube/clusters/frostlink/**"],
       schedule: ["at any time"],
@@ -85,17 +79,6 @@
       automerge: false,
       minimumReleaseAgeBehaviour: "timestamp-required",
       minimumReleaseAge: "7 days",
-    },
-    {
-      description: "Frostlink: CNPG group — batches the updates that recreate the single Postgres instance",
-      matchFileNames: ["kube/clusters/frostlink/**"],
-      groupName: "cnpg",
-      matchDatasources: ["docker"],
-      matchPackageNames: ["/cloudnative-pg/"],
-      group: {
-        commitMessageTopic: "{{{groupName}}} group",
-      },
-      schedule: ["* 4-6 * * 6"],
     },
   ],
 }
