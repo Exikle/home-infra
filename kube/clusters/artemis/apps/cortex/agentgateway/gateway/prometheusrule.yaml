@@ -10,7 +10,7 @@ spec:
       rules:
         - alert: AgentgatewayDown
           expr: |-
-            absent(up{job="agentgateway-system/agentgateway-proxy", namespace="cortex"} == 1)
+            absent(up{job="agentgateway-system/agentgateway-proxy", namespace="cortex", gateway_networking_k8s_io_gateway_name="agentgateway"} == 1)
           for: 5m
           annotations:
             summary: >-
@@ -19,7 +19,7 @@ spec:
             severity: critical
         - alert: AgentgatewayConfigNotSynchronized
           expr: |-
-            max by (pod) (agentgateway_config_synchronized{namespace="cortex"}) == 0
+            max by (pod) (agentgateway_config_synchronized{namespace="cortex", gateway_networking_k8s_io_gateway_name="agentgateway"}) == 0
           for: 10m
           annotations:
             summary: >-
@@ -28,8 +28,8 @@ spec:
             severity: warning
         - alert: AgentgatewayErrorRateHigh
           expr: |-
-            sum(rate(agentgateway_requests_total{namespace="cortex", status=~"5.."}[10m]))
-            / sum(rate(agentgateway_requests_total{namespace="cortex"}[10m])) > 0.05
+            sum(rate(agentgateway_requests_total{namespace="cortex", gateway_networking_k8s_io_gateway_name="agentgateway", status=~"5.."}[10m]))
+            / sum(rate(agentgateway_requests_total{namespace="cortex", gateway_networking_k8s_io_gateway_name="agentgateway"}[10m])) > 0.05
           for: 10m
           annotations:
             summary: >-
