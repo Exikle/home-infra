@@ -31,7 +31,7 @@ spec:
           app:
             image:
               repository: ghcr.io/element-hq/lk-jwt-service
-              tag: 0.10.0@sha256:b821befeb148929825f1a9059253d9faa0764991f45c07a91db5ad21a81c2dde
+              tag: 0.10.1@sha256:52f52d95aa999f225dc38bd69ac521a73cda7379388b9f80acba5961fa6e94c9
             env:
               LIVEKIT_FULL_ACCESS_HOMESERVERS: frostlink.dev
               LIVEKIT_JWT_BIND: :8081
