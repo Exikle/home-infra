@@ -48,7 +48,7 @@ spec:
   virtualModel:
     failover:
       targets:
-        - modelRef: { name: cliproxy-claude-opus-5-5 }
+        - modelRef: { name: cliproxy-claude-opus-5-6 }
           priority: 0
         - modelRef: { name: cliproxy-gpt-6-2-sol }
           priority: 1
@@ -71,7 +71,7 @@ spec:
       targets:
         - modelRef: { name: cliproxy-gpt-6-2-sol }
           priority: 0
-        - modelRef: { name: cliproxy-claude-sonnet-5-5 }
+        - modelRef: { name: cliproxy-claude-sonnet-5-6 }
           priority: 1
         - modelRef: { name: opencode-go-kimi-k3-1-pro }
           priority: 2
@@ -90,7 +90,7 @@ spec:
   virtualModel:
     failover:
       targets:
-        - modelRef: { name: cliproxy-claude-opus-5-5 }
+        - modelRef: { name: cliproxy-claude-opus-5-6 }
           priority: 0
         - modelRef: { name: cliproxy-gpt-6-2-sol }
           priority: 1
@@ -113,7 +113,7 @@ spec:
       targets:
         - modelRef: { name: cliproxy-gpt-6-3-astra }
           priority: 0
-        - modelRef: { name: cliproxy-claude-opus-5-5 }
+        - modelRef: { name: cliproxy-claude-opus-5-6 }
           priority: 1
         - modelRef: { name: opencode-go-kimi-k3-1-pro }
           priority: 2
@@ -132,7 +132,7 @@ spec:
   virtualModel:
     failover:
       targets:
-        - modelRef: { name: cliproxy-claude-sonnet-5-5 }
+        - modelRef: { name: cliproxy-claude-sonnet-5-6 }
           priority: 0
         - modelRef: { name: opencode-go-kimi-k3-1-pro }
           priority: 1
@@ -172,7 +172,7 @@ spec:
   virtualModel:
     failover:
       targets:
-        - modelRef: { name: cliproxy-claude-opus-5-5 }
+        - modelRef: { name: cliproxy-claude-opus-5-6 }
           priority: 0
         - modelRef: { name: opencode-go-kimi-k3-1-pro }
           priority: 1
@@ -209,7 +209,7 @@ spec:
   virtualModel:
     failover:
       targets:
-        - modelRef: { name: cliproxy-claude-sonnet-5-5 }
+        - modelRef: { name: cliproxy-claude-sonnet-5-6 }
           priority: 0
         - modelRef: { name: opencode-go-kimi-k3-1-pro }
           priority: 1

@@ -43,7 +43,7 @@ spec:
             - name: bot
               expr: pr.bot
         instructions: Write the reason as one short sentence of at most 25 words, in plain words. Name the single main risk only. Do not list what the review read or checked.
-        model: claude/cliproxy/claude-sonnet-5-5
+        model: claude/cliproxy/claude-sonnet-5-6
         threshold: 4
       egress:
         allow:
@@ -75,7 +75,7 @@ spec:
               cacheWrite: 0.18
               input: 0.14
               output: 0.72
-            cliproxy/claude-sonnet-5-5:
+            cliproxy/claude-sonnet-5-6:
               cacheRead: 0.14
               cacheWrite: 3.61
               input: 2.89
@@ -96,7 +96,7 @@ spec:
           retries: 2
           type: openai
       review:
-        fallback: claude/cliproxy/claude-sonnet-5-5
+        fallback: claude/cliproxy/claude-sonnet-5-6
         model: openai/cliproxy/gpt-6.2-sol
       trigger:
         settle: 60s

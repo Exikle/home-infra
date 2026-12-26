@@ -12,8 +12,8 @@ agentgateway. Kritika's `claude` provider sends review and confidence requests t
 Agentgateway serves these subscription models through its `/v1` route.
 
 - `cliproxy/claude-haiku-5-5` uses the Anthropic API.
-- `cliproxy/claude-opus-5-5` uses the Anthropic API.
-- `cliproxy/claude-sonnet-5-5` uses the Anthropic API.
+- `cliproxy/claude-opus-5-6` uses the Anthropic API.
+- `cliproxy/claude-sonnet-5-6` uses the Anthropic API.
 - `cliproxy/gpt-6.2-sol` uses the OpenAI API and needs a Codex login.
 - `cliproxy/gpt-6.3-astra` uses the OpenAI API and needs a Codex login.
 
@@ -50,7 +50,7 @@ that is working.
   (Codex) fails with 400 when a lane falls through to a Claude model.
 
 For Opus, send `"reasoning_effort": "high"` in an OpenAI Chat Completions request to
-`cliproxy/claude-opus-5-5`. The gateway translates the effort for the Anthropic API.
+`cliproxy/claude-opus-5-6`. The gateway translates the effort for the Anthropic API.
 A live streaming request returned a signed thinking event on this model ID.
 
 ## Configuration
