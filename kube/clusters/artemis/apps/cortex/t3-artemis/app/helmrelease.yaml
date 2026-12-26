@@ -41,7 +41,7 @@ spec:
         containers:
           app:
             image:
-              repository: git.dcunha.io/nightport/t3-artemis
+              repository: git.dcunha.io/t3-pilot/t3-artemis
               tag: 0.1.18@sha256:0000000000000000000000000000000000000000000000000000000000000000
             env:
               DO_NOT_TRACK: "1"
