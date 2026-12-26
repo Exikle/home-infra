@@ -41,7 +41,7 @@ kubectl delete gateway/t3-artemis-models --context artemis -n cortex --ignore-no
 kubectl delete helmrelease/t3-artemis --context artemis -n cortex --ignore-not-found
 kubectl delete ciliumnetworkpolicy/t3-artemis --context artemis -n cortex --ignore-not-found
 kubectl delete httproute/t3-artemis-models networkpolicy/t3-artemis-models --context artemis -n cortex --ignore-not-found
-kubectl delete agentgatewaymodel/t3-artemis-lane-build agentgatewaypolicy/t3-artemis-models agentgatewayparameters/t3-artemis-models --context artemis -n cortex --ignore-not-found
+kubectl delete agentgatewaymodel/t3-artemis-lane-build agentgatewaypolicy/t3-artemis-models agentgatewaypolicy/t3-artemis-models-routes agentgatewayparameters/t3-artemis-models --context artemis -n cortex --ignore-not-found
 kubectl delete externalsecret/agentgateway-key-t3-artemis --context artemis -n cortex --ignore-not-found
 ```
 
@@ -61,7 +61,7 @@ Node and Python only, with no package installs, Go or Rust. Keep tests small: ex
 
 ## Model access
 
-The shared Gateway uses a Strict API-key policy and selects Secrets labelled `ai.dcunha.io/apikey: "true"`. Do **not** put this credential in that selector. `t3-artemis-models` is a separate ClusterIP Gateway with its own Strict policy and one Secret reference. It requires `user_id=t3-artemis`, `POST /v1/chat/completions` and a JSON body selecting `lane/build`. The route exposes one fixed Codex subscription model, with no gateway fallback to OpenCode Go, Zen or another provider. The Kubernetes controller in v1.8.1 does not pass per-key model lists from Secrets to the dataplane. Authorization and the dedicated route enforce the scope instead. This does not depend on `models/management.yaml`. Do not attach the Gateway to Envoy or add other routes. Traffic inside the cluster uses HTTP; network policy limits TCP 4000 to worker pods and TCP 15020 to vmagent.
+The shared Gateway uses a Strict API-key policy and selects Secrets labelled `ai.dcunha.io/apikey: "true"`. Do **not** put this credential in that selector. `t3-artemis-models` is a separate ClusterIP Gateway with its own Strict policy and one Secret reference. It requires `user_id=t3-artemis`, `POST /v1/chat/completions` and a JSON body selecting `lane/build`. The route exposes one fixed Codex subscription model, with no gateway fallback to OpenCode Go, Zen or another provider. The Kubernetes controller in v1.8.1 does not pass per-key model lists from Secrets to the dataplane. Authorization and the dedicated route enforce the scope instead. This does not depend on `models/management.yaml`. Keep the `t3-artemis-models-routes` policy: the `/v1` route strips its prefix, and without this mapping agentgateway forwards the raw body, so the model rewrite is skipped and duplicate `model` fields bypass the one-model limit. Do not attach the Gateway to Envoy or add other routes. Traffic inside the cluster uses HTTP; network policy limits TCP 4000 to worker pods and TCP 15020 to vmagent.
 
 ### Rollout checks
 
