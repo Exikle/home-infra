@@ -21,6 +21,11 @@ the layout.
 | `MEMINI_RERANK_TIMEOUT`                | `20s`          | This gives room for the deeper pool. It must stay below the client ceiling (`request_timeout_ms`, 30000 at the last check). If not, a slow rerank makes the client hang up first, and recall returns nothing instead of falling back to composite order.                                                                                                                                                                                     |
 | `MEMINI_DEMOTE_AFTER`                  | `0`            | This turns off demotion. Demotion exposed many low-confidence durable memories. The "never recalled" clause of the sweeper is almost always true here, because recall runs rarely against a large store.                                                                                                                                                                                                                                     |
 
+`qwen3-embedding` runs with `--threads 4` and stays off the control-plane nodes. On 2026-12-26, with
+2 threads on `talos-gpu-01`, 39% of embedding calls failed in 24 hours, nearly all on timeouts. On
+`talos-w-01`, 4 threads gave about 56 tokens/s while busy, against 42 with 2. The control-plane nodes
+reach about 85 with 2, but they have 4 CPUs each and run etcd, so do not move it there for speed.
+
 ### LLM budget — the model, the token cap, and the assessment sweep
 
 These values came after the shared opencode.ai `zen/go` monthly quota ran out. memini was the

@@ -64,6 +64,13 @@ kind: InferenceService
 metadata:
   name: qwen3-embedding
 spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
   batchSize: 2048
   contextSize: 8192
   endpoint:
@@ -78,7 +85,7 @@ spec:
     - none
     - --metrics
     - --threads
-    - "2"
+    - "4"
     - --poll
     - "0"
   image: ghcr.io/ggml-org/llama.cpp:server-b13709@sha256:0bdbfe8a95b3dfb83830697b688eaf14dbd2ca890eab3eb88626d7d42e28d1e9
