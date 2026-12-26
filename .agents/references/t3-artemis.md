@@ -57,7 +57,9 @@ If this test suspended `cortex/cliproxyapi`, resume it with `mise run //kube/clu
 
 ## Pilot limits and decision
 
-Node and Python only, with no package installs, Go or Rust. Keep tests small: exceeding the worker's 4 GiB memory limit can trigger the critical `OomKilled` alert. Both machines share the desktop's plan limits. Select the Artemis environment and project by name; delegation is not load balanced. Keep the worker only if an explicitly placed task clones the pilot repo, makes a useful change, passes its tests and pushes a reviewable branch while arcana is offline, with the access checks still passing. Otherwise remove it using the steps above.
+Node and Python only, with no package installs, Go or Rust. Keep tests small: exceeding the worker's 4 GiB memory limit can trigger the critical `OomKilled` alert. Both machines share the desktop's plan limits. Select the Artemis environment and project by name; delegation is not load balanced.
+
+Decision, 2026-12-26: keep the worker. With arcana's only route to it cut, it finished a task in the pilot repo and pushed a reviewable branch, which passed the lead's re-test (6 of 6). arcana powered off and long tasks are not tested. Before it gets a real repo, give that repo its own scoped deploy key and review the worker's `full-access` link.
 
 ## Model access
 

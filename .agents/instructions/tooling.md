@@ -86,7 +86,8 @@ The [gateway reference](../references/cortex-mcp.md#the-shape-of-the-thing) list
 and the key (`ops` or `general`) of each one.
 
 Each tool name includes its server. For example, Claude Code shows the VictoriaLogs query tool as
-`mcp__victoria-logs__query`. OpenCode shows it as `victoria-logs_query`.
+`mcp__victoria-logs__query`. OpenCode calls it as `tools["victoria-logs"].query(...)` inside its
+`execute` tool. Use its `search` to find the exact path.
 
 - Pick the server by question: a CRD field or schema → `flux-schema-catalog`; what Flux is
   doing now (a reconcile, a trace) → `flux`; metrics over time → `grafana`; logs over time →

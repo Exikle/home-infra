@@ -86,7 +86,8 @@ header themselves.
 
 The gateway passes each tool name through without a prefix. The client adds the name of its
 registration. Claude Code shows `mcp__<server>__<tool>`, for example `mcp__victoria-logs__query`.
-OpenCode shows `<server>_<tool>`, for example `victoria-logs_query`.
+OpenCode calls `tools["<server>"].<tool>` inside its `execute` tool, for example
+`tools["victoria-logs"].query`. Its permission rules still use `<server>_<tool>`.
 
 Server names are a fixed public interface. If you rename a server or its path, you break every
 skill, runbook, permission rule and habit that names one of its tools, and nothing tells you. Do

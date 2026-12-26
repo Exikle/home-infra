@@ -21,8 +21,7 @@ does not exist in their repos.
 kubesearch.dev indexes repos on GitHub and GitLab that carry the tag `k8s-at-home` or
 `kubesearch`. Its developer runs an MCP server over the same index at
 `https://beta.kubesearch.dev/mcp`. agentgateway serves it as the `kubesearch` target of the
-general tier, so the tools are `kubesearch_<tool>` (for example `kubesearch_search_releases`).
-Use it first.
+general tier under the server name `kubesearch`, with tools such as `search_releases`. Use it first.
 
 ## Step 1: Identify the Query
 
@@ -31,8 +30,8 @@ in the middle of a task, such as deploying an app, the query is the name of that
 
 ## Step 2: Search the Kubesearch MCP server
 
-Tool names carry a server prefix that changes per client. Match on the `kubesearch_` part of the
-name. The steps below give the tool part only.
+Each client writes the server name in its own way. Match the server `kubesearch` and the tool name.
+The steps below give the tool name only.
 
 1. Call `search_releases` with `query` set to the app name. It matches the release name, the
    chart name and the chart source URL. Each result is one group (for example "sonarr on
@@ -61,7 +60,7 @@ ConfigMaps. If you have the manifest, go to Step 4.
 
 If the Kubesearch server does not answer or returns no useful matches, search GitHub.
 
-Use the `github_search_code` tool of the ops tier with the query:
+Use the `search_code` tool of the `github` server with the query:
 `<app> filename:helmrelease.yaml path:kubernetes/apps`
 
 Rank the results in this order:
@@ -72,7 +71,7 @@ Rank the results in this order:
 
 Take the owner/repo and the path from the chosen URL. Then fetch the file through MCP:
 
-Use the `github_get_file_contents` tool of the ops tier with `owner`, `repo`, and `path` from the
+Use the `get_file_contents` tool of the `github` server with `owner`, `repo`, and `path` from the
 result URL.
 
 If the first result looks incomplete, fetch one or two more. A result is incomplete if it is a
