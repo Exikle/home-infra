@@ -20,13 +20,6 @@ resource "truenas_dataset" "frigate" {
   compression = "inherit"
 }
 
-resource "truenas_dataset" "nvr" {
-  name        = "atlas/nvr"
-  type        = "filesystem"
-  compression = "off"
-  refquota    = 1099511627776
-}
-
 resource "truenas_dataset" "forgejo_packages" {
   name        = "atlas/forgejo-packages"
   type        = "filesystem"

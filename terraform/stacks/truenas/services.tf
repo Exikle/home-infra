@@ -6,8 +6,8 @@ resource "truenas_ssh_config" "this" {
   weak_ciphers = []
 }
 
-# iSCSI had zero targets, extents or portals when it was switched off (2026-09-23).
 resource "truenas_service" "iscsitarget" {
   name    = "iscsitarget"
-  enabled = false
+  enabled = true
+  running = true
 }

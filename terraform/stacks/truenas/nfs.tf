@@ -26,17 +26,6 @@ resource "truenas_nfs_share" "frigate" {
   mapall_group = "kubernetes"
 }
 
-resource "truenas_nfs_share" "nvr" {
-  path          = "/mnt/atlas/nvr"
-  comment       = "Camera NVR recordings"
-  enabled       = true
-  networks      = ["10.10.62.10/32"]
-  maproot_user  = "root"
-  maproot_group = "root"
-
-  depends_on = [truenas_dataset.nvr]
-}
-
 resource "truenas_nfs_share" "forgejo_packages" {
   path          = "/mnt/atlas/forgejo-packages"
   comment       = "Forgejo packages on hestia"
