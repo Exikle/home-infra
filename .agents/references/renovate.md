@@ -200,6 +200,18 @@ The rule is `.renovate/apps/mautrix-signal.json5`. It sets
 that scheme, Renovate sorts the tags correctly, and it never offers a tag below the current pin.
 mautrix-whatsapp publishes only the new scheme, so it has no rule.
 
+### Silo — updates twice a week
+
+Silo ships a build almost every day. Each build costs a Kritika review and a restart of the only
+Silo pod. In the week to 2026-12-26, Silo made 8 PRs and 12 reviews, 12% of the cost of Kritika.
+One PR that stayed open was reviewed five times, because Renovate kept moving it to newer builds.
+
+The rule is `.renovate/apps/silo.json5`. Renovate opens and updates the Silo PR only on Monday and
+Thursday, from 00:00 to 03:59. With `updateNotScheduled: false`, Renovate does not touch an open
+PR between those nights. Forgejo can still merge it when its checks pass. Renovate's own merges and
+conflict fixes wait for the next window. To get a build sooner, for example an urgent security fix,
+tick its box on the Dependency Dashboard.
+
 ### The zer0ver guard
 
 The zer0ver policy (preset 5.0.0+) reclassifies 0.x minors as breaking. They get a

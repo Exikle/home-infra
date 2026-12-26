@@ -15,6 +15,7 @@
     "local>exikle/home-infra//.renovate/apps/mautrix-signal.json5",
     "local>exikle/home-infra//.renovate/apps/mautrix-whatsapp.json5",
     "local>exikle/home-infra//.renovate/apps/nix-fetch-pins.json5",
+    "local>exikle/home-infra//.renovate/apps/silo.json5",
     "local>exikle/home-infra//.renovate/apps/truenas-apps.json5",
     "local>exikle/home-infra//.renovate/apps/vchord.json5",
     "local>exikle/home-infra//.renovate/apps/zitadel.json5",

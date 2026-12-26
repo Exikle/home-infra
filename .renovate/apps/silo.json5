@@ -1,0 +1,12 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "silo: update on Monday and Thursday nights only. It ships a build almost every day, and each one costs a review and a restart",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/silo-server/silo-server"],
+      schedule: ["* 0-3 * * 1,4"],
+      updateNotScheduled: false,
+    },
+  ],
+}
