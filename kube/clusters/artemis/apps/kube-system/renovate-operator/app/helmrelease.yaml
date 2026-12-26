@@ -35,6 +35,10 @@ spec:
           - app_admin
         readerGroups:
           - app_ops
+    policy:
+      enabled: true
+      allowedHosts:
+        - git.dcunha.io
     route:
       enabled: true
       additionalRules:
