@@ -1,11 +1,33 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["kube/components/postgres/roles/resourceset.yaml"],
+      matchStrings: [
+        "name:[ \\t]+vchord[ \\t]*\\r?\\n[ \\t]+version:[ \\t]+[\"']?(?<currentValue>\\d+\\.\\d+\\.\\d+)[\"']?",
+      ],
+      datasourceTemplate: "docker",
+      depNameTemplate: "ghcr.io/pgsty/cnpg/vchord",
+      extractVersionTemplate: "^(?<version>\\d+\\.\\d+\\.\\d+)-19$",
+      versioningTemplate: "semver",
+    },
+  ],
   packageRules: [
     {
-      description: "The vchord Database version follows ghcr.io/home-operations/vchord, not the cnpg preset's vchord-scratch",
+      description: "The cnpg preset's vchord-scratch manager also matches the Database vchord pin. The custom manager above owns it",
       matchDatasources: ["docker"],
       matchPackageNames: ["ghcr.io/tensorchord/vchord-scratch"],
       enabled: false,
+    },
+    {
+      description: "vchord Database version: never automerge. It must match the vchord image in the cnpg catalog, or ALTER EXTENSION UPDATE fails",
+      matchFileNames: ["kube/components/postgres/roles/resourceset.yaml"],
+      matchPackageNames: ["ghcr.io/pgsty/cnpg/vchord"],
+      automerge: false,
+      prBodyNotes: [
+        "> ⛔ **Do not automerge.** Merge only with the cnpg-catalogs digest bump that ships this vchord version for PostgreSQL 19.",
+      ],
     },
   ],
 }

@@ -1,0 +1,38 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["nix/modules/services/incus.nix"],
+      matchStrings: [
+        'version[ \\t]*=[ \\t]*"(?<currentValue>[^"]+)";[\\s\\S]*?github\\.com/(?<depName>xlmnxp/ixui)/releases/',
+      ],
+      datasourceTemplate: "github-releases",
+      extractVersionTemplate: "^v(?<version>.+)$",
+      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-alpha$",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["nix/modules/services/forgejo/default.nix"],
+      matchStrings: [
+        'githubTheme = lib\\.mkOption \\{[\\s\\S]*?version = "(?<currentValue>[^"]+)";',
+      ],
+      datasourceTemplate: "github-releases",
+      depNameTemplate: "whereareiam/forgejo-github-theme",
+    },
+  ],
+  packageRules: [
+    {
+      description: "Nix fetch pins: never automerge. Renovate cannot recompute the fetch hashes beside the version",
+      matchFileNames: [
+        "nix/modules/services/incus.nix",
+        "nix/modules/services/forgejo/default.nix",
+      ],
+      matchDatasources: ["github-releases"],
+      automerge: false,
+      prBodyNotes: [
+        "> ⛔ **Merge by hand.** Update the `sha256-` hashes beside the version (`nix-prefetch-url` or a failed build shows them). Comin deploys this to hestia.",
+      ],
+    },
+  ],
+}

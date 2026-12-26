@@ -651,9 +651,10 @@ commit. If you do, follow these rules:
   changes neither rolls nothing. Do not drop the digest: with `latest` alone, Flux would apply new
   catalogs without review. An extension that needs a library image must be listed in the
   catalog and in the Cluster's `postgresql.extensions`. The vchord `version` on the `Database`
-  (`kube/components/postgres/roles/resourceset.yaml`) has no Renovate source on purpose. Move it
-  only in the PR that bumps the catalog digest, to the version the catalog's PostgreSQL 19
-  vchord image ships, after you check that the image carries the upgrade script. Keep the
+  (`kube/components/postgres/roles/resourceset.yaml`) follows the `-19` tags of
+  `ghcr.io/pgsty/cnpg/vchord`, the image the catalog uses (`.renovate/apps/vchord.json5`). That
+  PR never automerges. Merge it only with the PR that bumps the catalog digest, after you check
+  that the catalog ships that vchord version and the image carries the upgrade script. Keep the
   `cnpg-catalog` Kustomization, `ocirepository.yaml` and `artifactgenerator.yaml`:
   `cnpg-catalog-signed` needs them.
 - A catalog change that moves a preloaded extension (`shared_preload_libraries: [vchord]`) can

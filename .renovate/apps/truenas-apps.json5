@@ -1,0 +1,25 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["terraform/stacks/truenas/*.tf"],
+      matchStrings: [
+        'image[ \\t]*=[ \\t]*"(?<depName>[^:"@\\s]+):(?<currentValue>[^@"\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"',
+      ],
+      datasourceTemplate: "docker",
+    },
+  ],
+  packageRules: [
+    {
+      description: "TrueNAS custom app images: never automerge. A merge does nothing until someone runs tofu apply on atlas",
+      matchFileNames: ["terraform/stacks/truenas/*.tf"],
+      matchDatasources: ["docker"],
+      automerge: false,
+      prBodyNotes: [
+        "> ⚠️ **Changes real hardware.** Run `tofu apply` in `terraform/stacks/truenas` after the merge.",
+      ],
+      addLabels: ["area/infra"],
+    },
+  ],
+}
