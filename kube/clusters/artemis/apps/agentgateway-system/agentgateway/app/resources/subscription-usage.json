@@ -1,0 +1,147 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "type": "datasource",
+      "pluginId": "prometheus"
+    }
+  ],
+  "uid": "agentgateway-subscription-usage",
+  "title": "Agentgateway Subscription Usage",
+  "description": "Claude, Codex and OpenCode Go usage inferred from model names on Artemis. Does not show traffic outside the gateway or remaining plan quota.",
+  "tags": ["agentgateway"],
+  "schemaVersion": 42,
+  "time": { "from": "now-7d", "to": "now" },
+  "links": [
+    { "type": "link", "title": "Agentgateway overview", "url": "/d/agentgateway/agentgateway" }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Subscription totals",
+      "description": "Totals for the selected range. Overall is calculated before grouping by model. Input includes cache reads and writes. Cached input shows only cache reads, a subset of Input: do not add the two columns. Requests count timed AI operations, including failures, not every HTTP request. Unknown or missing models go to Unmapped.",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "expr": "WITH (\n  token(t) = increase(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=t}[$__range]),\n  raw = (\n    label_set(token(\"input\"), \"measure\", \"Input\"),\n    label_set(token(\"input_cache_read\"), \"measure\", \"Cached input\"),\n    label_set(token(\"output\"), \"measure\", \"Output\"),\n    label_set(increase(agentgateway_gen_ai_server_request_duration_count{namespace=\"cortex\"}[$__range]), \"measure\", \"Requests\")\n  ),\n  mapped = label_replace(label_replace(label_replace(\n    label_set(raw, \"subscription\", \"Unmapped\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\"),\n  overall = sum(raw) by (measure),\n  zero(s) = label_set(0 * overall, \"subscription\", s)\n)\n(sum(mapped) by (subscription, measure) or zero(\"Claude\") or zero(\"Codex\") or zero(\"OpenCode Go\") or zero(\"Unmapped\") or label_set(overall, \"subscription\", \"Overall\"))"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": { "rowField": "subscription", "columnField": "measure", "valueField": "Value" }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": { "subscription\\measure": "Subscription" },
+            "indexByName": {
+              "subscription\\measure": 0,
+              "Input": 1,
+              "Cached input": 2,
+              "Output": 3,
+              "Requests": 4
+            }
+          }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "locale", "decimals": 0 }, "overrides": [] }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Input and cached input over time",
+      "description": "Tokens per second. Cached input is already part of Input and is shown separately, not stacked.",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{subscription}} · {{gen_ai_token_type}}",
+          "expr": "WITH (\n  raw = rate(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=~\"input|input_cache_read\"}[$__rate_interval]),\n  mapped = label_replace(label_replace(label_replace(\n    label_set(raw, \"subscription\", \"Unmapped\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\")\n)\n(sum(mapped) by (subscription, gen_ai_token_type) or label_set(0 * sum(raw) by (gen_ai_token_type), \"subscription\", \"Unmapped\"))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "suffix: tokens/s" }, "overrides": [] }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Output over time",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 17 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{subscription}}",
+          "expr": "WITH (\n  raw = rate(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=\"output\"}[$__rate_interval]),\n  mapped = label_replace(label_replace(label_replace(\n    label_set(raw, \"subscription\", \"Unmapped\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\")\n)\n(sum(mapped) by (subscription) or label_set(0 * sum(raw), \"subscription\", \"Unmapped\"))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "suffix: tokens/s" }, "overrides": [] }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "AI requests over time",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 17 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{subscription}}",
+          "expr": "WITH (\n  raw = rate(agentgateway_gen_ai_server_request_duration_count{namespace=\"cortex\"}[$__rate_interval]),\n  mapped = label_replace(label_replace(label_replace(\n    label_set(raw, \"subscription\", \"Unmapped\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\")\n)\n(sum(mapped) by (subscription) or label_set(0 * sum(raw), \"subscription\", \"Unmapped\"))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Subscription totals by client",
+      "description": "Totals by gateway user_id for the selected range. Unidentified means no user_id was reported. A blank cell means the gateway reported no samples for that measure.",
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 26 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "expr": "WITH (\n  token(t) = increase(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=t}[$__range]),\n  raw = (\n    label_set(token(\"input\"), \"measure\", \"Input\"),\n    label_set(token(\"input_cache_read\"), \"measure\", \"Cached input\"),\n    label_set(token(\"output\"), \"measure\", \"Output\"),\n    label_set(increase(agentgateway_gen_ai_server_request_duration_count{namespace=\"cortex\"}[$__range]), \"measure\", \"Requests\")\n  ),\n  mapped = label_replace(label_replace(label_replace(\n    label_set(raw, \"subscription\", \"Unmapped\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\"),\n  by_client = sum(label_replace(mapped, \"user_id\", \"Unidentified\", \"user_id\", \"^$\")) by (subscription, user_id, measure)\n)\nlabel_join(by_client, \"client\", \" / \", \"subscription\", \"user_id\")"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": { "rowField": "client", "columnField": "measure", "valueField": "Value" }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": { "client\\measure": "Subscription / client" },
+            "indexByName": {
+              "client\\measure": 0,
+              "Input": 1,
+              "Cached input": 2,
+              "Output": 3,
+              "Requests": 4
+            }
+          }
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "locale", "decimals": 0 }, "overrides": [] }
+    }
+  ]
+}

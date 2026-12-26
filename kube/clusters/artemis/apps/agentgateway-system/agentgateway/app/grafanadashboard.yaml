@@ -12,3 +12,20 @@ spec:
   configMapRef:
     name: agentgateway-dashboard
     key: agentgateway.json
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/grafana.integreatly.org/grafanadashboard_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: agentgateway-subscription-usage
+spec:
+  allowCrossNamespaceImport: true
+  configMapRef:
+    key: subscription-usage.json
+    name: agentgateway-subscription-usage
+  datasources:
+    - datasourceName: prometheus
+      inputName: DS_PROMETHEUS
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
