@@ -52,9 +52,9 @@ Outside a task, pass the context on both clusters: `--context artemis` or
    cluster when CI publishes its artifact. Test a change live before you commit it:
    `mise run //kube/clusters/<cluster>:test-ks <ns> <ks>...` from your worktree. Then check that
    the live deployment works, and commit and land it (`commit-style.md` § Go-ahead says when you
-   land on your own and when you wait for the user). If you test by hand, suspend the root Kustomization and the target
-   Kustomization first, as two calls. `apply-ks` suspends nothing, and a child that reconciles on
-   its own interval silently reverts your edits.
+   land on your own and when you wait for the user). If you test by hand, suspend the target
+   Kustomization first. `apply-ks` suspends nothing, and a Kustomization that reconciles on its
+   own interval silently reverts your edits. The root keeps running.
 2. The MCP k8s tools are read-only, and they point at Artemis only. Do not change a cluster
    through an MCP tool, and do not use one for Frostlink (use `kubectl --context frostlink`).
    Changes go through git. During a test, they can also go through the `test-ks` or `apply-ks`

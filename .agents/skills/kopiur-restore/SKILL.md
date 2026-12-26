@@ -168,7 +168,7 @@ Then add a Kustomization document to the `ks.yaml` of the app that points at `./
 
 ### 2. Apply and watch
 
-Suspend the root first (`AGENTS.md` rule 1). The recovery Kustomization exists only locally, so
+Suspend the root first. This is an exception to `AGENTS.md` rule 1. The recovery Kustomization exists only locally, so
 there is no target to suspend. Run `apply-ks` from the worktree, or it renders the tree of `main`
 (`.agents/references/landing.md` § Step 2):
 

@@ -36,8 +36,8 @@ kubectl get pvc -n <ns> <pvc> -o jsonpath='{.spec.dataSourceRef.kind}/{.spec.dat
 
 ## Step 1: Suspend Flux
 
-Suspend the root Kustomization and the Kustomization of the app, in two calls (`AGENTS.md`
-rule 1). Otherwise a reconcile in the middle of these steps undoes them.
+Suspend the root Kustomization and the Kustomization of the app, in two calls. This is an
+exception to `AGENTS.md` rule 1. Otherwise a reconcile in the middle of these steps undoes them.
 
 ```bash
 mise run //kube/clusters/artemis:suspend-ks flux-system flux-system

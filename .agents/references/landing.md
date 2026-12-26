@@ -11,26 +11,31 @@ stops halfway. The examples use Artemis. For Frostlink, use the same tasks under
 clean, and the main checkout is on `main` and clean. If `origin/main` moved, it rebases the
 branch. It stops with "main moved under your test, re-test" when the new commits touch
 `kube/base/`, `kube/components/` or the path of a tested Kustomization. `--force` skips that
-stop. It waits up to 15 minutes for the artifact of each cluster. If the OCIRepository goes
+stop. It also stops before the push when the root or `base` is suspended and is not one of the
+targets, because another session owns that pause. It waits up to 15 minutes for the artifact of each cluster. If the OCIRepository goes
 `Ready=False`, or the `Push OCI Artifact` run fails, it stops and leaves the Kustomizations
-suspended. Otherwise it resumes the root first and each target after it, then removes the
-worktree and the remote branch.
+suspended. Otherwise it waits until the root and then `base` applied the current artifact.
+It resumes either one only if it is a target. Then it resumes each target, and removes the
+worktree and the remote branch. A later commit on `main` that contains yours also counts.
 
 For each target that uses an `ExternalArtifact`, `land` waits for that artifact to carry the
 commit before it resumes the target. If the wait times out after about 3 minutes, `land` leaves
 the target suspended and exits with an error. If a step during resume fails, `land` prints the
-pending resume commands in order, with the roots first. The same artifact check applies before
+pending resume commands in order, with the root and `base` first. The same artifact check applies before
 a manual resume.
 
-## Step 0. Suspend the root and the target
+## Step 0. Suspend the target
 
-Suspend both, in two calls. `apply-ks` does not suspend for you. Order does not matter, and both
-calls are idempotent.
+Suspend each Kustomization that you test. `apply-ks` does not suspend for you. The call is
+idempotent. The root and `base` keep running. They do not set `spec.suspend`, so they do not
+undo it.
 
 ```bash
-mise run //kube/clusters/artemis:suspend-ks flux-system flux-system
 mise run //kube/clusters/artemis:suspend-ks <ns> <ks-name>
 ```
+
+This also covers an edit to the `ks.yaml` of the app. `apply-ks` renders with your local `ks.yaml`,
+but it does not change the live Kustomization object, so its owner has nothing to revert.
 
 `apply-ks` writes your uncommitted edits. Children reconcile on their own interval, and a child
 that reconciles during a session silently reverts those edits. Across a dependency chain, a stale
@@ -94,14 +99,22 @@ An app Kustomization reads its own `ExternalArtifact` (`app-structure.md` § Per
 If the content of the app changed, wait until that artifact carries your commit too:
 `kubectl get externalartifact -n <ns> <app-folder> --context artemis -o jsonpath='{.status.artifact.metadata.org\.opencontainers\.image\.revision}'`.
 
-Then resume, root first and then the target, as two calls:
+Then wait until the root and `base` applied that artifact. Until they do, the target still has its
+old spec. Both must show the `.status.artifact.revision` of the OCIRepository:
 
 ```bash
-mise run //kube/clusters/artemis:resume-ks flux-system flux-system
+kubectl get kustomization -n flux-system flux-system base --context artemis \
+  -o custom-columns=NAME:.metadata.name,SUSPEND:.spec.suspend,APPLIED:.status.lastAppliedRevision
+```
+
+If one of them is suspended and you suspended it, resume it first, the root before `base`. If
+another session suspended it, wait. Then resume the target:
+
+```bash
 mise run //kube/clusters/artemis:resume-ks <ns> <ks-name>
 ```
 
-`resume-ks` refuses to wake a child while the root is still suspended, and it warns if anything
-else is still suspended. A resume before the artifact is rebuilt applies the old revision and
+`resume-ks` refuses to wake a child while the root or its owner is still suspended. It also lists
+anything else that is suspended. Another agent's test can own those, so resume only yours. A resume before the artifact is rebuilt applies the old revision and
 silently reverts what you landed. `✔ applied revision` alone proves nothing. Make sure that the
 live object still carries your field.

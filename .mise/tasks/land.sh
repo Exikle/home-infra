@@ -13,6 +13,14 @@ targets=()
 eval "targets=(${usage_target})"
 git_main() { git -C "$main" "$@"; }
 kc() { local c="$1"; shift; KUBECONFIG="$main/kube/clusters/$c/kubeconfig" kubectl --context "$c" "$@"; }
+is_target() { [[ " ${targets[*]} " == *" $1 "* ]]; }
+carries() {
+    local have="${1##*:}"
+    [[ "$have" != "$sha" ]] || return 0
+    [[ "$have" =~ ^[0-9a-f]{40}$ ]] || return 1
+    git_main cat-file -e "$have" 2>/dev/null || git_main fetch -q origin || return 1
+    git_main merge-base --is-ancestor "$sha" "$have" 2>/dev/null
+}
 clusters="$(printf '%s\n' "${targets[@]}" | cut -d: -f1 | sort -u)"
 
 for t in "${targets[@]}"; do
@@ -27,6 +35,16 @@ git_main rev-parse --verify -q "refs/heads/$usage_branch" >/dev/null || mise run
 [[ -z "$(git -C "$dir" status --porcelain)" ]] || mise run //:log fatal "Worktree is not clean" dir "$dir"
 [[ "$(git_main branch --show-current)" == "main" ]] || mise run //:log fatal "Main checkout is not on main" dir "$main"
 [[ -z "$(git_main status --porcelain)" ]] || mise run //:log fatal "Main checkout is not clean" dir "$main"
+
+# A paused parent that is not a target belongs to another session.
+for c in $clusters; do
+    for parent in flux-system base; do
+        paused="$(kc "$c" get kustomization -n flux-system "$parent" --request-timeout=5s -o jsonpath='{.spec.suspend}')" \
+            || mise run //:log fatal "Could not read the Kustomization, nothing was pushed" cluster "$c" ks "flux-system/$parent"
+        [[ "$paused" != true ]] || is_target "$c:flux-system/$parent" \
+            || mise run //:log fatal "Suspended by another session, nothing was pushed. Wait for it, or resume it if it is yours" cluster "$c" ks "flux-system/$parent"
+    done
+done
 
 git_main fetch origin
 base="$(git_main merge-base "$usage_branch" origin/main)"
@@ -57,7 +75,7 @@ git_main push origin main
 sha="$(git_main rev-parse HEAD)"
 mise run //:log info "Pushed" sha "$sha"
 
-resume_hint() { for c in $clusters; do echo "  mise run //kube/clusters/$c:resume-ks flux-system flux-system, then each target"; done; }
+resume_hint() { for c in $clusters; do echo "  mise run //kube/clusters/$c:resume-ks <ns> <ks> for each target, after the root and base applied $sha or a later commit"; done; }
 declare -A unchanged=()
 for c in $clusters; do
     if [[ -z "$(git_main diff --no-renames --name-only "$before" "$sha" -- kube/base/ kube/components/ "kube/clusters/$c/"{apps,components}/)" ]]; then
@@ -68,7 +86,7 @@ for c in $clusters; do
     mise run //:log info "Waiting for the artifact" cluster "$c" sha "$sha"
     for i in $(seq 0 59); do
         rev="$(kc "$c" get ocirepository -n flux-system flux-system -o jsonpath='{.status.artifact.metadata.org\.opencontainers\.image\.revision}' 2>/dev/null || true)"
-        [[ "$rev" == *"$sha"* ]] && break
+        carries "$rev" && break
         ready="$(kc "$c" get ocirepository -n flux-system flux-system -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)"
         if [[ "$ready" == "False" ]]; then
             resume_hint
@@ -82,7 +100,7 @@ for c in $clusters; do
         (( i % 6 == 0 )) && mise run "//kube/clusters/$c:sync-flux" ocirepo flux-system
         sleep 15
     done
-    if [[ "$rev" != *"$sha"* ]]; then
+    if ! carries "$rev"; then
         resume_hint
         mise run //:log fatal "Timed out after 15 minutes, left suspended" cluster "$c" sha "$sha"
     fi
@@ -92,29 +110,59 @@ done
 # Resume the tested Kustomizations.
 declare -A resumed=()
 resume_recovery() {
-    local code="$1" failed="${2:-}" cluster root target nsks
+    local code="$1" failed="${2:-}" cluster parent target nsks
     if [[ -n "$failed" ]]; then
         printf 'The resume command failed for %s. Check whether it is still suspended before retrying.\n' "$failed"
     fi
+    printf 'Before resuming any target, wait until flux-system and base in its cluster are Ready and their lastAppliedRevision equals .status.artifact.revision of the flux-system OCIRepository.\n'
+    printf 'If either one is suspended and you did not suspend it, leave it alone and wait.\n'
     printf 'Run the pending resume commands in this order.\n'
     printf 'Before resuming a target that uses an ExternalArtifact, wait until its artifact carries %s.\n' "$sha"
     for cluster in $clusters; do
-        root="$cluster:flux-system/flux-system"
-        [[ "${resumed[$root]:-}" == yes ]] || printf '  mise run //kube/clusters/%s:resume-ks flux-system flux-system\n' "$cluster"
+        for parent in flux-system base; do
+            ! is_target "$cluster:flux-system/$parent" || [[ "${resumed[$cluster:flux-system/$parent]:-}" == yes ]] \
+                || printf '  mise run //kube/clusters/%s:resume-ks flux-system %s\n' "$cluster" "$parent"
+        done
     done
     for target in "${targets[@]}"; do
         nsks="${target#*:}"
-        [[ "$nsks" == flux-system/flux-system || "${resumed[$target]:-}" == yes ]] && continue
+        [[ "$nsks" == flux-system/flux-system || "$nsks" == flux-system/base || "${resumed[$target]:-}" == yes ]] && continue
         printf '  mise run //kube/clusters/%s:resume-ks %q %q\n' "${target%%:*}" "${nsks%/*}" "${nsks#*/}"
     done
     exit "$code"
 }
 
+# A target resumed before its owner applied the commit runs its old spec.
+wait_applied() {
+    local c="$1" name="$2" want state suspend generation observed ready applied i deadline=$((SECONDS + 300))
+    for ((i = 0; i < 60 && SECONDS < deadline; i++)); do
+        want="$(kc "$c" get ocirepository -n flux-system flux-system --request-timeout=5s -o jsonpath='{.status.artifact.revision}' 2>/dev/null)" || want=""
+        state="$(kc "$c" get kustomization -n flux-system "$name" --request-timeout=5s -o jsonpath='{.spec.suspend}/{.metadata.generation}/{.status.observedGeneration}/{.status.conditions[?(@.type=="Ready")].status}/{.status.lastAppliedRevision}' 2>/dev/null)" || state=""
+        IFS=/ read -r suspend generation observed ready applied <<<"$state"
+        [[ -n "$want" && "$suspend" != true && "$generation" == "$observed" && "$ready" == True && "$applied" == "$want" ]] && return 0
+        sleep 5 || return 1
+    done
+    return 1
+}
+
 for c in $clusters; do
-    mise run "//kube/clusters/$c:resume-ks" flux-system flux-system || resume_recovery 2 "$c:flux-system/flux-system" >&2
-    resumed["$c:flux-system/flux-system"]=yes
+    for parent in flux-system base; do
+        if [[ "$(kc "$c" get kustomization -n flux-system "$parent" --request-timeout=5s -o jsonpath='{.spec.suspend}' 2>/dev/null)" == true ]]; then
+            if ! is_target "$c:flux-system/$parent"; then
+                printf '%s was suspended by another session. Left the targets suspended.\n' "$c:flux-system/$parent" >&2
+                resume_recovery 1 >&2
+            fi
+            mise run "//kube/clusters/$c:resume-ks" flux-system "$parent" || resume_recovery 2 "$c:flux-system/$parent" >&2
+        fi
+        if ! wait_applied "$c" "$parent"; then
+            printf 'Timed out waiting for %s to apply the current artifact. Left the targets suspended.\n' "$c:flux-system/$parent" >&2
+            resume_recovery 1 >&2
+        fi
+        resumed["$c:flux-system/$parent"]=yes
+    done
     for t in "${targets[@]}"; do
         [[ "${t%%:*}" == "$c" ]] || continue
+        [[ "${resumed[$t]:-}" != yes ]] || continue
         nsks="${t#*:}"
         if ! src="$(kc "$c" get kustomization -n "${nsks%/*}" "${nsks#*/}" --request-timeout=5s -o jsonpath='{.spec.sourceRef.kind}/{.spec.sourceRef.namespace}/{.spec.sourceRef.name}')" \
             || [[ ! "$src" =~ ^[^/]+/[^/]*/[^/]+$ ]]; then
@@ -127,10 +175,10 @@ for c in $clusters; do
             deadline=$((SECONDS + 180))
             for ((i = 0; i < 36 && SECONDS < deadline; i++)); do
                 rev="$(kc "$c" get externalartifact -n "$ens" "$ean" --request-timeout=5s -o jsonpath='{.status.artifact.metadata.org\.opencontainers\.image\.revision}' 2>/dev/null)" || rev=""
-                [[ "$rev" == *"$sha"* ]] && break
+                carries "$rev" && break
                 sleep 5 || resume_recovery 2 >&2
             done
-            if [[ "$rev" != *"$sha"* ]]; then
+            if ! carries "$rev"; then
                 printf 'Timed out waiting for ExternalArtifact %s to carry %s (last revision: %s). Left %s suspended.\n' \
                     "$ens/$ean" "$sha" "${rev:-unknown}" "$t" >&2
                 resume_recovery 1 >&2

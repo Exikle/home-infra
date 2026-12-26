@@ -2,7 +2,7 @@
 """Behavioural tests for this repo's agent instructions.
 
 `check-agent-config.py` proves a file is *wired*. It cannot prove the wiring carries meaning — that
-an agent reading the assembled context actually comes away knowing to suspend the root Kustomization
+an agent reading the assembled context actually comes away knowing to suspend the app's Kustomization
 before `apply-ks`, or that `ceph-block` no longer exists. That is what this does: assemble the real
 context an agent would get, ask it questions the instructions are supposed to answer, and score the
 replies against required and forbidden strings.

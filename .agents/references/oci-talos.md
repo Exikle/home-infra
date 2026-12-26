@@ -290,11 +290,8 @@ stale CSINode topology keys block every new PVC.
 tuppr starts an upgrade when `currentVersion != targetVersion`. It does not test "newer than", and
 there is no guard against a downgrade. Never apply a version bump out of band while Flux still
 serves the old value from git. If you do, the next reconcile reverts the CR, and tuppr downgrades the
-node. Commit the bump. If you must test it live first, suspend the root and the child, as two
-calls, before you apply:
-
-1. Run `mise run //kube/clusters/frostlink:suspend-ks flux-system flux-system`.
-2. Run `mise run //kube/clusters/frostlink:suspend-ks tuppr-system tuppr-upgrades`.
+node. Commit the bump. If you must test it live first, suspend the child before you apply:
+`mise run //kube/clusters/frostlink:suspend-ks tuppr-system tuppr-upgrades`.
 
 The full sequence is in `commit-style.md` § Frostlink.
 

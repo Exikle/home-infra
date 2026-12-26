@@ -284,7 +284,8 @@ to `Retain` before such a change.
 ### Moving an existing app onto the StatefulSet
 
 Use this procedure for an app that still has a standalone `<app>` PVC and an old `Restore`.
-Suspend the root Kustomization and the app Kustomization first (`AGENTS.md` rule 1).
+Suspend the root Kustomization and the app Kustomization first. This is an exception to
+`AGENTS.md` rule 1.
 
 1. Scale the app to 0 (`scale-workload` in `tooling.md` § mise tasks).
 2. Run `snapshot-pvc` and make sure that the snapshot is `Succeeded`.

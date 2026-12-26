@@ -8,6 +8,8 @@ import unittest
 
 LAND = (Path(__file__).resolve().parents[1] / ".mise/tasks/land.sh").read_text()
 KC = next(line for line in LAND.splitlines() if line.startswith("kc()"))
+CARRIES = LAND[LAND.index("is_target() {"):LAND.index('\nclusters="$(')]
+PRECHECK = LAND[LAND.index("# A paused parent"):LAND.index("\ngit_main fetch origin\n")]
 RESUME_START = "# Resume the tested Kustomizations."
 RESUME = LAND[LAND.index(RESUME_START):LAND.index('\ncd "$main"')]
 
@@ -20,15 +22,47 @@ scenario="$1"
 clusters="$2"
 targets=()
 for cluster in $clusters; do
+    case "$scenario" in
+        root_failure|root_suspended) targets+=("$cluster:flux-system/flux-system") ;;
+        base_suspended) targets+=("$cluster:flux-system/base") ;;
+    esac
     targets+=("$cluster:apps/demo-config" "$cluster:apps/other")
 done
 sha=0123456789abcdef0123456789abcdef01234567
+later=89abcdef0123456789abcdef0123456789abcdef
 declare -A unchanged=()
+declare -A woken=()
+
+git_main() {
+    case "$1" in
+        cat-file|fetch) return 0 ;;
+        merge-base) [[ "$3" == "$sha" && "$4" == "$later" ]] ;;
+        *) return 99 ;;
+    esac
+}
+
+parent_state() {
+    local suspend="" applied=main@sha256:new observed=2
+    case "$scenario:$2" in
+        root_failure:flux-system|root_suspended:flux-system|base_suspended:base|root_foreign:flux-system|base_foreign:base)
+            [[ -n "${woken[$1:$2]:-}" ]] || suspend=true ;;
+        root_stale:flux-system|base_stale:base) applied=main@sha256:old ;;
+        base_old_spec:base) observed=1 ;;
+    esac
+    if [[ "$3" == "jsonpath={.spec.suspend}" ]]; then
+        printf '%s' "$suspend"
+    else
+        printf '%s/2/%s/True/%s' "$suspend" "$observed" "$applied"
+    fi
+}
 
 kubectl() {
+    [[ "$scenario" != parent_unreadable ]] || return 1
     [[ "$1" == --context && " $clusters " == *" $2 "* && "$3" == get && "$5" == -n ]] || return 99
     printf 'get %s %s/%s %s\n' "$2" "$6" "$7" "$4" >&3
     case "$4:$7" in
+        ocirepository:flux-system) printf 'main@sha256:new' ;;
+        kustomization:flux-system|kustomization:base) parent_state "$2" "$7" "${!#}" ;;
         kustomization:demo-config)
             case "$scenario" in
                 source_failure) return 1 ;;
@@ -47,6 +81,8 @@ kubectl() {
             case "$scenario" in
                 timeout) printf 'main@sha1:stale' ;;
                 artifact_read_failure) printf 'main@sha1:%s' "$sha"; return 1 ;;
+                later_commit) printf 'main@sha1:%s' "$later" ;;
+                unrelated_commit) printf 'main@sha1:%s' "${later//8/7}" ;;
                 *) printf 'main@sha1:%s' "$sha" ;;
             esac
             ;;
@@ -56,13 +92,14 @@ kubectl() {
 
 flux() {
     printf 'resume %s %s/%s\n' "$1" "$2" "$3" >&3
+    woken["$1:$3"]=yes
     [[ "$scenario:$3" != resume_failure:demo-config && "$scenario:$3" != root_failure:flux-system ]]
 }
 
 mise() {
     local cluster
     case "$1:$2" in
-        run://:log) return 0 ;;
+        run://:log) [[ "$3" != fatal ]] || { printf '%s\n' "$*" >&2; return 1; } ;;
         "run://kube/clusters/"*":resume-ks")
             cluster="${2#//kube/clusters/}"
             cluster="${cluster%:resume-ks}"
@@ -78,20 +115,25 @@ sleep() { [[ "$1" == 5 ]]; }
 
 
 class LandResumeTests(unittest.TestCase):
-    def run_resume(self, scenario, clusters="artemis"):
+    def run_resume(self, scenario, clusters="artemis", block=RESUME):
         return subprocess.run(
-            ["bash", "-euo", "pipefail", "-c", "\n".join((STUBS, KC, RESUME)),
+            ["bash", "-euo", "pipefail", "-c", "\n".join((STUBS, KC, CARRIES, block)),
              "test-land", scenario, clusters],
             capture_output=True, text=True, timeout=10, env={},
         )
 
-    def test_ready_resumes_root_then_targets_in_both_clusters(self):
+    def test_ready_checks_root_and_base_then_resumes_targets(self):
         for cluster, source_ns in (("artemis", "apps"), ("frostlink", "artifacts")):
             with self.subTest(cluster=cluster):
                 result = self.run_resume("ready", cluster)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.splitlines(), [
-                    f"resume {cluster} flux-system/flux-system",
+                    f"get {cluster} flux-system/flux-system kustomization",
+                    f"get {cluster} flux-system/flux-system ocirepository",
+                    f"get {cluster} flux-system/flux-system kustomization",
+                    f"get {cluster} flux-system/base kustomization",
+                    f"get {cluster} flux-system/flux-system ocirepository",
+                    f"get {cluster} flux-system/base kustomization",
                     f"get {cluster} apps/demo-config kustomization",
                     f"get {cluster} {source_ns}/demo externalartifact",
                     f"resume {cluster} apps/demo-config",
@@ -99,13 +141,59 @@ class LandResumeTests(unittest.TestCase):
                     f"resume {cluster} apps/other",
                 ])
 
+    def resumes(self, result):
+        return [line for line in result.stdout.splitlines() if line.startswith("resume ")]
+
+    def test_suspended_owner_is_resumed_before_the_targets(self):
+        for scenario, owner in (("root_suspended", "flux-system"), ("base_suspended", "base")):
+            with self.subTest(scenario=scenario):
+                result = self.run_resume(scenario)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.resumes(result), [
+                    f"resume artemis flux-system/{owner}",
+                    "resume artemis apps/demo-config",
+                    "resume artemis apps/other",
+                ])
+
+    def test_owner_paused_by_another_session_is_left_alone(self):
+        for scenario, owner in (("root_foreign", "flux-system"), ("base_foreign", "base")):
+            with self.subTest(scenario=scenario):
+                result = self.run_resume(scenario)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(self.resumes(result), [])
+                self.assertIn(f"artemis:flux-system/{owner} was suspended by another session", result.stderr)
+                self.assertNotIn("resume-ks flux-system", result.stderr)
+
+    def test_precheck_stops_before_the_push(self):
+        for scenario, code in (("ready", 0), ("root_suspended", 0), ("base_suspended", 0),
+                               ("root_foreign", 1), ("base_foreign", 1), ("parent_unreadable", 1)):
+            with self.subTest(scenario=scenario):
+                result = self.run_resume(scenario, "artemis frostlink", PRECHECK)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual("nothing was pushed" in result.stderr, code == 1)
+
+    def test_owner_that_did_not_apply_leaves_targets_suspended(self):
+        for scenario, owner in (("root_stale", "flux-system"), ("base_stale", "base"),
+                                ("base_old_spec", "base")):
+            with self.subTest(scenario=scenario):
+                result = self.run_resume(scenario)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(self.resumes(result), [])
+                self.assertIn(f"Timed out waiting for artemis:flux-system/{owner}", result.stderr)
+                self.assertIn("wait until flux-system and base in its cluster are Ready", result.stderr)
+                self.assertIn("mise run //kube/clusters/artemis:resume-ks apps demo-config", result.stderr)
+
+    def test_later_commit_counts_only_when_it_contains_ours(self):
+        self.assertEqual(self.run_resume("later_commit").returncode, 0)
+        self.assertEqual(self.run_resume("unrelated_commit").returncode, 1)
+
     def test_timeout_leaves_targets_suspended_and_prints_resume_command(self):
         for scenario in ("timeout", "artifact_read_failure"):
             with self.subTest(scenario=scenario):
                 result = self.run_resume(scenario, "frostlink")
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertEqual(result.stdout.count("externalartifact"), 36)
-                self.assertEqual(result.stdout.count("resume "), 1)
+                self.assertEqual(self.resumes(result), [])
                 self.assertNotIn("apps/other", result.stdout)
                 self.assertIn("Left frostlink:apps/demo-config suspended.", result.stderr)
                 self.assertIn(
@@ -118,7 +206,7 @@ class LandResumeTests(unittest.TestCase):
             with self.subTest(scenario=scenario):
                 result = self.run_resume(scenario)
                 self.assertEqual(result.returncode, 2, result.stderr)
-                self.assertEqual(result.stdout.count("resume "), 1)
+                self.assertEqual(self.resumes(result), [])
                 self.assertIn("Could not read the source for artemis:apps/demo-config", result.stderr)
 
     def test_failed_resume_stops_before_the_next_target(self):
@@ -136,7 +224,6 @@ class LandResumeTests(unittest.TestCase):
                     [line.strip() for line in result.stderr.splitlines()
                      if line.startswith("  mise run ")],
                     [
-                        "mise run //kube/clusters/frostlink:resume-ks flux-system flux-system",
                         "mise run //kube/clusters/artemis:resume-ks apps demo-config",
                         "mise run //kube/clusters/artemis:resume-ks apps other",
                         "mise run //kube/clusters/frostlink:resume-ks apps demo-config",
@@ -156,7 +243,7 @@ class LandResumeTests(unittest.TestCase):
     def test_failed_root_resume_prints_both_roots_before_targets(self):
         result = self.run_resume("root_failure", "artemis frostlink")
         self.assertEqual(result.returncode, 2, result.stderr)
-        self.assertEqual(result.stdout.splitlines(), ["resume artemis flux-system/flux-system"])
+        self.assertEqual(self.resumes(result), ["resume artemis flux-system/flux-system"])
         recovery = [line.strip() for line in result.stderr.splitlines()
                     if line.startswith("  mise run ")]
         self.assertEqual(recovery[:3], [

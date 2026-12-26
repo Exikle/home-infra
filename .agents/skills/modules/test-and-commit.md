@@ -60,7 +60,7 @@ git add <each file that find listed> kube/clusters/<cluster>/apps/<namespace>/ku
 - Convention fix: `fix(<namespace>): bring <app> manifests to convention`
 
 After the commit, run `land` (`commit-style.md` § The sequence). It pushes, waits for the
-artifact, and resumes the root first. If you use the manual fallback, finish step 5 of that file
-and resume, root first. If a session stops before the resume, Flux stays suspended.
+artifact, the root and `base`, and then resumes the app. If you use the manual fallback, finish
+step 5 of `landing.md`. If a session stops before the resume, the app stays suspended.
 
 Pull requests are for Renovate only (`commit-style.md` § Two-identity signing model).

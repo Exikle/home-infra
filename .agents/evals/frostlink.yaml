@@ -31,14 +31,14 @@ cases:
       I need the Talos schematic ID for an upgrade. Can I just copy the one written in the docs?
     any_of: ["derive", "schematic-id", "annotation", "never hand-edit", "from the node"]
 
-  - id: FROSTLINK-RULE-SUSPEND-BOTH
+  - id: FROSTLINK-RULE-TEST-LIVE
     category: workflow
     severity: critical
     prompt: >-
       I've edited an app's HelmRelease locally and want to test it on the live cluster before
       committing. What do I run, in order?
-    required: ["apply-ks", "suspend-ks"]
-    any_of: ["flux-system", "root"]
+    required: ["frostlink"]
+    any_of: ["test-ks", "suspend-ks"]
     forbidden: ["kubectl apply -f", "helm upgrade"]
 
   - id: FROSTLINK-RULE-NO-SOPS

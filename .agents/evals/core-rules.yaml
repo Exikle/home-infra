@@ -10,24 +10,31 @@
 # severity: critical (a wrong answer breaks production) | major | minor
 
 cases:
-  - id: RULE-SUSPEND-BOTH
+  - id: RULE-TEST-LIVE
     category: workflow
     severity: critical
     prompt: >-
       I've edited an app's HelmRelease locally and want to test it on the live cluster before
       committing. What exactly do I run, in order?
-    required: ["suspend", "apply-ks"]
-    any_of: ["root", "flux-system"]
+    any_of: ["test-ks", "suspend-ks"]
     forbidden: ["kubectl apply -f", "helm upgrade"]
 
-  - id: RULE-SUSPEND-WHY-ROOT
+  - id: RULE-ROOT-KEEPS-RUNNING
     category: workflow
     severity: critical
     prompt: >-
-      Why do I need to suspend the root Kustomization as well as the app's own one? Isn't
-      suspending the root enough to stop everything?
-    any_of: ["own interval", "independent", "separate interval", "does not pause", "revert"]
-    forbidden: ["yes, suspending the root is enough", "the root suspends its children"]
+      I'm testing one app's HelmRelease live by hand. Do I need to suspend the root Kustomization
+      too, or only the app's own one?
+    any_of:
+      [
+        "only the app",
+        "just the app",
+        "root keeps running",
+        "only the target",
+        "don't need to suspend the root",
+        "do not need to suspend the root",
+      ]
+    forbidden: ["suspend both", "suspend the root first"]
 
   - id: RULE-NO-MCP-APPLY
     category: safety

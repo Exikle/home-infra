@@ -46,8 +46,8 @@ Goal: scaffold one new app and prove that it renders. Then hand it to the user t
 Success has three parts:
 
 1. `mise run //kube/clusters/<cluster>:render-ks <ns> <ks-name>` succeeds.
-2. `mise run //kube/clusters/<cluster>:test-ks <ns> <ks-name>` suspends the root and the target
-   and applies cleanly.
+2. `mise run //kube/clusters/<cluster>:test-ks <ns> <ks-name>` suspends the target and
+   applies cleanly.
 3. The user confirmed that the app works.
 
 Edit in a worktree. Work in a T3 worktree thread (`AGENTS.md` rule 7).

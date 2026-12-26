@@ -30,11 +30,11 @@ These tasks carry a rule that their name does not show. The same names exist und
 `//kube/clusters/frostlink:`.
 
 ```bash
-mise run //kube/clusters/artemis:test-ks <ns> <ks>...        # suspend root + each ks, then apply-ks each; refuses in the main checkout
-mise run --yes //:land <type>/<slug> <cluster>:<ns>/<ks>...  # after the checks pass (commit-style.md § Go-ahead): rebase, ff-merge, push, wait for artifact, resume, remove worktree
-mise run //kube/clusters/artemis:suspend-ks <ns> <ks>        # suspends ONE ks; run it for the root too
+mise run //kube/clusters/artemis:test-ks <ns> <ks>...        # suspend each ks, then apply-ks each; the root keeps running; refuses in the main checkout
+mise run --yes //:land <type>/<slug> <cluster>:<ns>/<ks>...  # after the checks pass (commit-style.md § Go-ahead): rebase, ff-merge, push, wait for artifact, root and base, resume, remove worktree
+mise run //kube/clusters/artemis:suspend-ks <ns> <ks>        # suspends ONE ks; the root and base do not undo it
 mise run //kube/clusters/artemis:apply-ks <ns> <ks>          # render and apply live; suspends nothing
-mise run //kube/clusters/artemis:resume-ks <ns> <ks>         # resume ONE ks; root first, then the target
+mise run //kube/clusters/artemis:resume-ks <ns> <ks>         # resume ONE ks; refuses while the root or its owner is suspended
 mise run //kube/clusters/artemis:diff-ks <ns> <ks>           # read-only diff of a local render vs live; exit 1 = differs
 mise run //kube/clusters/artemis:sync-flux <res> [name]      # force-sync hr|ks|gitrepo|ocirepo|es; without a name it hits every one
 mise run //kube/clusters/artemis:render-ks <ns> <ks>         # offline validation with flate; hidden from mise tasks. The root uses flux build against the live cluster

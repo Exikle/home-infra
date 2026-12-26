@@ -115,7 +115,7 @@ tuppr, which wins).
 
 Use this only when tuppr is not available. tuppr starts an upgrade whenever the node version differs
 from the CR. So if git still holds the old version, tuppr downgrades the node again. Commit the
-version bump first, or suspend `tuppr-upgrades` with the root (`test-ks` does both, see
+version bump first, or suspend `tuppr-upgrades` (`test-ks` does it, see
 `commit-style.md` § The sequence). The user runs the `kubectl drain` line, because the guard
 blocks it for agents.
 

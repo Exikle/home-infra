@@ -123,7 +123,7 @@ kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" scale "$usage_workload" --repli
 '''
 
 [resume-ks]
-description = "Resume one Flux Kustomization — resume the root first if it is also suspended"
+description = "Resume one Flux Kustomization — refuses while the root or its owner is suspended"
 usage = '''
 arg "<ns>" help="Namespace of the Flux Kustomization"
 arg "<ks>" help="Name of the Flux Kustomization"
@@ -137,6 +137,14 @@ if [[ "$usage_ns/$usage_ks" != "flux-system/flux-system" ]]; then
         -o jsonpath='{.spec.suspend}' 2>/dev/null || true)"
     [[ "$root" != "true" ]] || mise run //:log fatal \
         "Root still suspended, resume it first: mise run $self:resume-ks flux-system flux-system"
+    owner="$(kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" get kustomization "$usage_ks" \
+        -o jsonpath='{.metadata.labels.kustomize\.toolkit\.fluxcd\.io/name}' 2>/dev/null || true)"
+    if [[ "$owner" == "base" ]]; then
+        base="$(kubectl --context "$KUBE_CONTEXT" -n flux-system get kustomization base \
+            -o jsonpath='{.spec.suspend}' 2>/dev/null || true)"
+        [[ "$base" != "true" ]] || mise run //:log fatal \
+            "Its owner is still suspended, resume it first: mise run $self:resume-ks flux-system base"
+    fi
 fi
 
 if [[ "$usage_ns/$usage_ks" == "flux-system/flux-system" ]]; then
@@ -151,7 +159,7 @@ mise run //:log info "Resumed" ns "$usage_ns" ks "$usage_ks"
 
 left="$(kubectl --context "$KUBE_CONTEXT" get kustomization -A \
     -o jsonpath='{range .items[?(@.spec.suspend==true)]}{.metadata.namespace}/{.metadata.name} {end}')"
-[[ -z "$left" ]] || mise run //:log warn "Still suspended — resume these too" targets "$left"
+[[ -z "$left" ]] || mise run //:log warn "Still suspended — resume only the ones you suspended, another test can own the rest" targets "$left"
 '''
 
 [snapshot-pvc]
@@ -187,13 +195,12 @@ mise run //:log info "Snapshots requested" count "$n"
 '''
 
 [suspend-ks]
-description = "Suspend one Flux Kustomization — suspend the root separately, or it reverts your edits"
+description = "Suspend one Flux Kustomization — it stays suspended while the root and base keep running"
 usage = '''
 arg "<ns>" help="Namespace of the Flux Kustomization"
 arg "<ks>" help="Name of the Flux Kustomization"
 '''
 run = '''
-self="//${MISE_CONFIG_ROOT#"$MISE_MONOREPO_ROOT"/}"
 mise run //:log info "Suspending" ns "$usage_ns" ks "$usage_ks"
 
 if [[ "$usage_ns/$usage_ks" == "flux-system/flux-system" ]]; then
@@ -213,13 +220,6 @@ case "$(kubectl --context "$KUBE_CONTEXT" -n "$usage_ns" get kustomization "$usa
             || mise run //:log fatal "Could not suspend" ns "$usage_ns" ks "$usage_ks"
         mise run //:log info "Suspended" ns "$usage_ns" ks "$usage_ks" ;;
 esac
-
-if [[ "$usage_ns/$usage_ks" != "flux-system/flux-system" ]]; then
-    root="$(kubectl --context "$KUBE_CONTEXT" -n flux-system get kustomization flux-system \
-        -o jsonpath='{.spec.suspend}' 2>/dev/null || true)"
-    [[ "$root" == "true" ]] || mise run //:log warn \
-        "Root NOT suspended, it will revert your edits: mise run $self:suspend-ks flux-system flux-system"
-fi
 '''
 
 [sync-flux]
@@ -298,7 +298,7 @@ kubectl --context "$KUBE_CONTEXT" get secret -n "$usage_ns" "$usage_secret" -o y
 '''
 
 [test-ks]
-description = "Suspend the root and the named Kustomizations, then apply each from this worktree — then wait for the user and run land"
+description = "Suspend the named Kustomizations, then apply each from this worktree — then check the live deployment and run land"
 usage = '''
 arg "<ns>" help="Namespace of the Flux Kustomizations"
 arg "<ks>" var=#true help="Names of the Flux Kustomizations to test"
@@ -309,7 +309,6 @@ self="//${MISE_CONFIG_ROOT#"$MISE_MONOREPO_ROOT"/}"
     || mise run //:log fatal "Run this from a worktree, apply-ks renders the tree of the working directory" next "start a T3 worktree thread (AGENTS.md rule 7)"
 eval "targets=(${usage_ks:-})"
 
-mise run "$self:suspend-ks" flux-system flux-system
 for ks in "${targets[@]}"; do
     mise run "$self:suspend-ks" "$usage_ns" "$ks"
 done
@@ -317,8 +316,8 @@ for ks in "${targets[@]}"; do
     mise run "$self:apply-ks" "$usage_ns" "$ks"
 done
 
-mise run //:log info "Suspended" root flux-system/flux-system targets "${targets[*]/#/$usage_ns/}"
-mise run //:log info "Now wait for the user to confirm the live deployment, then run land"
+mise run //:log info "Suspended" targets "${targets[*]/#/$usage_ns/}"
+mise run //:log info "Now check the live deployment, then run land"
 '''
 
 [render-ks]

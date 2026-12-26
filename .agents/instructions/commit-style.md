@@ -28,8 +28,9 @@ On GitHub, the bot apps are `dawn-pal[bot]` and `day-pal[bot]`. Renovate commits
 ## The sequence
 
 1. From your worktree, run `mise run //kube/clusters/<cluster>:test-ks <ns> <ks>...`. It suspends
-   the root and each Kustomization that you name, applies each one from the worktree, and prints
-   what is still suspended.
+   each Kustomization that you name, applies each one from the worktree, and prints what it
+   suspended. The root and `base` keep running, so agents can test different apps at the same
+   time.
 2. Check that the live deployment works: the Kustomization and HelmRelease are Ready, the pods
    are Ready, the logs show no new errors, and the feature itself answers (the route, the API,
    the job). A running pod alone is not proof. If the user has not given a go-ahead for this
@@ -37,14 +38,15 @@ On GitHub, the bot apps are `dawn-pal[bot]` and `day-pal[bot]`. Renovate commits
 3. Commit in the worktree. Then run
    `mise run --yes //:land <type>/<slug> <cluster>:<ns>/<ks>...` and name every cluster and
    Kustomization that you tested. `land` rebases if needed, pushes, waits for the artifact of
-   each cluster, resumes the root and then each target, and removes the worktree.
+   each cluster and for the root and `base` to apply it, resumes each target, and removes the
+   worktree.
 
 Start the T3 worktree thread from `origin/main`, not the local `main`. A test from a stale tree
 reverts newer Renovate bumps live.
 If `land` says "main moved under your test, re-test", test again.
 
-Do not resume a Kustomization until the artifact carries your commit. A resume right after the
-push applies the old revision and reverts your change. If a task fails or `land` stops halfway,
+Do not resume a Kustomization until the root and `base` applied your commit. A resume right after
+the push applies the old revision and reverts your change. If a task fails or `land` stops halfway,
 follow the manual Steps 0 to 5 in `landing.md`.
 
 ## Go-ahead

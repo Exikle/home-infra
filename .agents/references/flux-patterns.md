@@ -15,7 +15,10 @@ These points are specific to how Flux behaves:
   unpauses it only after the root is resumed. While the FluxInstance is paused, flux-operator does
   nothing at all. It does no Flux upgrades and no drift correction. Do not leave the root
   suspended.
-- `resume-ks` refuses to wake a child while the root is still suspended. Otherwise the child
+- A child stays suspended while the root and `base` run, because their manifests do not set
+  `spec.suspend`. So a test suspends only its own Kustomization.
+- `resume-ks` refuses to wake a child while the root or its owner is still suspended, and `land`
+  first waits until the root and `base` applied the new artifact. Otherwise the child
   reconciles its OLD spec and writes stale values straight back. That once regrew 13 PVCs, and
   `allowVolumeExpansion` made the growth one-way.
 - `mise run //kube/clusters/artemis:diff-ks <ns> <ks>` is read-only and safe to run at any time.
