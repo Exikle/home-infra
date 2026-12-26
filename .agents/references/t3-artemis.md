@@ -1,0 +1,90 @@
+# Artemis T3 Code pilot
+
+Draft only: the image digest is a placeholder. Do not land this branch as-is or land the intermediate commits on their own. This is one worker, not a pool: T3 keeps SQLite, peer identity and the operator's checkout on a retained 20 GiB claim. `Recreate` avoids sharing the claim between T3 pods. The claim is not a backup.
+
+## Creation and rollout order
+
+After owner approval, follow this order. Keep the HelmRelease unsuspended when landing. A missing item, invalid digest or suspended release can leave Flux NotReady and raise a critical alert.
+
+1. Commit the review fixes. The main-gateway alert fix can land on its own; do not land the pilot in pieces.
+2. Confirm the Codex login has no API key, paid credits or overage. See [model access](#model-access). Stop if this cannot be confirmed.
+3. Put `ssh_config`, `known_hosts`, `opencode.json`, `prove.sh` and a README in the private source repo `Exikle/t3-artemis`. The `Dockerfile` and `docker-bake.hcl` belong in `nightport/containers` under `apps/t3-artemis`, following the Dogear pattern. The source fetch is read-only. Do not bake credentials, the source checkout or other private code into the image or its layers.
+4. Create the separate private work repo `Exikle/t3-artemis-pilot` with Actions off and direct pushes to `main` disabled. Keep it free of sensitive code, secrets and dependencies. Tests use only Node or Python built-ins. Confirm outsiders cannot list or clone either private repo.
+5. Register a dedicated non-interactive write deploy key on `Exikle/t3-artemis-pilot` only. Never install it on `Exikle/t3-artemis`: that would let the worker change what goes into the image. Never add it to a user account, `home-infra`, `dotfiles`, `alcove`, `audire`, `keystone` or any other repo.
+6. Prepare both Artemis 1Password items before Flux sees the pilot manifests:
+    - `t3-artemis-models/API_KEY`: the dedicated model key for the isolated gateway.
+    - `t3-artemis-forgejo/SSH_PRIVATE_KEY`: the deploy key's private half, including its final newline. The pod mounts it read-only, root-owned and group-readable by GID 1000; it is not an environment variable or a file on the PVC.
+7. Build from the containers entry and run `prove.sh` from the private source checkout against the local image. Release `git.dcunha.io/nightport/t3-artemis:0.1.18` through `nightport/containers`. Verify a clean client can pull without credentials. Pin the published digest, not the local image ID. Only the image is public; the two repos and the T3 service stay private.
+
+8. Rebase onto current `origin/main` before testing or landing.
+9. In the supervised live test, reconcile `cortex/agentgateway-t3-artemis` first, then `cortex/cliproxyapi`, then `cortex/t3-artemis`. Verify ExternalSecrets, the deployment, the retained `miroir` claim, UID/GID 1000 and the absence of a Kubernetes token. Check the environment ID and checkout survive restart. Verify LAN TLS and WebSockets through `network/internal-gateway` only; a non-gateway pod must not connect to 3773. Verify the worker reaches only the named Git and model endpoints on their specified ports. Check admin SSH, Memini, Kubernetes, shared Envoy/agentgateway and internet egress are denied. Run the model and Git access checks before enabling real work, then land the pilot resources together. Pair from arcana in a private operator session only after an isolated turn works, using the narrowest peer access that permits the task. Remote worktrees start from that host's default branch; keep unpublished work local.
+
+## Git access
+
+HTTPS Git URLs for `git.dcunha.io` are rewritten to SSH. SSH resolves `forgejo-ssh.external-endpoints.svc.cluster.local`, a selectorless headless Service with an external EndpointSlice. Cilium treats `toServices` for a selectorless Service as CIDRs derived from its EndpointSlices. Use a fixed `10.10.99.24/32` on TCP 22 so changing the endpoint or its DNS does not expand access. The worker also allows the exact DNS query to CoreDNS. Git does not go through edge. Hestia serves Git-only public-key SSH as `git` on that address; admin SSH is on `10.10.99.204:22`. See [Hestia's Forgejo notes](hestia.md#forgejo).
+
+The Ed25519 pin comes from Hestia's committed [Comin SSH pin](../../nix/hosts/hestia/configuration.nix), also present in arcana's existing trust for both names. Strict checking fails closed if the host key changes. Commits default to `T3 Artemis Pilot Bot`, not the owner's identity.
+
+Use a dedicated private pilot repo with Actions disabled, direct pushes to `main` disabled, no sensitive code or repo secrets, and no dependencies. Check Forgejo's repo settings show Actions off before using the key, and confirm a disposable branch push starts no workflow run. A branch push can otherwise run a workflow with repo and owner secrets. Branch protection also does not prevent a write deploy key from changing repo visibility via a push option. Verify the repo stays private after test pushes. Do not store sensitive content in it.
+
+Before approving tasks, verify clone, tests and a disposable branch push, and that the key cannot read another private repo. Prove Forgejo rejects a real fast-forward push of a benign new commit using only this key against the disposable pilot's protected `main`. Check its tip is unchanged. A no-op or `--dry-run` push does not prove branch protection. Never run this test against production `main`.
+
+## Stop the pilot
+
+With the owner supervising, revoke the Forgejo deploy key and T3 client/peer access first. Disable model access by removing the dedicated Gateway as part of teardown; archiving the 1Password item alone does not revoke a synced key. If landed, revert the pilot manifests and let Flux prune them. Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
+
+If the live test was aborted **before landing**, a Git revert does not remove manually applied objects. Confirm the pilot objects below belong to this test and that the two new Flux Kustomizations have not landed. The owner then removes only these Artemis objects by name. Stop on error; do not strip controller finalizers or delete the PVC.
+
+```fish
+kubectl delete httproute/t3-artemis --context artemis -n cortex --ignore-not-found
+kubectl delete gateway/t3-artemis-models --context artemis -n cortex --ignore-not-found --cascade=foreground
+kubectl delete helmrelease/t3-artemis --context artemis -n cortex --ignore-not-found
+kubectl delete ciliumnetworkpolicy/t3-artemis --context artemis -n cortex --ignore-not-found
+kubectl delete httproute/t3-artemis-models networkpolicy/t3-artemis-models --context artemis -n cortex --ignore-not-found
+kubectl delete agentgatewaymodel/t3-artemis-lane-build agentgatewaypolicy/t3-artemis-models agentgatewayparameters/t3-artemis-models --context artemis -n cortex --ignore-not-found
+kubectl delete externalsecret/agentgateway-key-t3-artemis --context artemis -n cortex --ignore-not-found
+```
+
+Wait for Helm uninstall and Gateway garbage collection. For a partial install, verify ownership before deleting any leftovers by these names:
+
+```fish
+kubectl delete deployment/t3-artemis service/t3-artemis serviceaccount/t3-artemis ocirepository/cortex-t3-artemis --context artemis -n cortex --ignore-not-found
+kubectl delete externalsecret/t3-artemis-forgejo externalsecret/t3-artemis-model-token --context artemis -n cortex --ignore-not-found
+kubectl delete secret/agentgateway-key-t3-artemis secret/t3-artemis-forgejo secret/t3-artemis-model-token --context artemis -n cortex --ignore-not-found
+```
+
+If this test suspended `cortex/cliproxyapi`, resume it with `mise run //kube/clusters/artemis:resume-ks cortex cliproxyapi` and verify it is Ready and its restored NetworkPolicy has no T3 ingress. Verify the worker and model Gateway are gone and `pvc/t3-artemis` remains. Archive (do not delete) the two pilot 1Password items **last**. If restoring later, re-use the claim and release name; never let two servers mount it at once.
+
+## Pilot limits and decision
+
+Node and Python only, with no package installs, Go or Rust. Keep tests small: exceeding the worker's 4 GiB memory limit can trigger the critical `OomKilled` alert. Both machines share the desktop's plan limits. Select the Artemis environment and project by name; delegation is not load balanced. Keep the worker only if an explicitly placed task clones the pilot repo, makes a useful change, passes its tests and pushes a reviewable branch while arcana is offline, with the access checks still passing. Otherwise remove it using the steps above.
+
+## Model access
+
+The shared Gateway uses a Strict API-key policy and selects Secrets labelled `ai.dcunha.io/apikey: "true"`. Do **not** put this credential in that selector. `t3-artemis-models` is a separate ClusterIP Gateway with its own Strict policy and one Secret reference. It requires `user_id=t3-artemis`, `POST /v1/chat/completions` and a JSON body selecting `lane/build`. The route exposes one fixed Codex subscription model, with no gateway fallback to OpenCode Go, Zen or another provider. The Kubernetes controller in v1.8.1 does not pass per-key model lists from Secrets to the dataplane. Authorization and the dedicated route enforce the scope instead. This does not depend on `models/management.yaml`. Do not attach the Gateway to Envoy or add other routes. Traffic inside the cluster uses HTTP; network policy limits TCP 4000 to worker pods and TCP 15020 to vmagent.
+
+### Rollout checks
+
+- The Gateway uses `agentgateway-cliproxy`; never copy it to the worker. Never put a key on a command line, in test output or in a checkout.
+- Check the new Gateway is Programmed with a ClusterIP, the model route is Accepted with resolved references, and vmagent reports the metrics target up. Confirm the dataplane sees exactly one route and model. Check the shared Gateway rejects this key in both `Authorization: Bearer` and `x-api-key` on its Service and LAN hostname and its existing clients still work.
+- After the denial tests pass, seed `opencode.json` from the private `Exikle/t3-artemis` source repo as the worker's provider template. T3 launches its own password-protected OpenCode server on loopback inside the container. Use only the worker's HOME/XDG state and this provider. Do not seed a shared OpenCode registration, personal credentials, MCP servers, plugins or model discovery. Verify that T3 sees the one lane in the workspace.
+
+### Acceptance matrix
+
+Run denials with disposable credentials and a non-billing upstream stub wherever a bad policy could forward the request. Check the denial at the gateway **and** zero upstream calls; a backend error alone does not prove denial. Do not send requests naming a metered model to a live upstream.
+
+| From / with                                 | Request                                                                                                                                            | Required result                                                                                                |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Worker, no key or wrong key                 | Allowed path and model                                                                                                                             | 401/403; no upstream call                                                                                      |
+| Worker, pilot key                           | `GET /v1/models`, WebSocket, `/v1/responses`, `/v1/messages`, `/v1/embeddings`, `/mcp/*`, `/v8/management`, health/usage and any other path/method | 403 or no route; no upstream call                                                                              |
+| Worker, pilot key                           | Allowed path with raw `gpt-6.2-sol`, `lane/build-std`, another lane, `opencode-go/minimax-m3`, an unknown model or a missing/invalid model field   | Rejected; no upstream call                                                                                     |
+| Worker, pilot key                           | Allowed path with malformed JSON or disallowed model with forged identity/model headers                                                            | Rejected; no upstream call                                                                                     |
+| Worker, pilot key                           | Allowed path with duplicate `model` fields or a client-selected paid service tier                                                                  | Must not select another model or tier: reject it or forward only the fixed model and default tier to the stub  |
+| Worker, pilot key                           | Trailing path or extra segment under `/v1/chat/completions`                                                                                        | Rejected; no upstream call                                                                                     |
+| Worker, pilot key                           | Shared agentgateway or Envoy; direct CLIProxyAPI, Git admin SSH, Memini, Kubernetes and other internet destinations                                | Network denial                                                                                                 |
+| Separate LAN/cluster test client, pilot key | Shared gateway's `/v1`, every mounted MCP route and management endpoints                                                                           | 401/403; no upstream call                                                                                      |
+| Other pod, any key                          | Dedicated Gateway on TCP 4000                                                                                                                      | Network denial                                                                                                 |
+| Worker, pilot key                           | `POST /v1/chat/completions` selecting `lane/build`, streamed and one normal tool call in the approved workspace                                    | Only the Codex subscription target, no pilot credential forwarded, no billable fallback; stop on a usage limit |
+| Worker, revoked key                         | Repeat the formerly allowed call                                                                                                                   | Rejected; no upstream call                                                                                     |
+
+After denials pass, repeat only the allowed request against the confirmed subscription and verify the route, identity and upstream in gateway telemetry without logging the credential. Then test a single explicitly placed T3 turn. For rollback, remove the dedicated gateway credential reference and route as part of reverting this change, revoke the 1Password key, and verify rejection. Removing a 1Password item alone is not immediate revocation: a synced Secret and gateway config may outlive it. Remove the worker's model Secret reference and the extra CLIProxyAPI ingress rule as part of the same rollback; otherwise the required key prevents the worker from starting. Existing shared clients are untouched.

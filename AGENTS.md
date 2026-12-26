@@ -139,6 +139,7 @@ directory.
 - `scheduling.md`: Artemis packing, descheduler thresholds, cordoning a node.
 - `status-page.md`: `status.dcunha.io` checks from both clusters, heartbeats, badges.
 - `storage.md`: Artemis StorageClasses, the NFS media mount, orphaned PVCs.
+- `t3-artemis.md`: the internal T3 pilot, build and work repos, access checks, rollout and rollback.
 - `talos.md`: Artemis node configuration, schematics, extensions, upgrades.
 - `terraform.md`: OpenTofu ownership boundary and the import-first rule.
 - `towonel-agent.md`: publishing any public service (either domain) on `edge-gateway`.

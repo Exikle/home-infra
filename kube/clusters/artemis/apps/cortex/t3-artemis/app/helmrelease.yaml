@@ -21,8 +21,6 @@ spec:
         options:
           - name: ndots
             value: "1"
-      imagePullSecrets:
-        - name: t3-artemis-registry
       nodeSelector:
         kubernetes.io/arch: amd64
       securityContext:
@@ -41,7 +39,7 @@ spec:
         containers:
           app:
             image:
-              repository: git.dcunha.io/t3-pilot/t3-artemis
+              repository: git.dcunha.io/nightport/t3-artemis
               tag: 0.1.18@sha256:0000000000000000000000000000000000000000000000000000000000000000
             env:
               DO_NOT_TRACK: "1"
@@ -93,19 +91,6 @@ spec:
           name: onepassword-connect
         target:
           name: t3-artemis-model-token
-      registry:
-        data:
-          - remoteRef:
-              key: t3-artemis-registry
-              property: DOCKER_CONFIG_JSON
-            secretKey: .dockerconfigjson
-        secretStoreRef:
-          kind: ClusterSecretStore
-          name: onepassword-connect
-        target:
-          name: t3-artemis-registry
-          template:
-            type: kubernetes.io/dockerconfigjson
     persistence:
       data:
         type: persistentVolumeClaim
