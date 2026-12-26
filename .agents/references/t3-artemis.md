@@ -1,6 +1,6 @@
 # Artemis T3 Code pilot
 
-Draft only: the image digest is a placeholder. Do not land this branch as-is or land the intermediate commits on their own. This is one worker, not a pool: T3 keeps SQLite, peer identity and the operator's checkout on a retained 20 GiB claim. `Recreate` avoids sharing the claim between T3 pods. The claim is not a backup.
+Do not land the intermediate commits on their own. This is one worker, not a pool: T3 keeps SQLite, peer identity and the operator's checkout on a retained 20 GiB claim. `Recreate` avoids sharing the claim between T3 pods. The claim is not a backup.
 
 ## Creation and rollout order
 

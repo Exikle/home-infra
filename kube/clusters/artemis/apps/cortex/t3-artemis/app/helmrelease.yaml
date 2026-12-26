@@ -40,7 +40,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/nightport/t3-artemis
-              tag: 0.1.18@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              tag: 0.1.18@sha256:0451ccd64f7e3d6ac6b1dd2a8c8e6cbdaa0c9c43c6d76446d3e554b7726cb90a
             env:
               DO_NOT_TRACK: "1"
             envFrom:
