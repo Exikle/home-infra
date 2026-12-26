@@ -442,6 +442,12 @@ That is the whole reason for the inverted design. The `🚦 Automerge: Enabled/D
 Renovate lives inside `configDescription`, which the team dropped. The only honest signal left is
 the absence of a callout.
 
+The agent dispatcher (`agent-dispatch` in `Exikle/dotfiles`, run as `dusk-bot`) can squash-merge
+a PR labelled `agent:pr-open`. It reads the callout too: a body with a `⛔` note that says "Do not
+automerge" or "merge by hand" gets `agent:needs-you` and is never merged by the dispatcher (#4045).
+So every hold needs a `⛔` callout with one of those phrases. Without one, the dispatcher cannot
+see the hold.
+
 `prBodyNotes` is `mergeable: true`. So every matching `packageRules` entry adds its note, and one
 does not override the other. A major update to a held package gets both the `⛔ Major` note and the
 note of the hold.
