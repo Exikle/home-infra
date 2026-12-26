@@ -30,7 +30,7 @@
           "instant": true,
           "range": false,
           "format": "table",
-          "expr": "WITH (\n  token(t) = increase(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=t}[$__range]),\n  raw = (\n    label_set(token(\"input\"), \"measure\", \"Input\"),\n    label_set(token(\"input_cache_read\"), \"measure\", \"Cached input\"),\n    label_set(token(\"output\"), \"measure\", \"Output\"),\n    label_set(increase(agentgateway_gen_ai_server_request_duration_count{namespace=\"cortex\"}[$__range]), \"measure\", \"Requests\")\n  ),\n  mapped = label_replace(label_replace(label_replace(\n    label_set(raw, \"subscription\", \"Unmapped\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\"),\n  overall = sum(raw) by (measure),\n  zero(s) = label_set(0 * overall, \"subscription\", s)\n)\n(sum(mapped) by (subscription, measure) or zero(\"Claude\") or zero(\"Codex\") or zero(\"OpenCode Go\") or zero(\"Unmapped\") or label_set(overall, \"subscription\", \"Overall\"))"
+          "expr": "WITH (\n  token(t) = increase(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=t}[$__range]),\n  raw = (\n    label_set(token(\"input\"), \"measure\", \"Input\"),\n    label_set(token(\"input_cache_read\"), \"measure\", \"Cached input\"),\n    label_set(token(\"output\"), \"measure\", \"Output\"),\n    label_set(increase(agentgateway_gen_ai_server_request_duration_count{namespace=\"cortex\"}[$__range]), \"measure\", \"Requests\")\n  ),\n  mapped = label_replace(label_replace(label_replace(\n    label_replace(label_set(raw, \"subscription\", \"Unmapped\"), \"subscription\", \"Codex\", \"gateway\", \"cortex/t3-artemis-models\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\"),\n  overall = sum(raw) by (measure),\n  zero(s) = label_set(0 * overall, \"subscription\", s)\n)\n(sum(mapped) by (subscription, measure) or zero(\"Claude\") or zero(\"Codex\") or zero(\"OpenCode Go\") or zero(\"Unmapped\") or label_set(overall, \"subscription\", \"Overall\"))"
         }
       ],
       "transformations": [
@@ -67,7 +67,7 @@
           "instant": false,
           "range": true,
           "legendFormat": "{{subscription}} · {{gen_ai_token_type}}",
-          "expr": "WITH (\n  raw = rate(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=~\"input|input_cache_read\"}[$__rate_interval]),\n  mapped = label_replace(label_replace(label_replace(\n    label_set(raw, \"subscription\", \"Unmapped\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\")\n)\n(sum(mapped) by (subscription, gen_ai_token_type) or label_set(0 * sum(raw) by (gen_ai_token_type), \"subscription\", \"Unmapped\"))"
+          "expr": "WITH (\n  raw = rate(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=~\"input|input_cache_read\"}[$__rate_interval]),\n  mapped = label_replace(label_replace(label_replace(\n    label_replace(label_set(raw, \"subscription\", \"Unmapped\"), \"subscription\", \"Codex\", \"gateway\", \"cortex/t3-artemis-models\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\")\n)\n(sum(mapped) by (subscription, gen_ai_token_type) or label_set(0 * sum(raw) by (gen_ai_token_type), \"subscription\", \"Unmapped\"))"
         }
       ],
       "fieldConfig": { "defaults": { "unit": "suffix: tokens/s" }, "overrides": [] }
@@ -84,7 +84,7 @@
           "instant": false,
           "range": true,
           "legendFormat": "{{subscription}}",
-          "expr": "WITH (\n  raw = rate(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=\"output\"}[$__rate_interval]),\n  mapped = label_replace(label_replace(label_replace(\n    label_set(raw, \"subscription\", \"Unmapped\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\")\n)\n(sum(mapped) by (subscription) or label_set(0 * sum(raw), \"subscription\", \"Unmapped\"))"
+          "expr": "WITH (\n  raw = rate(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=\"output\"}[$__rate_interval]),\n  mapped = label_replace(label_replace(label_replace(\n    label_replace(label_set(raw, \"subscription\", \"Unmapped\"), \"subscription\", \"Codex\", \"gateway\", \"cortex/t3-artemis-models\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\")\n)\n(sum(mapped) by (subscription) or label_set(0 * sum(raw), \"subscription\", \"Unmapped\"))"
         }
       ],
       "fieldConfig": { "defaults": { "unit": "suffix: tokens/s" }, "overrides": [] }
@@ -101,7 +101,7 @@
           "instant": false,
           "range": true,
           "legendFormat": "{{subscription}}",
-          "expr": "WITH (\n  raw = rate(agentgateway_gen_ai_server_request_duration_count{namespace=\"cortex\"}[$__rate_interval]),\n  mapped = label_replace(label_replace(label_replace(\n    label_set(raw, \"subscription\", \"Unmapped\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\")\n)\n(sum(mapped) by (subscription) or label_set(0 * sum(raw), \"subscription\", \"Unmapped\"))"
+          "expr": "WITH (\n  raw = rate(agentgateway_gen_ai_server_request_duration_count{namespace=\"cortex\"}[$__rate_interval]),\n  mapped = label_replace(label_replace(label_replace(\n    label_replace(label_set(raw, \"subscription\", \"Unmapped\"), \"subscription\", \"Codex\", \"gateway\", \"cortex/t3-artemis-models\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\")\n)\n(sum(mapped) by (subscription) or label_set(0 * sum(raw), \"subscription\", \"Unmapped\"))"
         }
       ],
       "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
@@ -110,7 +110,7 @@
       "id": 5,
       "type": "table",
       "title": "Subscription totals by client",
-      "description": "Totals by gateway user_id for the selected range. Unidentified means no user_id was reported. A blank cell means the gateway reported no samples for that measure.",
+      "description": "Totals by gateway user_id for the selected range. t3-artemis is identified by its gateway. Unidentified means no user_id was reported. A blank cell means the gateway reported no samples for that measure.",
       "gridPos": { "h": 12, "w": 24, "x": 0, "y": 26 },
       "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
       "targets": [
@@ -119,7 +119,7 @@
           "instant": true,
           "range": false,
           "format": "table",
-          "expr": "WITH (\n  token(t) = increase(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=t}[$__range]),\n  raw = (\n    label_set(token(\"input\"), \"measure\", \"Input\"),\n    label_set(token(\"input_cache_read\"), \"measure\", \"Cached input\"),\n    label_set(token(\"output\"), \"measure\", \"Output\"),\n    label_set(increase(agentgateway_gen_ai_server_request_duration_count{namespace=\"cortex\"}[$__range]), \"measure\", \"Requests\")\n  ),\n  mapped = label_replace(label_replace(label_replace(\n    label_set(raw, \"subscription\", \"Unmapped\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\"),\n  by_client = sum(label_replace(mapped, \"user_id\", \"Unidentified\", \"user_id\", \"^$\")) by (subscription, user_id, measure)\n)\nlabel_join(by_client, \"client\", \" / \", \"subscription\", \"user_id\")"
+          "expr": "WITH (\n  token(t) = increase(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=t}[$__range]),\n  raw = (\n    label_set(token(\"input\"), \"measure\", \"Input\"),\n    label_set(token(\"input_cache_read\"), \"measure\", \"Cached input\"),\n    label_set(token(\"output\"), \"measure\", \"Output\"),\n    label_set(increase(agentgateway_gen_ai_server_request_duration_count{namespace=\"cortex\"}[$__range]), \"measure\", \"Requests\")\n  ),\n  mapped = label_replace(label_replace(label_replace(\n    label_replace(label_set(raw, \"subscription\", \"Unmapped\"), \"subscription\", \"Codex\", \"gateway\", \"cortex/t3-artemis-models\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\"),\n  by_client = sum(label_replace(label_replace(mapped, \"user_id\", \"t3-artemis\", \"gateway\", \"cortex/t3-artemis-models\"), \"user_id\", \"Unidentified\", \"user_id\", \"^$\")) by (subscription, user_id, measure)\n)\nlabel_join(by_client, \"client\", \" / \", \"subscription\", \"user_id\")"
         }
       ],
       "transformations": [
@@ -142,6 +142,24 @@
         }
       ],
       "fieldConfig": { "defaults": { "unit": "locale", "decimals": 0 }, "overrides": [] }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Tokens by client over time",
+      "description": "Input plus output tokens per second, by gateway user_id. t3-artemis is identified by its gateway. Input includes cached input. opencode-cli covers every client that uses that key.",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 38 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{subscription}} · {{user_id}}",
+          "expr": "WITH (\n  raw = rate(agentgateway_gen_ai_client_token_usage_sum{namespace=\"cortex\",gen_ai_token_type=~\"input|output\"}[$__rate_interval]),\n  mapped = label_replace(label_replace(label_replace(\n    label_replace(label_set(raw, \"subscription\", \"Unmapped\"), \"subscription\", \"Codex\", \"gateway\", \"cortex/t3-artemis-models\"),\n    \"subscription\", \"Claude\", \"gen_ai_request_model\", \"(cliproxy/)?claude-.+\"),\n    \"subscription\", \"Codex\", \"gen_ai_request_model\", \"(cliproxy/)?gpt-.+\"),\n    \"subscription\", \"OpenCode Go\", \"gen_ai_request_model\", \"opencode-go/.+\")\n)\nsum(label_replace(label_replace(mapped, \"user_id\", \"t3-artemis\", \"gateway\", \"cortex/t3-artemis-models\"), \"user_id\", \"Unidentified\", \"user_id\", \"^$\")) by (subscription, user_id)"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "suffix: tokens/s" }, "overrides": [] }
     }
   ]
 }
