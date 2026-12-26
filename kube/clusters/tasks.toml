@@ -71,7 +71,8 @@ filtered="$(printf '%s\n' "$rendered" \
     | python3 "$MISE_MONOREPO_ROOT/scripts/filter-ssa-ignore.py" "$KUBE_CONTEXT" "$KUBECONFIG")"
 if [[ -z "$filtered" ]] || printf '%s\n' "$filtered" \
     | KUBECTL_EXTERNAL_DIFF="dyff between --omit-header --set-exit-code" \
-      kubectl --context "$KUBE_CONTEXT" diff --server-side --force-conflicts -f -; then
+      kubectl --context "$KUBE_CONTEXT" --kubeconfig "$KUBECONFIG" diff \
+        --server-side --force-conflicts --field-manager=kustomize-controller -f -; then
     mise run //:log info "No differences" ns "$usage_ns" ks "$usage_ks"
 else
     mise run //:log warn "Differences found" ns "$usage_ns" ks "$usage_ks"
@@ -342,6 +343,5 @@ if [[ "$usage_ns/$usage_ks" == "agentgateway-system/agentgateway-crds" && -d "$a
         --kustomization-file "$app/ks.yaml" --dry-run
     exit 0
 fi
-FLATE_ALLOW_MISSING_KINDS=Secret flate build ks --no-progress --path "$MISE_CONFIG_ROOT" \
-    --namespace "$usage_ns" --output yaml "$usage_ks"
+bash "$MISE_MONOREPO_ROOT/scripts/render-flux-ks.sh" "$MISE_MONOREPO_ROOT" "$KUBE_CONTEXT" "$usage_ns" "$usage_ks"
 '''

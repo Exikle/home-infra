@@ -182,9 +182,9 @@ child `ks.yaml` in the repo. The patch sets `deletionPolicy`, `retryInterval`, a
 defaults.
 
 The patch sets `spec.patches` as a whole. If you write a `patches:` block into the `ks.yaml` of an
-app, the root silently replaces it. There is no error and no warning. The patch never applies. The
-symptom shows up later as "my override is not taking effect". `flate` does not evaluate the parent
-patch either, so a local render looks as though the override worked.
+app, the root silently replaces it. There is no error and no warning. A plain `flate build ks`
+misses the generated root. The `render-ks` task recreates that parent from the worktree's
+FluxInstance patch, so `diff-ks` and `test-ks` render the same defaults as Flux.
 
 Put per-app kustomize overrides in the `app/kustomization.yaml` of the app. The kustomize build of
 the child evaluates `patches:` there, and the parent does not touch it. Do not add `spec.patches`

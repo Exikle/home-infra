@@ -87,6 +87,10 @@ local linters = new Mapping<String, Step> {
     glob = List("kube/components/flux-defaults/kustomization.yaml", "kube/base/flux-system/flux-instance/app/helmrelease.yaml")
     check = "hooks/python scripts/check-flux-defaults.py"
   }
+  ["render-flux-defaults"] {
+    glob = List("kube/clusters/tasks.toml", "scripts/*render-flux-ks.sh", "kube/components/flux-defaults/kustomization.yaml", "kube/base/flux-system/flux-instance/app/helmrelease.yaml")
+    check = "bash scripts/test-render-flux-ks.sh"
+  }
 
   // --- Agent config -----------------------------------------------------------------------
   ["agent-hooks-generated"] {
