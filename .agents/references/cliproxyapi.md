@@ -24,10 +24,10 @@ It allows 30 minutes for response headers and 10 minutes between frames in the r
 
 ## Lanes
 
-`agentgateway/models/agentgatewaymodel.yaml` adds six model names for jobs, not models: `lane/lead`,
-`lane/build`, `lane/review`, `lane/hard`, `lane/research` and `lane/sweep`. Each one is a
-virtual model with an ordered list of real models. A request to a lane goes to its first model
-that is working.
+`agentgateway/models/agentgatewaymodel.yaml` adds four model names for jobs, not models: `lane/lead`
+(plan and hand out work), `lane/build` (write code), `lane/review` (check the work) and
+`lane/research` (look things up). Each one is a virtual model with an ordered list of real models.
+A request to a lane goes to its first model that is working.
 
 - Each real model in `resourceset.yaml` has a health rule: a 429 (limit hit) or a 5xx takes it
   out of use for 5 minutes, and longer each time it happens again.
@@ -38,14 +38,14 @@ that is working.
 - A 400 (for example a prompt longer than the model's context) is not retried on the next
   model. Clients must stay under the lane's smallest model, so the `lane/*` limits in the
   dotfiles `opencode.jsonc` follow these windows (2026-12-09): Claude 1M, Kimi 927k, MiniMax
-  690k, GLM 521k, GPT-6.2 Sol 500k and DeepSeek 382k. GPT-6.2 Astra is 272k through Codex.
+  690k, GLM 521k and GPT-6.2 Sol 500k. GPT-6.3 Astra is 272k through Codex.
+  `lane/lead` and `lane/build` are capped lower, at 318k input. Over 500k, Sol returns a 400.
   Change a lane's order or models here and its limit there together.
-- `lane/lead` and `lane/build` pick a lane by request size. A conditional virtual model sends a
-  body over 800,000 bytes to `lane/lead-big` (Opus, Kimi) or `lane/build-big` (Sonnet, Kimi),
-  and anything smaller to `lane/lead-std` or `lane/build-std` (the failover lists). 800 KB is at
-  most about 412k tokens even for dense text (1.94 bytes a token measured), under Sol's 500k, so
-  the standard lanes never overflow, and OpenCode can set both lanes to 900k. A conditional can
-  target another virtual model (tested 2026-12-09, streamed and not streamed).
+- `lane/lead-std` and `lane/build-std` are copies of `lane/lead` and `lane/build` that OpenCode still
+  sends. `lane/hard` and `lane/sweep` are old names that OpenCode no longer offers. Delete each of the
+  four after 14 days without a request. The gateway log field `agw.ai.original_model` shows the name
+  that a client asked for. Count only `gateway=cortex/agentgateway`, because the `t3-artemis-models`
+  gateway has its own `lane/build`.
 - Chat Completions and Anthropic Messages requests work on every lane. A Responses API request
   (Codex) fails with 400 when a lane falls through to a Claude model.
 
