@@ -138,8 +138,8 @@ one and keeps the old one running.
 
 ### Final cutover (2026-12-12)
 
-- Mosquitto runs as the HAOS add-on `core_mosquitto`, port 1883 only. It has three logins:
-  `zigbee2mqtt`, `frigate` and `homebridge`. Each login is two fields,
+- Mosquitto runs as the HAOS add-on `core_mosquitto`, port 1883 only. It has two logins:
+  `zigbee2mqtt` and `homebridge`. Each login is two fields,
   `MQTT_<NAME>_USERNAME` and `MQTT_<NAME>_PASSWORD`, in the 1Password item `home-assistant` in the
   `artemis` vault. Home Assistant uses its own add-on login through Supervisor discovery. The
   add-on refuses anonymous clients.

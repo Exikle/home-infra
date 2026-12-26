@@ -18,14 +18,6 @@ resource "truenas_nfs_share" "media" {
   mapall_group = "kubernetes"
 }
 
-resource "truenas_nfs_share" "frigate" {
-  path         = "/mnt/atlas/frigate"
-  enabled      = true
-  networks     = local.nfs_networks
-  mapall_user  = "kubernetes"
-  mapall_group = "kubernetes"
-}
-
 resource "truenas_nfs_share" "forgejo_packages" {
   path          = "/mnt/atlas/forgejo-packages"
   comment       = "Forgejo packages on hestia"

@@ -14,12 +14,6 @@ resource "truenas_dataset" "backups" {
   compression = "inherit"
 }
 
-resource "truenas_dataset" "frigate" {
-  name        = "atlas/frigate"
-  type        = "filesystem"
-  compression = "inherit"
-}
-
 resource "truenas_dataset" "forgejo_packages" {
   name        = "atlas/forgejo-packages"
   type        = "filesystem"
