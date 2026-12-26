@@ -694,7 +694,8 @@ disk was added with the Hikvision HCNetSDK on port 8000:
 - `NET_DVR_SET_RECORDCFG_V30` (1005): `byRedundancyRec=1`, once for each channel.
 
 Formatting the iSCSI disk works over ISAPI: `PUT /ISAPI/ContentMgmt/Storage/nas/17/format`. After a
-factory reset, redo all of these steps.
+factory reset, redo all of these steps. The programs that make these calls, with build and run
+steps, are in the private repo <https://git.dcunha.io/Exikle/hik-nvr-tools>.
 
 ## Multus — IoT VLAN Attachment
 
