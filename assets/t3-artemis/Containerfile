@@ -16,7 +16,9 @@ COPY --from=download /usr/local/bin/opencode /usr/local/bin/opencode
 COPY ssh_config /etc/ssh/t3_ssh_config
 COPY known_hosts /etc/ssh/t3_known_hosts
 RUN ln -s /opt/t3/t3 /usr/local/bin/t3 \
-    && git config --system url."ssh://git@git.dcunha.io/".insteadOf https://git.dcunha.io/
+    && git config --system url."ssh://git@git.dcunha.io/".insteadOf https://git.dcunha.io/ \
+    && git config --system user.name "T3 Artemis Pilot Bot" \
+    && git config --system user.email t3-artemis-pilot-bot@users.noreply.invalid
 ENV GIT_SSH_COMMAND="ssh -F /etc/ssh/t3_ssh_config" HOME=/data T3CODE_HOME=/data/.t3
 WORKDIR /data
 USER 1000:1000

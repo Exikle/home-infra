@@ -24,7 +24,7 @@ Prepare these items in the Artemis 1Password vault before Flux sees any of the p
 
 - `t3-artemis-registry/DOCKER_CONFIG_JSON`: pull-only access to the private package. Do not mount it inside the container or reuse the builder's login.
 - `t3-artemis-models/API_KEY`: the dedicated model key, after checking the [subscription and access requirements](model-access.md).
-- `t3-artemis-forgejo/SSH_PRIVATE_KEY`: a dedicated non-interactive write deploy key. Register its public half only on one approved Forgejo repo. Do not add it to a user account or any other repo. The pod mounts it read-only, root-owned and group-readable by GID 1000; it is not an environment variable or a file on the PVC.
+- `t3-artemis-forgejo/SSH_PRIVATE_KEY`: a dedicated non-interactive write deploy key. Register its public half only on the dedicated private pilot repo. Never add it to a user account, `home-infra`, `dotfiles`, `alcove`, `audire`, `keystone` or any other repo. The pod mounts it read-only, root-owned and group-readable by GID 1000; it is not an environment variable or a file on the PVC.
 
 Pin the pushed digest and land the worker and model gateway together, with the HelmRelease unsuspended. A missing item, invalid digest or suspended release can leave Flux NotReady and raise a critical alert. Keep OpenCode and pairing disabled for real work until the live access checks pass.
 
@@ -32,13 +32,43 @@ Pin the pushed digest and land the worker and model gateway together, with the H
 
 HTTPS Git URLs for `git.dcunha.io` are rewritten to SSH. SSH resolves `forgejo-ssh.external-endpoints.svc.cluster.local`, a selectorless headless Service with an external EndpointSlice. Cilium treats `toServices` for a selectorless Service as CIDRs derived from its EndpointSlices. Use a fixed `10.10.99.24/32` on TCP 22 so changing the endpoint or its DNS does not expand access. The worker also allows the exact DNS query to CoreDNS. Git does not go through edge. Hestia serves Git-only public-key SSH as `git` on that address; admin SSH is on `10.10.99.204:22`. See [Hestia's Forgejo notes](../../.agents/references/hestia.md#forgejo).
 
-The Ed25519 pin comes from Hestia's committed [Comin SSH pin](../../nix/hosts/hestia/configuration.nix), also present in arcana's existing trust for both names. Strict checking fails closed if the host key changes. Before approving tasks, confirm the selected repo can clone, run its tests and push a disposable branch, and that the key can't read a different private repo. Protect `main` with direct pushes disabled or with a push allowlist that excludes deploy keys. Prove the server rejects a real fast-forward push of a benign new commit using only this key on a disposable private repo with the same protection and deploy-key settings. Check the protected tip is unchanged. A no-op or `--dry-run` push doesn't prove branch protection. Don't use the pilot or production `main` as the test target. Review push-triggered workflows on the approved repo too; branch write access can trigger CI.
+The Ed25519 pin comes from Hestia's committed [Comin SSH pin](../../nix/hosts/hestia/configuration.nix), also present in arcana's existing trust for both names. Strict checking fails closed if the host key changes. Commits default to `T3 Artemis Pilot Bot`, not the owner's identity.
+
+Use a dedicated private pilot repo with Actions disabled, direct pushes to `main` disabled, no sensitive code or repo secrets, and no dependencies. Check Forgejo's repo settings show Actions off before using the key, and confirm a disposable branch push starts no workflow run. A branch push can otherwise run a workflow with repo and owner secrets. Branch protection also does not prevent a write deploy key from changing repo visibility via a push option. Verify the repo stays private after test pushes. Do not store sensitive content in it.
+
+Before approving tasks, verify clone, tests and a disposable branch push, and that the key cannot read another private repo. Prove Forgejo rejects a real fast-forward push of a benign new commit using only this key against the disposable pilot's protected `main`. Check its tip is unchanged. A no-op or `--dry-run` push does not prove branch protection. Never run this test against production `main`.
 
 ## Rollout and rollback
 
-1. Under an approved live test and landing flow, reconcile the model gateway and its CLIProxyAPI policy, then the worker. Verify all ExternalSecrets, the deployment, the retained `miroir` claim, UID/GID 1000 and the absence of a Kubernetes token. Check the environment ID and checkout survive restart. Verify LAN TLS and WebSockets through `network/internal-gateway` only; a non-gateway pod must not connect to 3773. Verify the worker can reach only the named Git and model endpoints over their specified ports (and the package registry only if explicitly added). Check admin SSH, Memini, Kubernetes, shared Envoy/agentgateway and other internet egress are denied.
+1. Under an approved live test and landing flow, reconcile the model gateway and its CLIProxyAPI policy, then the worker. Verify all ExternalSecrets, the deployment, the retained `miroir` claim, UID/GID 1000 and the absence of a Kubernetes token. Check the environment ID and checkout survive restart. Verify LAN TLS and WebSockets through `network/internal-gateway` only; a non-gateway pod must not connect to 3773. Verify the worker can reach only the named Git and model endpoints over their specified ports. Check admin SSH, Memini, Kubernetes, shared Envoy/agentgateway and other internet egress are denied.
 2. Run the [model access checks](model-access.md) and the Git checks above before enabling real work. Link from arcana only after an isolated OpenCode turn works. Use a private operator session for pairing and the narrowest peer access that permits the task. Select the Artemis environment and a matching project explicitly. Remote worktrees start from that host's default branch; keep unpublished work local.
 
-For rollback, revoke the Forgejo deploy key, model key and T3 client/peer access first. Then revert the pilot resources while retaining the PVC. Take a protected backup before removing the claim. Treat that volume as sensitive because it holds the server identity and workspace. Re-use the claim and the original name if restoring this pilot; don't let two servers mount it at once.
+### Stop the pilot
 
-A second host can keep explicitly placed jobs running when arcana is offline. It won't balance delegated tasks or add model quota. Run it for an always-on worker, not as a capacity fix.
+With the owner supervising, revoke the Forgejo deploy key and T3 client/peer access first. Disable model access by removing the dedicated Gateway as part of teardown; archiving the 1Password item alone does not revoke a synced key. If landed, revert the pilot manifests and let Flux prune them. Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
+
+If the live test was aborted **before landing**, a Git revert does not remove manually applied objects. Confirm the pilot objects below belong to this test and that the two new Flux Kustomizations have not landed. The owner then removes only these Artemis objects by name. Stop on error; do not strip controller finalizers or delete the PVC.
+
+```fish
+kubectl delete httproute/t3-artemis --context artemis -n cortex --ignore-not-found
+kubectl delete gateway/t3-artemis-models --context artemis -n cortex --ignore-not-found --cascade=foreground
+kubectl delete helmrelease/t3-artemis --context artemis -n cortex --ignore-not-found
+kubectl delete ciliumnetworkpolicy/t3-artemis --context artemis -n cortex --ignore-not-found
+kubectl delete httproute/t3-artemis-models networkpolicy/t3-artemis-models --context artemis -n cortex --ignore-not-found
+kubectl delete agentgatewaymodel/t3-artemis-lane-build agentgatewaypolicy/t3-artemis-models agentgatewayparameters/t3-artemis-models --context artemis -n cortex --ignore-not-found
+kubectl delete externalsecret/agentgateway-key-t3-artemis --context artemis -n cortex --ignore-not-found
+```
+
+Wait for Helm uninstall and Gateway garbage collection. For a partial install, verify ownership before deleting any leftovers by these names:
+
+```fish
+kubectl delete deployment/t3-artemis service/t3-artemis serviceaccount/t3-artemis --context artemis -n cortex --ignore-not-found
+kubectl delete externalsecret/t3-artemis-forgejo externalsecret/t3-artemis-model-token externalsecret/t3-artemis-registry --context artemis -n cortex --ignore-not-found
+kubectl delete secret/agentgateway-key-t3-artemis secret/t3-artemis-forgejo secret/t3-artemis-model-token secret/t3-artemis-registry --context artemis -n cortex --ignore-not-found
+```
+
+If this test suspended `cortex/cliproxyapi`, resume it with `mise run //kube/clusters/artemis:resume-ks cortex cliproxyapi` and verify it is Ready and its restored NetworkPolicy has no T3 ingress. Verify the worker and model Gateway are gone and `pvc/t3-artemis` remains. Archive (do not delete) the three pilot 1Password items **last**. If restoring later, re-use the claim and release name; never let two servers mount it at once.
+
+## Pilot limits and decision
+
+Node and Python only, with no package installs, Go or Rust. Both machines share the desktop's plan limits. Select the Artemis environment and project by name; delegation is not load balanced. Keep the worker only if an explicitly placed task clones the pilot repo, makes a useful change, passes its tests and pushes a reviewable branch while arcana is offline, with the access checks still passing. Otherwise remove it using the steps above.
