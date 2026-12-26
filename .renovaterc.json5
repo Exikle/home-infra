@@ -9,6 +9,7 @@
     "local>exikle/home-infra//.renovate/apps/crowdsec-wasm-bouncer.json5",
     "local>exikle/home-infra//.renovate/apps/forgejo-runner.json5",
     "local>exikle/home-infra//.renovate/apps/gotenberg.json5",
+    "local>exikle/home-infra//.renovate/apps/lk-jwt-service.json5",
     "local>exikle/home-infra//.renovate/apps/mautrix-discord.json5",
     "local>exikle/home-infra//.renovate/apps/mautrix-meta.json5",
     "local>exikle/home-infra//.renovate/apps/mautrix-signal.json5",
@@ -37,6 +38,7 @@
       enabled: true,
       schedule: ["* 0-3 * * 1"],
       branchTopic: "nix-lock-file-maintenance",
+      commitMessageAction: "update hestia flake lock",
     },
   },
   packageRules: [

@@ -5,34 +5,36 @@
       customType: "regex",
       managerFilePatterns: ["nix/modules/services/incus.nix"],
       matchStrings: [
-        'version[ \\t]*=[ \\t]*"(?<currentValue>[^"]+)";[\\s\\S]*?github\\.com/(?<depName>xlmnxp/ixui)/releases/',
+        'tag = "(?<currentValue>[^"]+)";[\\s\\S]*?github\\.com/(?<depName>xlmnxp/ixui)/releases/[\\s\\S]*?sha256 = "(?<currentDigest>[a-f0-9]{64})";',
       ],
-      datasourceTemplate: "github-releases",
-      extractVersionTemplate: "^v(?<version>.+)$",
-      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-alpha$",
+      datasourceTemplate: "github-release-attachments",
+      versioningTemplate: "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-alpha$",
     },
     {
       customType: "regex",
       managerFilePatterns: ["nix/modules/services/forgejo/default.nix"],
       matchStrings: [
-        'githubTheme = lib\\.mkOption \\{[\\s\\S]*?version = "(?<currentValue>[^"]+)";',
+        '(?:base|templates|wording) = \\{\\s+version = "(?<currentValue>[^"]+)";\\s+sha256 = "(?<currentDigest>[a-f0-9]{64})";',
       ],
-      datasourceTemplate: "github-releases",
+      datasourceTemplate: "github-release-attachments",
       depNameTemplate: "whereareiam/forgejo-github-theme",
     },
   ],
   packageRules: [
     {
-      description: "Nix fetch pins: never automerge. Renovate cannot recompute the fetch hashes beside the version",
+      description: "Nix fetch pins: never automerge. A merge deploys to hestia",
       matchFileNames: [
         "nix/modules/services/incus.nix",
         "nix/modules/services/forgejo/default.nix",
       ],
-      matchDatasources: ["github-releases"],
+      matchDatasources: ["github-release-attachments"],
       automerge: false,
-      prBodyNotes: [
-        "> ⛔ **Merge by hand.** Update the `sha256-` hashes beside the version (`nix-prefetch-url` or a failed build shows them). Comin deploys this to hestia.",
-      ],
+      prBodyNotes: ["> ⛔ **Merge by hand.** Comin deploys this to hestia."],
+    },
+    {
+      description: "The three GitHub theme archives come from one release and move together",
+      matchPackageNames: ["whereareiam/forgejo-github-theme"],
+      groupName: "forgejo-github-theme",
     },
   ],
 }

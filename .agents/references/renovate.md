@@ -262,7 +262,19 @@ exact mise pins instead.
 ### Nix on hestia
 
 `.renovaterc.json5` schedules `nix/flake.lock` maintenance every Monday, from 00:00 to 03:59
-Toronto time. Merge Nix updates by hand. Comin deploys them to hestia from `main`.
+Toronto time. The PR title is `update hestia flake lock`. Merge Nix updates by hand. Comin deploys
+them to hestia from `main`.
+
+`.renovate/apps/nix-fetch-pins.json5` covers the release archives that Nix downloads (ixui and the
+Forgejo theme). The `github-release-attachments` datasource updates the version and the hash
+together. It needs the hash as 64 hex characters in `sha256`, not as `hash = "sha256-..."`. It also
+needs the full release tag as the version.
+
+### lk-jwt-service
+
+`.renovate/apps/lk-jwt-service.json5` holds it below 0.11. That release asks the homeserver about
+room membership (MSC4502), and Continuwuity cannot answer. Remove the file when Continuwuity
+supports MSC4502.
 
 ---
 

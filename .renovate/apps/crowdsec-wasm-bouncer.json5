@@ -7,21 +7,21 @@
         "kube/clusters/frostlink/components/envoy/crowdsec/envoyextensionpolicy.yaml",
       ],
       matchStrings: [
-        "url:[ \\t]+(?<depName>ghcr\\.io/aarnaud/crowdsec-wasm-bouncer):(?<currentValue>[^@\\s\"']+)",
+        "url:[ \\t]+(?<depName>ghcr\\.io/aarnaud/crowdsec-wasm-bouncer):(?<currentValue>[^@\\s\"']+)@(?<currentDigest>sha256:[a-f0-9]{64})",
       ],
       datasourceTemplate: "docker",
     },
   ],
   packageRules: [
     {
-      description: "crowdsec wasm bouncer: never automerge. The sha256 beside the url is the wasm checksum, and Renovate cannot update it",
+      description: "crowdsec wasm bouncer: never automerge. It filters every public site on Frostlink",
       matchFileNames: [
         "kube/clusters/frostlink/components/envoy/crowdsec/envoyextensionpolicy.yaml",
       ],
       matchPackageNames: ["ghcr.io/aarnaud/crowdsec-wasm-bouncer"],
       automerge: false,
       prBodyNotes: [
-        "> ⛔ **Do not automerge.** Update the `sha256` beside the url by hand to the checksum of the new wasm, or Envoy rejects the module.",
+        "> ⛔ **Do not automerge.** This filter sits in front of every public site on Frostlink. Test it live first.",
       ],
     },
   ],
