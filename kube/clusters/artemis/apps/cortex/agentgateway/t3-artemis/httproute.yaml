@@ -11,7 +11,7 @@ spec:
   rules:
     - matches:
         - path:
-            value: /v1/chat/completions
+            value: /v1
       backendRefs:
         - group: agentgateway.dev
           kind: AgentgatewayModel
