@@ -53,7 +53,7 @@ done < "${work}/backups"
 
 # From begin_wal on, each timeline must be gap-free, and each new timeline must start where the last ended.
 btl="$(echo "$begin" | cut -c1-8)"
-awk -v b="$begin" '$0 >= b' "${work}/segments" > "${work}/chain"
+awk -v b="$begin" '$0 "" >= b ""' "${work}/segments" > "${work}/chain"
 ptl=""
 ppos=0
 while read -r s; do
