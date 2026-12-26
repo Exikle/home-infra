@@ -34,10 +34,10 @@ reasons and the traps.
 
 ## Collections
 
-`ansible/requirements.yml` sets minimum versions (`>=`) for the collections, not exact pins. So
-`mise run //ansible:deps` installs the newest release of each. It installs them into the
+`ansible/requirements.yml` pins an exact version of each collection, and Renovate bumps the pins
+(`terraform.md` § Renovate). `mise run //ansible:deps` installs the pinned versions into the
 gitignored `collections` directory under `ansible`. In a fresh worktree, that directory does not
-exist until you run the command.
+exist until you run the command. Run it again after a bump merges.
 
 No role uses a `proxmox_*` module today. If you add one, use `community.proxmox`, not the
 deprecated redirects in `community.general`.

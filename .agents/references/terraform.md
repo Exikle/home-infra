@@ -213,7 +213,9 @@ How `garage.dcunha.io` reaches it, and the traps on the way, are in `networking.
 ## Renovate
 
 `.renovaterc.json5` scopes the `terraform` manager to `terraform/**/*.tf` and the `ansible-galaxy`
-manager to `ansible/requirements.yml`. Provider and collection updates do not automerge, on
-purpose, because they change real hardware. Those holds live in `cluster.json` of
-nightport/renovate-config (the layer table at the top of `renovate.md`). The scoping is important
-because the base preset extends `config:recommended`, so every manager is on by default.
+manager to `ansible/requirements.yml`. Provider updates do not automerge, on purpose, because they
+change real hardware. That hold lives in `cluster.json` of nightport/renovate-config (the layer
+table at the top of `renovate.md`). Minor and patch updates of Ansible collections automerge,
+because a merge changes no host until someone installs the collections and runs a playbook. Major
+updates wait for a person. The scoping is important because the base preset extends
+`config:recommended`, so every manager is on by default.

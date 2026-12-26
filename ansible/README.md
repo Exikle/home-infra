@@ -77,7 +77,7 @@ laptop.
 
 ## Collections
 
-`requirements.yml` sets minimum versions (`>=`) for the collections, not exact pins. The
+`requirements.yml` pins an exact version of each collection, and Renovate bumps the pins. The
 `proxmox_*` modules moved out of `community.general` into `community.proxmox`. The old paths
 are deprecated redirects. Write new code against `community.proxmox`.
 
