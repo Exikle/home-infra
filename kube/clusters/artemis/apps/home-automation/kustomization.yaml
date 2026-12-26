@@ -9,5 +9,4 @@ components:
   - ../../components/oidc/clients
 
 resources:
-  - ./frigate/ks.yaml
   - ./homebridge/ks.yaml
