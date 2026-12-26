@@ -51,6 +51,9 @@ that is working.
 
 For Opus, send `"reasoning_effort": "high"` in an OpenAI Chat Completions request to
 `cliproxy/claude-opus-5-6`. The gateway translates the effort for the Anthropic API.
+The gateway looks up the full `cliproxy/` name in `agentgateway/models/configmap.yaml`. Each Claude
+model needs an entry there under that name with the `adaptive_thinking` tag. Without it, `high` and
+`xhigh` reach Anthropic as `medium`, and `max` as `high`.
 A live streaming request returned a signed thinking event on this model ID.
 
 ## Configuration
