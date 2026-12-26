@@ -36,6 +36,8 @@ spec:
           type: RuntimeDefault
     controllers:
       t3-artemis:
+        annotations:
+          reloader.stakater.com/auto: "true"
         replicas: 1
         containers:
           app:
@@ -44,6 +46,10 @@ spec:
               tag: 0.1.18@sha256:0000000000000000000000000000000000000000000000000000000000000000
             env:
               DO_NOT_TRACK: "1"
+            envFrom:
+              - secretRef:
+                  name: t3-artemis-model-token
+                  optional: true
             probes:
               readiness:
                 enabled: true
@@ -67,6 +73,17 @@ spec:
                 drop: [ALL]
               readOnlyRootFilesystem: true
     externalSecrets:
+      model-token:
+        data:
+          - remoteRef:
+              key: t3-artemis-models
+              property: API_KEY
+            secretKey: AGENTGATEWAY_API_KEY
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          name: t3-artemis-model-token
       registry:
         data:
           - remoteRef:

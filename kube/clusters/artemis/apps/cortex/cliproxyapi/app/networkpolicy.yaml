@@ -10,6 +10,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: agentgateway
+        - podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: t3-artemis-models
       ports:
         - port: 8317
   podSelector:

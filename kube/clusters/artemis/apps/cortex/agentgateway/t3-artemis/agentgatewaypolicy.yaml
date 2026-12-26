@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: t3-artemis-models
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: t3-artemis-models
+  traffic:
+    apiKeyAuthentication:
+      mode: Strict
+      secretRef:
+        name: agentgateway-key-t3-artemis
+    authorization:
+      action: Require
+      policy:
+        matchExpressions:
+          - apiKey.user_id == "t3-artemis"
+          - request.method == "POST" && request.path == "/v1/chat/completions"
+    timeouts:
+      request: 30m
+      responseIdle: 10m
