@@ -19,6 +19,7 @@
       hestia = nixpkgs.lib.nixosSystem {
         modules = [
           comin.nixosModules.default
+          { nixpkgs.overlays = [ comin.overlays.default ]; }
           disko.nixosModules.disko
           ./hosts/hestia/configuration.nix
         ];
