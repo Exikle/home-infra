@@ -16,7 +16,14 @@ spec:
               protocol: ANY
           rules:
             dns:
+              - matchName: forgejo-ssh.external-endpoints.svc.cluster.local
               - matchName: t3-artemis-models.cortex.svc.cluster.local
+    - toCIDR:
+        - 10.10.99.24/32
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:gateway.networking.k8s.io/gateway-name: t3-artemis-models

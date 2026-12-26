@@ -20,6 +20,7 @@ spec:
         matchExpressions:
           - apiKey.user_id == "t3-artemis"
           - request.method == "POST" && request.path == "/v1/chat/completions"
+          - json(request.body).model == "lane/build"
     timeouts:
       request: 30m
       responseIdle: 10m

@@ -13,8 +13,11 @@ RUN set -eu; \
 FROM public.ecr.aws/docker/library/node:26.13.1-bookworm@sha256:594152558c47ce761d0940bea11f0276c7a8cc3cb5177ae56c9361922a24e70f
 COPY --from=download /opt/t3 /opt/t3
 COPY --from=download /usr/local/bin/opencode /usr/local/bin/opencode
-RUN ln -s /opt/t3/t3 /usr/local/bin/t3
-ENV HOME=/data T3CODE_HOME=/data/.t3
+COPY ssh_config /etc/ssh/t3_ssh_config
+COPY known_hosts /etc/ssh/t3_known_hosts
+RUN ln -s /opt/t3/t3 /usr/local/bin/t3 \
+    && git config --system url."ssh://git@git.dcunha.io/".insteadOf https://git.dcunha.io/
+ENV GIT_SSH_COMMAND="ssh -F /etc/ssh/t3_ssh_config" HOME=/data T3CODE_HOME=/data/.t3
 WORKDIR /data
 USER 1000:1000
 ENTRYPOINT ["/bin/sh", "-c", "exec t3 serve --no-browser --host 0.0.0.0 --port 3773 >/dev/null"]

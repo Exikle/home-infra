@@ -1,0 +1,14 @@
+Host git.dcunha.io
+    HostName forgejo-ssh.external-endpoints.svc.cluster.local
+    HostKeyAlias git.dcunha.io
+    User git
+    Port 22
+    BatchMode yes
+    GlobalKnownHostsFile none
+    HostKeyAlgorithms ssh-ed25519
+    IdentitiesOnly yes
+    IdentityAgent none
+    IdentityFile /run/t3-forgejo/id_ed25519
+    StrictHostKeyChecking yes
+    UpdateHostKeys no
+    UserKnownHostsFile /etc/ssh/t3_known_hosts

@@ -15,7 +15,6 @@ spec:
         tag: 5.4.0
       url: oci://ghcr.io/bjw-s-labs/helm/app-template
   interval: 1h
-  suspend: true
   values:
     defaultPodOptions:
       dnsConfig:
@@ -49,7 +48,6 @@ spec:
             envFrom:
               - secretRef:
                   name: t3-artemis-model-token
-                  optional: true
             probes:
               readiness:
                 enabled: true
@@ -73,6 +71,17 @@ spec:
                 drop: [ALL]
               readOnlyRootFilesystem: true
     externalSecrets:
+      forgejo:
+        data:
+          - remoteRef:
+              key: &forgejoSecret t3-artemis-forgejo
+              property: SSH_PRIVATE_KEY
+            secretKey: id_ed25519
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          name: *forgejoSecret
       model-token:
         data:
           - remoteRef:
@@ -105,6 +114,13 @@ spec:
         size: 20Gi
         globalMounts:
           - path: /data
+      forgejo:
+        type: secret
+        defaultMode: 288
+        name: *forgejoSecret
+        globalMounts:
+          - path: /run/t3-forgejo
+            readOnly: true
       tmp:
         type: emptyDir
         sizeLimit: 2Gi

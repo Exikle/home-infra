@@ -13,6 +13,16 @@ spec:
               app.kubernetes.io/name: t3-artemis
       ports:
         - port: 4000
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: vmagent
+              app.kubernetes.io/name: vmagent
+      ports:
+        - port: 15020
   podSelector:
     matchLabels:
       gateway.networking.k8s.io/gateway-name: t3-artemis-models
