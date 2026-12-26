@@ -61,8 +61,9 @@ challenged or blocked, every home backhaul fails when those credentials expire.
   installed. Either one stops the AppSec pod with `no appsec-rules found`.
 - The init container of the AppSec pod has a 50Mi memory limit in the chart. It hits the limit
   and spins forever. A `postRenderers` patch in `app/helmrelease.yaml` raises the limit to 256Mi.
-- The `sha256` field of the policy is the checksum of the WASM module, not of the image. Apply
-  with a wrong value. Then read the right one from `.status.ancestors[].conditions[]`.
+- The image is pinned by tag and digest in `url`, so Renovate updates both. The digest is the amd64
+  manifest, not the image index. The policy has no `sha256` field, because Envoy Gateway reads the
+  digest from `url`.
 - AppSec `fail_open` is on in the filter config. If CrowdSec is down, the sites stay up without
   checks. If you turn it off, every public site goes down with CrowdSec, the hub included. The
   policy's own `failOpen: true` is overridden on the live listeners by the patch below.
