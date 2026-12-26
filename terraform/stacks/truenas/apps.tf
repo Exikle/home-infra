@@ -10,7 +10,7 @@ resource "truenas_app" "lldpd" {
   custom_compose_config_string = yamlencode({
     services = {
       lldpd = {
-        image        = "ghcr.io/lldpd/lldpd:1.0.22@sha256:c12c113c432212b207e42d2a7caff81b22258c96858616c79c50af3c8fbb54c8"
+        image        = "ghcr.io/lldpd/lldpd:1.0.23@sha256:cec30dd15b04e15605ba03155f4bff217c61e923b9bb9e8e346d432ceba64b4d"
         entrypoint   = ["/bin/sh", "-c"]
         command      = ["echo 'configure system hostname atlas.dcunha.io' > /etc/lldpd.d/atlas.conf && exec lldpd -d -I enp4s0 -m '10.10.99.*'"]
         network_mode = "host"
