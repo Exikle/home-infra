@@ -5,6 +5,10 @@ kind: AgentgatewayParameters
 metadata:
   name: t3-artemis-models
 spec:
+  modelCatalog:
+    sources:
+      - configMap:
+          name: agentgateway-model-costs
   service:
     spec:
       type: ClusterIP

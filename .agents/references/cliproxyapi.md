@@ -40,12 +40,13 @@ A request to a lane goes to its first model that is working.
   dotfiles `opencode.jsonc` follow these windows (2026-12-09): Claude 1M, Kimi 927k, MiniMax
   690k, GLM 521k and GPT-6.2 Sol 500k. GPT-6.3 Astra is 272k through Codex.
   `lane/lead` and `lane/build` are capped lower, at 318k input. Over 500k, Sol returns a 400.
-  Change a lane's order or models here and its limit there together.
+  Change a lane's order or models here and its limit there together. The Artemis worker has its own
+  limits in `opencode.json` in `Exikle/t3-artemis`.
 - `lane/lead-std` and `lane/build-std` are copies of `lane/lead` and `lane/build` that OpenCode still
   sends. `lane/hard` and `lane/sweep` are old names that OpenCode no longer offers. Delete each of the
   four after 14 days without a request. The gateway log field `agw.ai.original_model` shows the name
   that a client asked for. Count only `gateway=cortex/agentgateway`, because the `t3-artemis-models`
-  gateway has its own `lane/build`.
+  gateway has its own four lanes, on the Claude and Codex subscriptions only.
 - Chat Completions and Anthropic Messages requests work on every lane. A Responses API request
   (Codex) fails with 400 when a lane falls through to a Claude model.
 

@@ -20,7 +20,15 @@ spec:
         matchExpressions:
           - apiKey.user_id == "t3-artemis"
           - request.method == "POST" && request.path == "/v1/chat/completions"
-          - json(request.body).model == "lane/build"
+          - json(request.body).model in ["lane/lead", "lane/build", "lane/review", "lane/research"]
+    headerModifiers:
+      request:
+        remove:
+          - anthropic-beta
+    retry:
+      attempts: 2
+      backoff: 1s
+      codes: [429, 500, 502, 503, 504, 529]
     timeouts:
       request: 30m
       responseIdle: 10m
