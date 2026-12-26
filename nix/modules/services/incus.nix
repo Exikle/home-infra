@@ -6,10 +6,11 @@
       ui.enable = true;
       ui.package =
         let
-          version = "26.12.0-alpha";
+          tag = "v26.12.5-alpha";
+          version = lib.removePrefix "v" tag;
           archive = pkgs.fetchurl {
-            url = "https://github.com/xlmnxp/ixui/releases/download/v${version}/ixui-${version}.zip";
-            hash = "sha256-QpTAsw8Fqii9mSxsXxhQjeACi5Gj9lxwc6l/tPHy3PM=";
+            url = "https://github.com/xlmnxp/ixui/releases/download/${tag}/ixui-${version}.zip";
+            sha256 = "6d5344083e1e89f1c2ba1c969921fb4754ffacbdabff88ccf9c3cbf9ebb1a456";
           };
         in
         pkgs.runCommand "ixui-${version}" { nativeBuildInputs = [ pkgs.unzip ]; } ''

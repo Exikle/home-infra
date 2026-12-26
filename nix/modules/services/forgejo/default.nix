@@ -45,21 +45,27 @@ in
       description = "NFS source for Forgejo packages.";
     };
     githubTheme = lib.mkOption {
-      type = lib.types.submodule {
+      type = lib.types.attrsOf (lib.types.submodule {
         options = {
           version = lib.mkOption { type = lib.types.str; };
-          hashes = lib.mkOption { type = lib.types.attrsOf lib.types.str; };
+          sha256 = lib.mkOption { type = lib.types.str; };
         };
-      };
+      });
       default = {
-        version = "1.8.0";
-        hashes = {
-          base = "sha256-EYgoZf9nodtIvWYxbxMAZpC1nZRfMSEekmXxuaSJBqw=";
-          templates = "sha256-pPPyNojFY2xFGIU2ufcw6OPUnPlud54ZlmdXqmpsGzI=";
-          wording = "sha256-7X6wkTp5CaQiAOhl/Axm3yKwltcSGmCGwZDZqzY2v0I=";
+        base = {
+          version = "2.0.1";
+          sha256 = "993465346534d6fae898442fa1288296f7d429a6eb5397a6d910782eb19d5c20";
+        };
+        templates = {
+          version = "2.0.1";
+          sha256 = "d3234797c3ff58c68601abaa2fb92184c5e09a0d80ab64845027a8e1679c5a88";
+        };
+        wording = {
+          version = "2.0.1";
+          sha256 = "03034415bb9248e0efc1e0efd97e6b79c3dc7ed10462b966a916affa6e8f63db";
         };
       };
-      description = "Pinned GitHub theme release and hashes for its three archives.";
+      description = "Pinned release and hash of each GitHub theme archive.";
     };
   };
 

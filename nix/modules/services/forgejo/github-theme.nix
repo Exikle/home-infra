@@ -1,11 +1,11 @@
 { lib, pkgs, release, customDir }:
 let
   fetchAsset = asset: pkgs.fetchurl {
-    url = "https://github.com/whereareiam/forgejo-github-theme/releases/download/${release.version}/theme-github-${asset}.tar.gz";
-    hash = release.hashes.${asset};
+    url = "https://github.com/whereareiam/forgejo-github-theme/releases/download/${release.${asset}.version}/theme-github-${asset}.tar.gz";
+    inherit (release.${asset}) sha256;
   };
 in
-pkgs.runCommand "forgejo-github-theme-${release.version}" {
+pkgs.runCommand "forgejo-github-theme-${release.base.version}" {
   meta.license = lib.licenses.asl20;
 } ''
   mkdir -p "$out/public/assets/css" "$out/lib/tmpfiles.d"

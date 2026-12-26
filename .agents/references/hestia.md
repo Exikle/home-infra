@@ -277,9 +277,11 @@ Peer authentication uses the Linux account to identify the client. The peer map 
 
 Atlas exports the NFS share that Hestia mounts at `/var/lib/forgejo/data/packages`.
 The `cleanup_packages` job runs at midnight, not at startup.
-The [GitHub theme](https://github.com/whereareiam/forgejo-github-theme) is pinned to 1.8.0.
+The [GitHub theme](https://github.com/whereareiam/forgejo-github-theme) is pinned in
+`homelab.forgejo.githubTheme`.
 When you update Forgejo, make sure that the theme supports its major version.
-Set the theme version and all three hashes together in `homelab.forgejo.githubTheme`.
+Each of the three archives has its own version and hash, so that Renovate can update them. Keep the
+three versions the same.
 
 ### PostgreSQL backups
 
