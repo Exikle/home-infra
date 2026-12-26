@@ -49,7 +49,7 @@ spec:
           - name: edge-gateway
             namespace: network
     image:
-      tag: v4.20.6@sha256:169179455987c52d89c6c719bcd2871d6797e8a8df7c44396cd96d34eec56363
+      tag: v4.23.2@sha256:4faf6b9c782592d2292f608baa730b9f93d24bba0104d0eb77475e7f6be95323
     initJob:
       command: zitadel
     login:
@@ -64,7 +64,7 @@ spec:
             - name: edge-gateway
               namespace: network
       image:
-        tag: v4.20.6@sha256:5f35f65e30011f23250c40cc80300eb0e15259c135b088639a60f35a600e7f5b
+        tag: v4.23.2@sha256:a1fb209813750e6ca03b04d204c90c854d9b41ad3faa9951895ad9dc493873bf
       resources:
         requests:
           cpu: 10m
