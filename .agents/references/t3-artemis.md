@@ -10,7 +10,7 @@ After owner approval, follow this order. Keep the HelmRelease unsuspended when l
 2. Confirm the Codex login has no API key, paid credits or overage. See [model access](#model-access). Stop if this cannot be confirmed.
 3. Put `ssh_config`, `known_hosts`, `opencode.json`, `prove.sh` and a README in the private source repo `Exikle/t3-artemis`. The `Dockerfile` and `docker-bake.hcl` belong in `nightport/containers` under `apps/t3-artemis`, following the Dogear pattern. The source fetch is read-only. Do not bake credentials, the source checkout or other private code into the image or its layers.
 4. Create the separate private work repo `Exikle/t3-artemis-pilot` with Actions off and direct pushes to `main` disabled. Keep it free of sensitive code, secrets and dependencies. Tests use only Node or Python built-ins. Confirm outsiders cannot list or clone either private repo.
-5. Register a dedicated non-interactive write deploy key on `Exikle/t3-artemis-pilot` only. Never install it on `Exikle/t3-artemis`: that would let the worker change what goes into the image. Never add it to a user account, `home-infra`, `dotfiles`, `alcove`, `audire`, `keystone` or any other repo.
+5. Register a dedicated non-interactive write deploy key on `Exikle/t3-artemis-pilot` only. Never install it on `Exikle/t3-artemis`: that would let the worker change what goes into the image. Never add it to a user account, or with write access to any other repo. For read-only use, see [Real repos](#real-repos).
 6. Prepare both Artemis 1Password items before Flux sees the pilot manifests:
     - `t3-artemis-models/API_KEY`: the dedicated model key for the isolated gateway.
     - `t3-artemis-forgejo/SSH_PRIVATE_KEY`: the deploy key's private half, including its final newline. The pod mounts it read-only, root-owned and group-readable by GID 1000; it is not an environment variable or a file on the PVC.
@@ -27,11 +27,19 @@ The Ed25519 pin comes from Hestia's committed [Comin SSH pin](../../nix/hosts/he
 
 Use a dedicated private pilot repo with Actions disabled, direct pushes to `main` disabled, no sensitive code or repo secrets, and no dependencies. Check Forgejo's repo settings show Actions off before using the key, and confirm a disposable branch push starts no workflow run. A branch push can otherwise run a workflow with repo and owner secrets. Branch protection also does not prevent a write deploy key from changing repo visibility via a push option. Verify the repo stays private after test pushes. Do not store sensitive content in it.
 
-Before approving tasks, verify clone, tests and a disposable branch push, and that the key cannot read another private repo. Prove Forgejo rejects a real fast-forward push of a benign new commit using only this key against the disposable pilot's protected `main`. Check its tip is unchanged. A no-op or `--dry-run` push does not prove branch protection. Never run this test against production `main`.
+Before approving tasks, verify clone, tests and a disposable branch push, and that the key cannot read any private repo except the pilot and `dotfiles`. Prove Forgejo rejects a real fast-forward push of a benign new commit using only this key against the disposable pilot's protected `main`. Check its tip is unchanged. A no-op or `--dry-run` push does not prove branch protection. Never run this test against production `main`.
+
+## Real repos
+
+`Exikle/home-infra` and `Exikle/dotfiles` are cloned in `/data/work` and added as T3 projects. Both use the pilot's key, registered on each repo as the read-only deploy key `t3-artemis read-only`. Forgejo refuses a push to either one.
+
+Keep these keys read-only. A pushed branch can bring its own workflow, and Actions can read the signing, registry and package secrets. A write key can also make a private repo public through a push option.
+
+The worker cannot push finished work. In its worktree, run `git add -N .`, then `git diff --binary <base>`, where `<base>` is the commit it started from. This includes new files and commits. Apply the patch in a worktree on arcana, then review, test and land it there. Tested on 2026-12-26 with one uncommitted docs edit: the file matched on both machines.
 
 ## Stop the pilot
 
-With the owner supervising, revoke the Forgejo deploy key and T3 client/peer access first. Disable model access by removing the dedicated Gateway as part of teardown; archiving the 1Password item alone does not revoke a synced key. If landed, revert the pilot manifests and let Flux prune them. Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
+With the owner supervising, revoke the Forgejo deploy keys on all three repos and T3 client/peer access first. Disable model access by removing the dedicated Gateway as part of teardown; archiving the 1Password item alone does not revoke a synced key. If landed, revert the pilot manifests and let Flux prune them. Before stopping the pod, remove both real projects with `t3 project remove`, then delete their worktrees under `/data/.t3/worktrees` and the clones `/data/work/home-infra` and `/data/work/dotfiles`; `dotfiles` is private. Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
 
 If the live test was aborted **before landing**, a Git revert does not remove manually applied objects. Confirm the pilot objects below belong to this test and that the two new Flux Kustomizations have not landed. The owner then removes only these Artemis objects by name. Stop on error; do not strip controller finalizers or delete the PVC.
 
@@ -59,7 +67,7 @@ If this test suspended `cortex/cliproxyapi`, resume it with `mise run //kube/clu
 
 Node and Python only, with no package installs, Go or Rust. Keep tests small: exceeding the worker's 4 GiB memory limit can trigger the critical `OomKilled` alert. Both machines share the desktop's plan limits. Select the Artemis environment and project by name; delegation is not load balanced.
 
-Decision, 2026-12-26: keep the worker. With arcana's only route to it cut, it finished a task in the pilot repo and pushed a reviewable branch, which passed the lead's re-test (6 of 6). arcana powered off and long tasks are not tested. Before it gets a real repo, give that repo its own scoped deploy key and review the worker's `full-access` link.
+Decision, 2026-12-26: keep the worker. With arcana's only route to it cut, it finished a task in the pilot repo and pushed a reviewable branch, which passed the lead's re-test (6 of 6). arcana powered off and long tasks are not tested. [Real repos](#real-repos) are read-only. The `full-access` link was kept for them because the worker cannot push to them or reach the cluster or internet. Review it again before giving it a write key, internet or cluster access.
 
 ## Model access
 
@@ -71,7 +79,7 @@ The shared Gateway uses a Strict API-key policy and selects Secrets labelled `ai
 - Check the new Gateway is Programmed with a ClusterIP, the model route is Accepted with resolved references, and vmagent reports the metrics target up. Confirm the dataplane sees exactly one route and model. Check the shared Gateway rejects this key in both `Authorization: Bearer` and `x-api-key` on its Service and LAN hostname and its existing clients still work.
 - After the denial tests pass, seed `opencode.json` from the private `Exikle/t3-artemis` source repo as the worker's provider template. T3 launches its own password-protected OpenCode server on loopback inside the container. Use only the worker's HOME/XDG state and this provider. Do not seed a shared OpenCode registration, personal credentials, MCP servers, plugins or model discovery. Verify that T3 sees the one lane in the workspace.
 - A fresh T3 install has OpenCode disabled, so delegation fails with `Provider instance "opencode" is disabled`. In `/data/.t3/userdata/settings.json`, set `providerInstances.opencode` to `{"driver":"opencode","enabled":true,"config":{"binaryPath":"/usr/local/bin/opencode"}}` and disable `claudeAgent` and `codex`. T3 picks this up without a restart.
-- Add the checkout with `t3 project add /data/work/t3-artemis-pilot`, then link arcana with `t3 environment link --access full-access --from -`, passing the URL and a short-lived `t3 pair` code on stdin. With `auto`, OpenCode waits for a human to approve its first shell command, so unattended work stalls. The pod's own limits are the boundary; review this access level before giving the worker more repos or internet. Never print the code. The link expires after 30 days without use; revoke it to end access. To undo it, run `t3 environment unlink <environment-id>` on arcana (the ID is in `t3 environment list`), then check `t3 auth session list` on the worker and run `t3 auth session revoke <session-id>` if the client is still there.
+- Add the checkout with `t3 project add /data/work/t3-artemis-pilot`, then link arcana with `t3 environment link --access full-access --from -`, passing the URL and a short-lived `t3 pair` code on stdin. With `auto`, OpenCode waits for a human to approve its first shell command, so unattended work stalls. The pod's own limits are the boundary; review this access level before giving the worker more repos, write access or internet. Never print the code. The link expires after 30 days without use; revoke it to end access. To undo it, run `t3 environment unlink <environment-id>` on arcana (the ID is in `t3 environment list`), then check `t3 auth session list` on the worker and run `t3 auth session revoke <session-id>` if the client is still there.
 
 ### Acceptance matrix
 
