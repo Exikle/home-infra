@@ -7,18 +7,23 @@ JavaScript. All three use guard-rules.json. The Codex guard is installed from do
 Use --check to detect drift and run guard-cases.json against the generated guards.
 
 How a command is judged (identical in both runtimes):
-  1. Join backslash-newline continuations and drop # comments.
-  2. Heredocs: the body is data and is dropped, unless the heredoc feeds bash/sh/zsh,
-     where the body is a script that runs. With an unquoted tag, bash still runs the
-     $( ) and backticks in the body, so those are checked too.
-  3. Split into simple commands at ; && || | & ( ) and newline, masking quoted text.
-     $( ), backticks, <( ) and >( ) are checked as commands of their own, and the
-     command around them is checked whole, with the substitution masked.
-  4. Strip leading VAR=val assignments and wrapper words (sudo, env, exec, xargs, time,
-     watch, ...). The next word is the command; rules match from there with ^, both as
-     typed and with quotes and backslashes removed. Words only known when it runs
-     ($VAR, a masked substitution) are left out of the second form.
-  5. bash|sh|zsh -c '...', eval '...' and mise exec|x re-check the command they run.
+  1. split() reads the text once, the way bash does: it joins backslash-newline, drops
+     # comments and cuts at ; && || | & ( ) and newline, masking quoted text.
+  2. $( ), backticks, <( ) and >( ) are commands of their own. The command around them
+     is checked whole, with the substitution masked.
+  3. A heredoc body is data and is dropped, unless the line feeds it to bash/sh/zsh, where
+     it is a script that runs. With an unquoted tag, bash still runs the $( ) and
+     backticks in the body, so those are checked too.
+  4. Text that ends inside a quote or bracket was misread or cannot run, so every line of
+     it is checked on its own as well.
+  5. Strip leading VAR=val assignments, redirects and wrapper words (sudo, env, exec,
+     xargs, time, watch, ...). The next word is the command; rules match from there with ^,
+     both as typed and with quotes, backslashes and redirects removed. Words only known
+     when it runs ($VAR, a masked substitution) are left out of the second form.
+  6. bash|sh|zsh -c '...', bash <<< '...', eval '...' and mise exec|x re-check the command
+     they run.
+The bash and Codex guards stop after 3 seconds and block, because Claude Code lets a call
+through when its hook times out.
 A guarded word therefore counts only in command position: grep 'kubectl apply' and a
 file called notes-on-kubectl-apply.md are not commands.
 
@@ -52,189 +57,169 @@ CODEX_BANNER = """# GENERATED FILE — do not edit here.
 # ENGINE_JS below: --check runs the same cases against both.
 # Exit codes: 0 allow (stdout may carry a PreToolUse "ask" decision), 2 block.
 ENGINE_PY = r'''
-import json, re, sys
+import json, re, signal, sys
 
 RULES = json.loads(r"""__RULES__""")
 ALWAYS_ALLOW = re.compile(r"""__ALWAYS_ALLOW__""")
 
-SENT = "\x00"
 ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
-HEREDOC = re.compile(r"""<<-?[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s'"\\<>;&|()`$]+))""")
-SHELL_BEFORE = re.compile(r"(?:^|[\s;&|(])(?:bash|sh|zsh|dash|ksh)(?:\s+-\S+)*\s*$")
-SHELL_C = re.compile(r"""^(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*?\s+-[a-zA-Z]*c\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)"|(\S+))""")
+HEREDOC = re.compile(r"""<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s'"\\<>;&|()`$]+))""")
+BRACE = re.compile(r"\$\{[!#]?\w*(?:\[[^\]]*\])?([%#/]?)", re.A)
+SHELL = r"(?:bash|sh|zsh|dash|ksh)"
+SHELL_OPTS = r"(?:\s+[-+]\w*o\s+\w+|\s+[-+]\S+)"
+QUOTED = r"""(?:'([^']*)'|"((?:[^"\\]|\\.)*)"|(\S+))"""
+SHELL_STDIN = re.compile(rf"(?:^|[\s/]){SHELL}{SHELL_OPTS}*?(?:\s+-s(?:\s.*)?|\s+-)?(?:\s*\d*[<>]+&?\s*[^\s<>]+)*\s*$", re.S)
+SHELL_C = re.compile(rf"^{SHELL}\b{SHELL_OPTS}*?\s+-[a-zA-Z]*c\s+{QUOTED}")
+SHELL_STRING = re.compile(rf"^{SHELL}\b[^'\"]*?<<<\s*{QUOTED}")
 EVAL = re.compile(r"^eval\s+(.+)$", re.S)
-KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "time", "command", "builtin", "exec", "nohup"}
-UNKNOWN = re.compile(r"[<>]?_{3,}|\$\w+|\$\{[^}]*\}")
-WRAPPERS = {"sudo": "ugpCDRTU", "env": "uCS", "xargs": "nPLIdEsa", "watch": "nd", "nice": "n", "timeout": "ks"}
+KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}"}
+UNKNOWN = re.compile(r"[<>]?_{3,}|\$\w+|\$\{.*\}", re.A)
+REDIRECT = re.compile(r"(?:\d*|&)[<>]+[&|]?(.*)", re.S)
+WRAPPERS = {"sudo": "ugpCDRTU", "env": "uCS", "xargs": "nPLIdEsa", "watch": "nd", "nice": "n", "timeout": "ks",
+            "time": "fo", "command": "", "builtin": "", "exec": "a", "nohup": "", "setsid": "", "stdbuf": "ioe"}
 
 
-def close_quote(cmd, i):
-    ansi = i > 0 and cmd[i - 1] == "$"
-    j = i + 1
-    while j < len(cmd) and cmd[j] != "'":
-        j += 2 if ansi and cmd[j] == "\\" else 1
-    return min(j + 1, len(cmd))
-
-
-def clean(cmd):
-    """Join continued lines, drop comments and take out heredocs. Returns the text and
-    the heredoc text that still runs."""
+def split(cmd, heredoc=False):
+    """Read the text once, the way bash does. Returns the simple commands as (masked,
+    original) pairs of equal length, the scripts a heredoc feeds to a shell, and whether
+    the text ended inside a quote or bracket. With heredoc, cmd is a heredoc body: only its
+    substitutions are commands."""
     n = len(cmd)
-    out, runs, waiting = [], [], []
-    stack = ["n"]
+    found, scripts, waiting = [], [], []
+    broken = False
+    # One frame per command substitution: what closes it, its open quotes and brackets, and
+    # the command being read. "d" is "...", "{" is ${ } where '...' quotes, "}" is ${ } where
+    # it does not, "p" is ( ), "a" is (( )).
+    frames = [["", ["h"] if heredoc else [], [], [], False]]
     i = 0
+
+    def add(masked, text):
+        frames[-1][2].append(masked)
+        frames[-1][3].append(text)
+
+    def flush():
+        _, stack, b, o, _ = frames[-1]
+        if o and "h" not in stack:
+            found.append(("".join(b), "".join(o)))
+        frames[-1][2], frames[-1][3] = [], []
+
+    def close():
+        flush()
+        frames.pop()
+        add("___", "___")
+
     while i < n:
         c = cmd[i]
-        ctx = stack[-1]
+        closes, stack, _, o, arithmetic = frames[-1]
+        ctx = stack[-1] if stack else ""
+        text = ctx in ("", "p", "a")
         if c == "\\":
-            if cmd[i + 1 : i + 2] != "\n":
-                out.append(cmd[i : i + 2])
+            pair = cmd[i : i + 2]
+            if pair != "\\\n":
+                add(pair if text else "_" * len(pair), pair)
             i += 2
-            continue
-        if c == '"':
+        elif cmd.startswith("$(", i):
+            frames.append([")", [], [], [], cmd.startswith("$((", i)])
+            i += 2
+        elif c == "`":
+            if closes == "`":
+                broken = broken or bool(stack)
+                close()
+            else:
+                frames.append(["`", [], [], [], False])
+            i += 1
+        elif cmd.startswith("${", i):
+            m = BRACE.match(cmd, i)
+            stack.append("{" if text or ctx == "{" or m.group(1) else "}")
+            add("${", "${")
+            i += 2
+        elif c == '"' and ctx != "h":
             stack.pop() if ctx == "d" else stack.append("d")
-        elif c == "$" and cmd[i + 1 : i + 2] == "(":
-            stack.append("p")
-            out.append("$(")
-            i += 2
-            continue
-        elif c == "`":
-            stack.pop() if ctx == "bt" else stack.append("bt")
-        elif ctx == "d":
-            pass
-        elif c == "'":
-            j = close_quote(cmd, i)
-            out.append(cmd[i:j])
-            i = j
-            continue
+            add('"' if text or ctx == "d" else "_", c)
+            i += 1
+        elif c == "}" and ctx in ("{", "}"):
+            stack.pop()
+            add(c, c)
+            i += 1
+        elif c == "'" and (text or ctx == "{"):
+            ansi = i > 0 and cmd[i - 1] == "$"
+            j = i + 1
+            while j < n and cmd[j] != "'":
+                j += 2 if ansi and cmd[j] == "\\" else 1
+            broken = broken or j >= n
+            j = min(j, n)
+            add("'" + "_" * (j - i - 1), cmd[i:j])
+            if j < n:
+                add("'", "'")
+            i = j + 1
+        elif not text:
+            add("_", c)
+            i += 1
         elif c == "(":
-            stack.append("p")
+            if i > 0 and cmd[i - 1] in "<>":
+                frames.append([")", [], [], [], False])
+            else:
+                flush()
+                stack.append("a" if cmd.startswith("((", i) else "p")
+            i += 1
         elif c == ")":
-            if ctx == "p":
-                stack.pop()
-        elif c == "#" and (not out or out[-1][-1] in " \t\n;&|(`"):
-            while i < n and cmd[i] != "\n" and not (ctx == "bt" and cmd[i] == "`"):
+            if not stack and closes == ")":
+                close()
+            else:
+                flush()
+                if stack:
+                    stack.pop()
+            i += 1
+        elif c == "#" and (not o or o[-1] in " \t"):
+            while i < n and cmd[i] != "\n" and not (closes == "`" and cmd[i] == "`"):
                 i += 1
-            continue
         elif cmd.startswith("<<<", i):
-            out.append("<<<")
+            add("<<<", "<<<")
             i += 3
-            continue
-        elif c == "<" and HEREDOC.match(cmd, i):
+        elif c == "<" and not arithmetic and "a" not in stack and HEREDOC.match(cmd, i):
             m = HEREDOC.match(cmd, i)
-            line = "".join(out).rsplit("\n", 1)[-1]
-            tag = m.group(1) or m.group(2) or m.group(4)
-            waiting.append((tag, m.group(4) is None or m.group(3) != "", SHELL_BEFORE.search(line) is not None))
-            out.append(m.group(0))
+            waiting.append((m.group(2) or m.group(3) or m.group(5), bool(m.group(1)), m.group(5) is None or m.group(4) != "", len(found)))
+            add("<<_", "<<_")
             i = m.end()
-            continue
         elif c == "\n":
-            for tag, quoted, feeds_shell in waiting:
-                lines = cmd[i + 1 :].split("\n")
-                end = next((k for k, x in enumerate(lines) if x.strip() == tag), None)
-                if end is None:
-                    break
-                body = "\n".join(lines[:end])
-                if feeds_shell:
-                    runs.append(body)
+            flush()
+            i += 1
+            for tag, tabs, quoted, first in waiting:
+                k = i
+                while k < n:
+                    end = cmd.find("\n", k)
+                    end = n if end < 0 else end
+                    line = cmd[k:end]
+                    if (line.lstrip("\t") if tabs else line) == tag:
+                        break
+                    k = end + 1
+                else:
+                    continue
+                body = cmd[i:k]
+                if any(SHELL_STDIN.search(b) for b, _ in found[first:]):
+                    scripts.append(body)
                 if not quoted:
-                    runs.append(': "' + body.replace('"', "") + '"')
-                i += len("\n".join(lines[: end + 1])) + 1
+                    inner = split(body, True)
+                    found.extend(inner[0])
+                    scripts.extend(inner[1])
+                    broken = broken or inner[2]
+                i = end + 1
             waiting = []
-            c = "\n"
-        out.append(c)
-        i += 1
-    return "".join(out), runs
-
-
-def scan(cmd):
-    """Return the text with quoted parts masked and command breaks as SENT, plus the
-    (start, end, depth) of every command substitution."""
-    n = len(cmd)
-    b = []
-    spans, opened = [], []
-    stack = ["n"]
-    i = 0
-
-    def push(ctx, start):
-        stack.append(ctx)
-        opened.append(start)
-
-    def pop(end):
-        stack.pop()
-        start = opened.pop()
-        if start is not None:
-            spans.append((start, end, sum(x is not None for x in opened)))
-
-    while i < n:
-        c = cmd[i]
-        ctx = stack[-1]
-        if c == "$" and cmd[i + 1 : i + 2] == "(":
-            push("p", i)
-            b.append(SENT + SENT)
-            i += 2
-        elif c == "`":
-            pop(i) if ctx == "bt" else push("bt", i)
-            b.append(SENT)
-            i += 1
-        elif c == '"':
-            pop(i) if ctx == "d" else push("d", None)
-            b.append(c)
-            i += 1
-        elif c == "\\":
-            b.append("_" * len(cmd[i : i + 2]) if ctx == "d" else cmd[i : i + 2])
-            i += 2
-        elif ctx == "d":
-            b.append("_")
-            i += 1
-        elif c == "'":
-            j = close_quote(cmd, i)
-            b.append("'" + "_" * (j - i - 2) + "'" if j - i > 1 else "'")
-            i = j
-        elif c == "(":
-            push("p", i if i > 0 and cmd[i - 1] in "<>" else None)
-            b.append(SENT)
-            i += 1
-        elif c == ")":
-            if ctx == "p":
-                pop(i)
-            b.append(SENT)
-            i += 1
-        elif c in ";|\n":
-            b.append(SENT)
-            i += 1
-        elif c == "&":
-            b.append(c if (i > 0 and cmd[i - 1] in "<>") or cmd[i + 1 : i + 2] == ">" else SENT)
+        elif c in ";|" or (c == "&" and not (i > 0 and cmd[i - 1] in "<>") and cmd[i + 1 : i + 2] != ">"):
+            flush()
             i += 1
         else:
-            b.append(c)
+            add(c, c)
             i += 1
-    return "".join(b), spans
-
-
-def segments(cmd):
-    """Split into simple commands. A command with a substitution in it is returned both
-    split at the substitution and whole, with the substitution masked."""
-    bs, spans = scan(cmd)
-    out = []
-    for depth in range(max((d for _, _, d in spans), default=-1) + 2):
-        b, o = bs, cmd
-        for s, e, d in spans:
-            if d == depth:
-                mask = "_" * (e + 1 - s)
-                b = b[:s] + mask + b[e + 1 :]
-                o = o[:s] + mask + o[e + 1 :]
-        start = 0
-        for i, ch in enumerate(b + SENT):
-            if ch == SENT:
-                if i > start and (b[start:i], o[start:i]) not in out:
-                    out.append((b[start:i], o[start:i]))
-                start = i + 1
-    return out
+    broken = broken or len(frames) > 1 or any(x != "h" for x in frames[0][1])
+    while len(frames) > 1:
+        close()
+    flush()
+    return found, scripts, broken
 
 
 def plain_word(w):
-    return re.sub(r"[\\'\"]", "", w)
+    return re.sub(r"\s", "_", re.sub(r"\$(?=['\"])|[\\'\"]", "", w))
 
 
 def base(w):
@@ -252,8 +237,12 @@ def prepare(bseg, oseg):
             k += 1
             continue
         w = base(plain_word(oseg[s:e]))
-        if w in KEYWORDS:
+        if w in KEYWORDS or UNKNOWN.fullmatch(plain_word(oseg[s:e])):
             k += 1
+            continue
+        m = REDIRECT.fullmatch(bseg[s:e])
+        if m:
+            k += 1 if m.group(1) else 2
             continue
         if w in WRAPPERS:
             takes = WRAPPERS[w]
@@ -278,10 +267,18 @@ def prepare(bseg, oseg):
     word = base(plain_word(oseg[s:e]))
     cmd_b = (word + bseg[e:]).strip()
     cmd_o = (word + oseg[e:]).strip()
-    words = [re.sub(r"\s", "_", plain_word(cmd_o[m.start() : m.end()].replace("$'", "'")))
-             for m in re.finditer(r"\S+", cmd_b)]
-    words = " ".join(w for w in words if not UNKNOWN.fullmatch(w))
-    return cmd_b, cmd_o, re.sub(r"['\"]", "", cmd_o), words, assigns
+    words = []
+    skip = False
+    for m in re.finditer(r"\S+", cmd_b):
+        w = plain_word(cmd_o[m.start() : m.end()])
+        r = REDIRECT.fullmatch(m.group())
+        if skip or r:
+            skip = not skip and not r.group(1)
+        elif not words or not UNKNOWN.fullmatch(w):
+            words.append(w)
+        elif words[-1].startswith("-"):
+            words.append("$_")
+    return cmd_b, cmd_o, re.sub(r"['\"]", "", cmd_o), " ".join(words), tuple(assigns)
 
 
 def mise_exec(cmd_b, cmd_o):
@@ -305,7 +302,7 @@ def mise_exec(cmd_b, cmd_o):
 
 
 def shell_bodies(cmd_o):
-    m = SHELL_C.match(cmd_o)
+    m = SHELL_C.match(cmd_o) or SHELL_STRING.match(cmd_o)
     if m:
         if m.group(1) is not None:
             return [m.group(1)]
@@ -324,15 +321,19 @@ def shell_bodies(cmd_o):
 def judge(cmd, sub, depth=0):
     """Return None (allow), ("ask", rule) or ("block", rule). A block outranks an ask."""
     verdict = None
-    text, runs = clean(cmd)
-    preps = [p for p in (prepare(*seg) for seg in segments(text)) if p]
-    if depth < 3:
-        for body in runs + [x for p in preps for x in shell_bodies(p[1]) + mise_exec(p[0], p[1])]:
+    found, scripts, broken = split(cmd)
+    if broken:
+        # bash cannot run this, or it was misread. Check every line on its own as well.
+        for line in cmd.split("\n"):
+            found.extend(split(line)[0])
+    preps = [p for p in (prepare(*seg) for seg in dict.fromkeys(found)) if p]
+    if depth < 8:
+        for body in scripts + [x for p in preps for x in shell_bodies(p[1]) + mise_exec(p[0], p[1])]:
             v = judge(body, sub, depth + 1)
             if v and v[0] == "block":
                 return v
             verdict = verdict or v
-    for cmd_b, cmd_o, plain, words, assigns in preps:
+    for cmd_b, cmd_o, plain, words, assigns in dict.fromkeys(preps):
         if ALWAYS_ALLOW.search(cmd_b):
             continue
         for r in RULES:
@@ -353,6 +354,8 @@ def judge(cmd, sub, depth=0):
 
 
 def main():
+    # Claude Code lets a call through when its hook times out after 5 seconds. Dying first blocks it.
+    signal.alarm(3)
     try:
         payload = json.load(sys.stdin)
         if not isinstance(payload, dict):
@@ -386,192 +389,159 @@ sys.exit(main())
 # JavaScript flavour of the same engine. opencode has no "ask" and no agent_id, so only
 # the rules that are not subagent_only are emitted and every verdict is a block.
 ENGINE_JS = r'''
-const SENT = "\x00"
 const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*\+?=/
-const HEREDOC = /<<-?[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s'"\\<>;&|()`$]+))/y
-const SHELL_BEFORE = /(?:^|[\s;&|(])(?:bash|sh|zsh|dash|ksh)(?:\s+-\S+)*\s*$/
-const SHELL_C = /^(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*?\s+-[a-zA-Z]*c\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)"|(\S+))/
+const HEREDOC = /<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s'"\\<>;&|()`$]+))/y
+const BRACE = /\$\{[!#]?\w*(?:\[[^\]]*\])?([%#/]?)/y
+const SHELL = "(?:bash|sh|zsh|dash|ksh)"
+const SHELL_OPTS = "(?:\\s+[-+]\\w*o\\s+\\w+|\\s+[-+]\\S+)"
+const QUOTED = `(?:'([^']*)'|"((?:[^"\\\\]|\\\\.)*)"|(\\S+))`
+const SHELL_STDIN = new RegExp(`(?:^|[\\s/])${SHELL}${SHELL_OPTS}*?(?:\\s+-s(?:\\s.*)?|\\s+-)?(?:\\s*\\d*[<>]+&?\\s*[^\\s<>]+)*\\s*$`, "s")
+const SHELL_C = new RegExp(`^${SHELL}\\b${SHELL_OPTS}*?\\s+-[a-zA-Z]*c\\s+${QUOTED}`)
+const SHELL_STRING = new RegExp(`^${SHELL}\\b[^'"]*?<<<\\s*${QUOTED}`)
 const EVAL = /^eval\s+([\s\S]+)$/
-const KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "time", "command", "builtin", "exec", "nohup"])
-const UNKNOWN = /^(?:[<>]?_{3,}|\$\w+|\$\{[^}]*\})$/
-const WRAPPERS = { sudo: "ugpCDRTU", env: "uCS", xargs: "nPLIdEsa", watch: "nd", nice: "n", timeout: "ks" }
-
-function closeQuote(cmd, i) {
-  const ansi = i > 0 && cmd[i - 1] === "$"
-  let j = i + 1
-  while (j < cmd.length && cmd[j] !== "'") j += ansi && cmd[j] === "\\" ? 2 : 1
-  return Math.min(j + 1, cmd.length)
+const KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "until", "!", "{", "}"])
+const UNKNOWN = /^(?:[<>]?_{3,}|\$\w+|\$\{.*\})$/
+const REDIRECT = /^(?:\d*|&)[<>]+[&|]?([\s\S]*)$/
+const WRAPPERS = {
+  sudo: "ugpCDRTU", env: "uCS", xargs: "nPLIdEsa", watch: "nd", nice: "n", timeout: "ks",
+  time: "fo", command: "", builtin: "", exec: "a", nohup: "", setsid: "", stdbuf: "ioe",
 }
 
-function clean(cmd) {
+// See split() in the Python flavour.
+function split(cmd, heredoc = false) {
   const n = cmd.length
-  const runs = []
-  let out = ""
+  const found = []
+  const scripts = []
   let waiting = []
-  const stack = ["n"]
+  let broken = false
+  const open = (closes, arithmetic = false, stack = []) => ({ closes, stack, b: "", o: "", last: "", arithmetic })
+  const frames = [open("", false, heredoc ? ["h"] : [])]
+  const top = () => frames[frames.length - 1]
+  const add = (masked, text) => {
+    const f = top()
+    f.b += masked
+    f.o += text
+    f.last = text
+  }
+  const flush = () => {
+    const f = top()
+    if (f.o && !f.stack.includes("h")) found.push([f.b, f.o])
+    f.b = f.o = f.last = ""
+  }
+  const close = () => {
+    flush()
+    frames.pop()
+    add("___", "___")
+  }
   let i = 0
   while (i < n) {
     const c = cmd[i]
-    const ctx = stack[stack.length - 1]
+    const { closes, stack, arithmetic } = top()
+    const ctx = stack[stack.length - 1] ?? ""
+    const text = ctx === "" || ctx === "p" || ctx === "a"
+    let m
     if (c === "\\") {
-      if (cmd[i + 1] !== "\n") out += cmd.slice(i, i + 2)
+      const pair = cmd.slice(i, i + 2)
+      if (pair !== "\\\n") add(text ? pair : "_".repeat(pair.length), pair)
       i += 2
-      continue
-    }
-    if (c === '"') {
+    } else if (cmd.startsWith("$(", i)) {
+      frames.push(open(")", cmd.startsWith("$((", i)))
+      i += 2
+    } else if (c === "`") {
+      if (closes === "`") {
+        broken ||= stack.length > 0
+        close()
+      } else frames.push(open("`"))
+      i += 1
+    } else if (cmd.startsWith("${", i)) {
+      BRACE.lastIndex = i
+      stack.push(text || ctx === "{" || BRACE.exec(cmd)[1] ? "{" : "}")
+      add("${", "${")
+      i += 2
+    } else if (c === '"' && ctx !== "h") {
       if (ctx === "d") stack.pop()
       else stack.push("d")
-    } else if (c === "$" && cmd[i + 1] === "(") {
-      stack.push("p")
-      out += "$("
-      i += 2
-      continue
-    } else if (c === "`") {
-      if (ctx === "bt") stack.pop()
-      else stack.push("bt")
-    } else if (ctx === "d") {
-      // quoted text
-    } else if (c === "'") {
-      const j = closeQuote(cmd, i)
-      out += cmd.slice(i, j)
-      i = j
-      continue
+      add(text || ctx === "d" ? c : "_", c)
+      i += 1
+    } else if (c === "}" && (ctx === "{" || ctx === "}")) {
+      stack.pop()
+      add(c, c)
+      i += 1
+    } else if (c === "'" && (text || ctx === "{")) {
+      const ansi = i > 0 && cmd[i - 1] === "$"
+      let j = i + 1
+      while (j < n && cmd[j] !== "'") j += ansi && cmd[j] === "\\" ? 2 : 1
+      broken ||= j >= n
+      j = Math.min(j, n)
+      add("'" + "_".repeat(j - i - 1), cmd.slice(i, j))
+      if (j < n) add("'", "'")
+      i = j + 1
+    } else if (!text) {
+      add("_", c)
+      i += 1
     } else if (c === "(") {
-      stack.push("p")
-    } else if (c === ")") {
-      if (ctx === "p") stack.pop()
-    } else if (c === "#" && (!out || " \t\n;&|(`".includes(out[out.length - 1]))) {
-      while (i < n && cmd[i] !== "\n" && !(ctx === "bt" && cmd[i] === "`")) i += 1
-      continue
-    } else if (cmd.startsWith("<<<", i)) {
-      out += "<<<"
-      i += 3
-      continue
-    } else if (c === "<") {
-      HEREDOC.lastIndex = i
-      const m = HEREDOC.exec(cmd)
-      if (m) {
-        const line = out.slice(out.lastIndexOf("\n") + 1)
-        waiting.push([m[1] || m[2] || m[4], m[4] === undefined || m[3] !== "", SHELL_BEFORE.test(line)])
-        out += m[0]
-        i += m[0].length
-        continue
+      if (i > 0 && "<>".includes(cmd[i - 1])) frames.push(open(")"))
+      else {
+        flush()
+        stack.push(cmd.startsWith("((", i) ? "a" : "p")
       }
+      i += 1
+    } else if (c === ")") {
+      if (!stack.length && closes === ")") close()
+      else {
+        flush()
+        stack.pop()
+      }
+      i += 1
+    } else if (c === "#" && ["", " ", "\t"].includes(top().last)) {
+      while (i < n && cmd[i] !== "\n" && !(closes === "`" && cmd[i] === "`")) i += 1
+    } else if (cmd.startsWith("<<<", i)) {
+      add("<<<", "<<<")
+      i += 3
+    } else if (c === "<" && !arithmetic && !stack.includes("a") && ((HEREDOC.lastIndex = i), (m = HEREDOC.exec(cmd)))) {
+      waiting.push([m[2] || m[3] || m[5], m[1] !== "", m[5] === undefined || m[4] !== "", found.length])
+      add("<<_", "<<_")
+      i += m[0].length
     } else if (c === "\n") {
-      for (const [tag, quoted, feedsShell] of waiting) {
-        const lines = cmd.slice(i + 1).split("\n")
-        const end = lines.findIndex((x) => x.trim() === tag)
-        if (end < 0) break
-        const body = lines.slice(0, end).join("\n")
-        if (feedsShell) runs.push(body)
-        if (!quoted) runs.push(': "' + body.replaceAll('"', "") + '"')
-        i += lines.slice(0, end + 1).join("\n").length + 1
+      flush()
+      i += 1
+      for (const [tag, tabs, quoted, first] of waiting) {
+        let k = i
+        let end = -1
+        while (k < n) {
+          end = cmd.indexOf("\n", k)
+          if (end < 0) end = n
+          const line = cmd.slice(k, end)
+          if ((tabs ? line.replace(/^\t+/, "") : line) === tag) break
+          k = end + 1
+        }
+        if (k >= n) continue
+        const body = cmd.slice(i, k)
+        if (found.slice(first).some(([b]) => SHELL_STDIN.test(b))) scripts.push(body)
+        if (!quoted) {
+          const inner = split(body, true)
+          found.push(...inner[0])
+          scripts.push(...inner[1])
+          broken ||= inner[2]
+        }
+        i = end + 1
       }
       waiting = []
-    }
-    out += c
-    i += 1
-  }
-  return [out, runs]
-}
-
-function scan(cmd) {
-  const n = cmd.length
-  let b = ""
-  const spans = []
-  const opened = []
-  const stack = ["n"]
-  let i = 0
-  const push = (ctx, start) => {
-    stack.push(ctx)
-    opened.push(start)
-  }
-  const pop = (end) => {
-    stack.pop()
-    const start = opened.pop()
-    if (start !== null) spans.push([start, end, opened.filter((x) => x !== null).length])
-  }
-  while (i < n) {
-    const c = cmd[i]
-    const ctx = stack[stack.length - 1]
-    if (c === "$" && cmd[i + 1] === "(") {
-      push("p", i)
-      b += SENT + SENT
-      i += 2
-    } else if (c === "`") {
-      if (ctx === "bt") pop(i)
-      else push("bt", i)
-      b += SENT
-      i += 1
-    } else if (c === '"') {
-      if (ctx === "d") pop(i)
-      else push("d", null)
-      b += c
-      i += 1
-    } else if (c === "\\") {
-      const pair = cmd.slice(i, i + 2)
-      b += ctx === "d" ? "_".repeat(pair.length) : pair
-      i += 2
-    } else if (ctx === "d") {
-      b += "_"
-      i += 1
-    } else if (c === "'") {
-      const j = closeQuote(cmd, i)
-      b += j - i > 1 ? "'" + "_".repeat(j - i - 2) + "'" : "'"
-      i = j
-    } else if (c === "(") {
-      push("p", i > 0 && "<>".includes(cmd[i - 1]) ? i : null)
-      b += SENT
-      i += 1
-    } else if (c === ")") {
-      if (ctx === "p") pop(i)
-      b += SENT
-      i += 1
-    } else if (";|\n".includes(c)) {
-      b += SENT
-      i += 1
-    } else if (c === "&") {
-      b += (i > 0 && "<>".includes(cmd[i - 1])) || cmd[i + 1] === ">" ? c : SENT
+    } else if (";|".includes(c) || (c === "&" && !(i > 0 && "<>".includes(cmd[i - 1])) && cmd[i + 1] !== ">")) {
+      flush()
       i += 1
     } else {
-      b += c
+      add(c, c)
       i += 1
     }
   }
-  return [b, spans]
+  broken ||= frames.length > 1 || frames[0].stack.some((x) => x !== "h")
+  while (frames.length > 1) close()
+  flush()
+  return [found, scripts, broken]
 }
 
-function segments(cmd) {
-  const [bs, spans] = scan(cmd)
-  const out = []
-  const seen = new Set()
-  const deepest = Math.max(-1, ...spans.map((x) => x[2]))
-  for (let depth = 0; depth < deepest + 2; depth++) {
-    let b = bs
-    let o = cmd
-    for (const [s, e, d] of spans) {
-      if (d !== depth) continue
-      const mask = "_".repeat(e + 1 - s)
-      b = b.slice(0, s) + mask + b.slice(e + 1)
-      o = o.slice(0, s) + mask + o.slice(e + 1)
-    }
-    let start = 0
-    const padded = b + SENT
-    for (let i = 0; i < padded.length; i++) {
-      if (padded[i] !== SENT) continue
-      const pair = [b.slice(start, i), o.slice(start, i)]
-      const key = pair.join(SENT)
-      if (i > start && !seen.has(key)) {
-        seen.add(key)
-        out.push(pair)
-      }
-      start = i + 1
-    }
-  }
-  return out
-}
-
-const plainWord = (w) => w.replace(/[\\'"]/g, "")
+const plainWord = (w) => w.replace(/\$(?=['"])|[\\'"]/g, "").replace(/\s/g, "_")
 const base = (w) => (w.includes("/") ? w.slice(w.lastIndexOf("/") + 1) : w)
 
 function prepare(bseg, oseg) {
@@ -586,8 +556,13 @@ function prepare(bseg, oseg) {
       continue
     }
     const w = base(plainWord(oseg.slice(s, e)))
-    if (KEYWORDS.has(w)) {
+    if (KEYWORDS.has(w) || UNKNOWN.test(plainWord(oseg.slice(s, e)))) {
       k += 1
+      continue
+    }
+    const m = REDIRECT.exec(bseg.slice(s, e))
+    if (m) {
+      k += m[1] ? 1 : 2
       continue
     }
     if (Object.prototype.hasOwnProperty.call(WRAPPERS, w)) {
@@ -613,11 +588,16 @@ function prepare(bseg, oseg) {
   const word = base(plainWord(oseg.slice(toks[k][0], e)))
   const cmdB = (word + bseg.slice(e)).trim()
   const cmdO = (word + oseg.slice(e)).trim()
-  const words = [...cmdB.matchAll(/\S+/g)]
-    .map((m) => plainWord(cmdO.slice(m.index, m.index + m[0].length).replaceAll("$'", "'")).replace(/\s/g, "_"))
-    .filter((w) => !UNKNOWN.test(w))
-    .join(" ")
-  return [cmdB, cmdO, cmdO.replace(/['"]/g, ""), words, assigns]
+  const words = []
+  let skip = false
+  for (const m of cmdB.matchAll(/\S+/g)) {
+    const w = plainWord(cmdO.slice(m.index, m.index + m[0].length))
+    const r = REDIRECT.exec(m[0])
+    if (skip || r) skip = !skip && !r[1]
+    else if (!words.length || !UNKNOWN.test(w)) words.push(w)
+    else if (words[words.length - 1].startsWith("-")) words.push("$_")
+  }
+  return [cmdB, cmdO, cmdO.replace(/['"]/g, ""), words.join(" "), assigns]
 }
 
 function miseExec(cmdB, cmdO) {
@@ -639,7 +619,7 @@ function miseExec(cmdB, cmdO) {
 }
 
 function shellBodies(cmdO) {
-  let m = SHELL_C.exec(cmdO)
+  let m = SHELL_C.exec(cmdO) ?? SHELL_STRING.exec(cmdO)
   if (m) {
     if (m[1] !== undefined) return [m[1]]
     if (m[2] !== undefined) return [m[2].replaceAll('\\"', '"')]
@@ -655,23 +635,17 @@ function shellBodies(cmdO) {
 }
 
 function judge(cmd, depth = 0) {
-  const [text, runs] = clean(cmd)
-  if (depth < 3) {
-    for (const body of runs) {
+  const [found, scripts, broken] = split(cmd)
+  // bash cannot run this, or it was misread. Check every line on its own as well.
+  if (broken) for (const line of cmd.split("\n")) found.push(...split(line)[0])
+  const preps = [...new Map(found.map((x) => [x.join("\x00"), x])).values()].map((x) => prepare(...x)).filter(Boolean)
+  if (depth < 8) {
+    for (const body of [...scripts, ...preps.flatMap((p) => [...shellBodies(p[1]), ...miseExec(p[0], p[1])])]) {
       const v = judge(body, depth + 1)
       if (v) return v
     }
   }
-  for (const [bseg, oseg] of segments(text)) {
-    const prep = prepare(bseg, oseg)
-    if (!prep) continue
-    const [cmdB, cmdO, plain, words, assigns] = prep
-    if (depth < 3) {
-      for (const body of [...shellBodies(cmdO), ...miseExec(cmdB, cmdO)]) {
-        const v = judge(body, depth + 1)
-        if (v) return v
-      }
-    }
+  for (const [cmdB, , plain, words, assigns] of preps) {
     if (ALWAYS_ALLOW.test(cmdB)) continue
     for (const rule of RULES) {
       if (![rule.on === "plain" ? plain : cmdB, words].some((x) => rule.pattern.test(x))) continue

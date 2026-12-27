@@ -3,7 +3,7 @@
   "macros": {
     "KUBECTL": "(?:kubectl|kubecolor)(?:\\s+-[\\w-]+(?:=\\S*)?(?:\\s+[^-\\s]\\S*)?)*\\s+",
     "KTYPES": "ns|namespaces?|pvcs?|pvs?|persistentvolumes?|persistentvolumeclaims?|nodes?|no|deploy|deployments?|ds|daemonsets?|sts|statefulsets?|secrets?|crds?|customresourcedefinitions?|clusters?|helmreleases?|hr|kustomizations?|ks|ocirepositor(?:y|ies)|gitrepositor(?:y|ies)|gateways?|httproutes?|clusterroles?|all",
-    "GITOPTS": "(?:\\s+-[cC]\\s+\\S+|\\s+--(?:git-dir|work-tree|namespace)(?:=\\S+|\\s+\\S+)|\\s+-\\S+)*",
+    "GITOPTS": "(?:\\s+-[cC]\\s+\\S+|\\s+--(?:git-dir|work-tree|namespace)(?:=\\S+|\\s+\\S+)|\\s+-(?!(?:[cC]|-(?:git-dir|work-tree|namespace))\\s)\\S+)*",
     "TASKS": "apply-ks|delete-ks|suspend-ks|resume-ks|sync-flux|restore-pvc|release-snapshot|reclaim-pv|reset-hr|unstick-hr|snapshot-pvc|toggle-kopiur|prune-pods|test-ks|land|apply-node|reboot-node|reset-node|shutdown-node|upgrade-node|upgrade-k8s|upgrade|patch-node|phase1|phase2|tailnet|towonel-invite|ucg-authkey|scale-workload"
   },
   "always_allow": {
@@ -91,7 +91,7 @@
       "subagent_only": true,
       "decision": "ask",
       "on": "plain",
-      "pattern": "^mise\\b(?=[\\s\\S]*(?:(?<![\\w/.-])(?:<<TASKS>>)(?![\\w-])|//(?:terraform|ansible):(?:apply|import|run|ucg-authkey)(?![\\w-])|//nix:install(?![\\w-])|bootstrap:(?!(?:api-ready|node-list|nodes-ready|talos-endpoint)(?![\\w-]))|\\s(?:run|r)\\s+:?(?:apply|apps|base|cluster|cni|config|k8s|nodes|seed|tailnet-join|zpool)(?![\\w:-])|\\s(?:--yes|-y)(?=\\s|$)))",
+      "pattern": "^mise\\b(?=[\\s\\S]*(?:(?<![\\w/.-])(?:<<TASKS>>)(?![\\w-])|//(?:terraform|ansible):(?:apply|import|run|ucg-authkey)(?![\\w-])|//nix:install(?![\\w-])|bootstrap:(?!(?:api-ready|node-list|nodes-ready|talos-endpoint)(?![\\w-]))|(?:\\s(?:run|r)(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*|bootstrap/?)\\s+:?(?:apply|apps|base|cluster|cni|config|k8s|nodes|seed|tailnet-join|zpool)(?![\\w:-])|\\s(?:--yes|-y)(?=\\s|$)))",
       "reason": "A subagent is about to run a mise task that writes: it can change a live cluster, a host or the cloud. The safety is the procedure around the task (suspend root and target, watch, wait for confirmation, resume in order), and a subagent skips all of it. The owner has to allow each one.",
       "alternative": "Validate offline instead ('mise run //kube/clusters/<cluster>:render-ks <ns> <ks>'), or read live state with diff-ks. If the write is wanted, approve this prompt."
     },
