@@ -314,6 +314,224 @@
     { "command": "talosctl -c frostlink -n x logs upgrade", "subagent": false, "expect": "allow" },
     { "command": "talosctl -c logs reboot", "subagent": false, "expect": "block" },
     { "command": "talosctl get members", "subagent": false, "expect": "allow" },
+    { "command": "kubectl $(echo a b) delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "kubectl `ls x` delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "kubectl $CTX delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "kubectl \"${CTX}\" delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "helm $OPTS uninstall foo", "subagent": false, "expect": "block" },
+    { "command": "kubectl $CTX get ns", "subagent": false, "expect": "allow" },
+    { "command": "kubectl $(echo a) get ns", "subagent": false, "expect": "allow" },
+    { "command": "talosctl $OPTS logs kubelet", "subagent": false, "expect": "allow" },
+    { "command": "ls\nrm -rf ~", "subagent": false, "expect": "block" },
+    { "command": "cd /x\nmv a ~/.config/x", "subagent": false, "expect": "block" },
+    { "command": "ls\trm -rf ~", "subagent": false, "expect": "allow" },
+    { "command": "r\\m -rf ~", "subagent": false, "expect": "block" },
+    { "command": "ku\"be\"ctl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "ls\nrm -rf ./build", "subagent": false, "expect": "allow" },
+    { "command": "\"\" x\ntalosctl -n 10.0.0.1 reboot", "subagent": false, "expect": "block" },
+    { "command": "\"\" x", "subagent": false, "expect": "allow" },
+    { "command": "mise exec -- talosctl -n 10.0.0.1 reboot", "subagent": false, "expect": "block" },
+    { "command": "mise x -- kubectl delete ns foo", "subagent": false, "expect": "block" },
+    {
+      "command": "mise -C kube/clusters/artemis exec -- kubectl delete ns foo",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "mise exec talosctl@1.15.0 -- talosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "mise exec -c 'talosctl -n 10.0.0.1 reboot'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "mise x --command=\"talosctl -n 10.0.0.1 reboot\"",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "sudo mise exec -- talosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "mise exec -- bash -c 'talosctl -n 10.0.0.1 reboot'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "mise exec -- talosctl -n 10.0.0.1 logs kubelet",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "mise exec -- kubectl get ns", "subagent": false, "expect": "allow" },
+    {
+      "command": "mise exec -- echo \"kubectl delete ns foo\"",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "mise use exec", "subagent": false, "expect": "allow" },
+    {
+      "command": "talosctl version x\\\\\ntalosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "ls x\\\\\ntalosctl -n 10.0.0.1 reboot", "subagent": false, "expect": "block" },
+    {
+      "command": "ls x\\\\\\\n  talosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "kubectl \\\n  delete \\\n  ns foo", "subagent": false, "expect": "block" },
+    { "command": "kube\\\nctl delete ns foo", "subagent": false, "expect": "block" },
+    {
+      "command": "ls # note \\\ntalosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "echo '<<E'\ntalosctl -n 10.0.0.1 reboot", "subagent": false, "expect": "block" },
+    {
+      "command": "echo \"<<E\"\ntalosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "echo $((1<<n))\ntalosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "cat <<\\E\nx\nE\ntalosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "cat <<'A B'\nx\nA B\ntalosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "cat <<E-1\nkubectl delete ns foo\nE-1", "subagent": false, "expect": "allow" },
+    { "command": "cat <<E\n$(kubectl delete ns foo)\nE", "subagent": false, "expect": "block" },
+    { "command": "cat <<'E'\n$(kubectl delete ns foo)\nE", "subagent": false, "expect": "allow" },
+    { "command": "cat <<E\nkubectl delete ns foo\nE\nls", "subagent": false, "expect": "allow" },
+    {
+      "command": "cat <<A <<B\nx\nA\ny\nB\ntalosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "cat <<E | bash\nls\nE\ntalosctl -n 10.0.0.1 reboot",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "talosctl -n $(cat ip) reboot", "subagent": false, "expect": "block" },
+    { "command": "talosctl -n `cat ip` reboot", "subagent": false, "expect": "block" },
+    { "command": "talosctl -n \"$(cat ip)\" reboot", "subagent": false, "expect": "block" },
+    { "command": "talosctl -n $(cat $(ls ip)) reboot", "subagent": false, "expect": "block" },
+    { "command": "talosctl -n $(cat ip) logs kubelet", "subagent": false, "expect": "allow" },
+    { "command": "kubectl -n $(cat ns) delete deploy x", "subagent": false, "expect": "block" },
+    {
+      "command": "kubectl get po $(kubectl get po -o name) -o yaml",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "echo $(kubectl delete ns foo)", "subagent": false, "expect": "block" },
+    { "command": "talosctl -n x \"reboot\"", "subagent": false, "expect": "block" },
+    { "command": "talosctl -n x 'reset'", "subagent": false, "expect": "block" },
+    { "command": "talosctl -n x re\\boot", "subagent": false, "expect": "block" },
+    { "command": "kubectl \"delete\" ns foo", "subagent": false, "expect": "block" },
+    { "command": "kubectl delete \"ns\" foo", "subagent": false, "expect": "block" },
+    { "command": "helm $'uninstall' foo", "subagent": false, "expect": "block" },
+    { "command": "kubectl get po -l \"a delete ns b\"", "subagent": false, "expect": "allow" },
+    {
+      "command": "mise run //kube/clusters/artemis:apply\\-ks a b",
+      "subagent": true,
+      "expect": "ask"
+    },
+    { "command": "mise run //nix\\:install h", "subagent": true, "expect": "ask" },
+    { "command": "mise run $(pwd):apply-ks a b", "subagent": true, "expect": "ask" },
+    { "command": "mise run \"$(cat t)\" //nix:install h", "subagent": true, "expect": "ask" },
+    {
+      "command": "mise exec -- mise run //kube/clusters/artemis:apply-ks a b",
+      "subagent": true,
+      "expect": "ask"
+    },
+    { "command": "mise exec -- git commit -m x", "subagent": true, "expect": "ask" },
+    { "command": "mise exec -- git status", "subagent": true, "expect": "allow" },
+    {
+      "command": "mise run //kube/clusters/frostlink/bootstrap:apply",
+      "subagent": true,
+      "expect": "ask"
+    },
+    {
+      "command": "mise run //kube/clusters/frostlink/bootstrap:k8s",
+      "subagent": true,
+      "expect": "ask"
+    },
+    {
+      "command": "mise run //kube/clusters/frostlink/bootstrap:cni",
+      "subagent": true,
+      "expect": "ask"
+    },
+    {
+      "command": "mise run //kube/clusters/frostlink/bootstrap:seed",
+      "subagent": true,
+      "expect": "ask"
+    },
+    {
+      "command": "mise run //kube/clusters/frostlink/bootstrap:tailnet-join",
+      "subagent": true,
+      "expect": "ask"
+    },
+    {
+      "command": "mise run //kube/clusters/frostlink/bootstrap:zpool",
+      "subagent": true,
+      "expect": "ask"
+    },
+    {
+      "command": "mise run //kube/clusters/artemis/bootstrap:cluster",
+      "subagent": true,
+      "expect": "ask"
+    },
+    {
+      "command": "mise run //kube/clusters/artemis/bootstrap:nodes",
+      "subagent": true,
+      "expect": "ask"
+    },
+    {
+      "command": "mise run //kube/clusters/artemis/bootstrap:k8s",
+      "subagent": true,
+      "expect": "ask"
+    },
+    {
+      "command": "mise run //kube/clusters/artemis/bootstrap:api-ready",
+      "subagent": true,
+      "expect": "allow"
+    },
+    {
+      "command": "mise run //kube/clusters/artemis/bootstrap:node-list",
+      "subagent": true,
+      "expect": "allow"
+    },
+    {
+      "command": "mise run //kube/clusters/artemis/bootstrap:nodes-ready",
+      "subagent": true,
+      "expect": "allow"
+    },
+    {
+      "command": "mise run //kube/clusters/artemis/bootstrap:talos-endpoint",
+      "subagent": true,
+      "expect": "allow"
+    },
+    {
+      "command": "mise -C kube/clusters/artemis/bootstrap run nodes",
+      "subagent": true,
+      "expect": "ask"
+    },
+    { "command": "mise run //terraform:plan base", "subagent": true, "expect": "allow" },
     { "command": "talosctl health", "subagent": false, "expect": "allow" },
     { "command": "talosctl dmesg -n x", "subagent": false, "expect": "allow" },
     {

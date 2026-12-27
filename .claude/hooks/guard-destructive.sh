@@ -6,16 +6,12 @@
 #
 # PreToolUse:Bash — blocks destructive cluster operations that bypass GitOps or
 # the sanctioned mise tasks, and asks the owner before a subagent runs a write task
-# or a git write. The judging is the python engine below; this wrapper is the fast
-# path and the fail-closed handling.
+# or a git write. The judging is the python engine below; this wrapper is the
+# fail-closed handling.
 
 set -uo pipefail
 
 INPUT=$(cat)
-
-# Fast path: skip the python engine when no rule can possibly fire. The command is
-# always a part of this raw payload, so a keyword absent here cannot appear in it.
-[[ "$INPUT" =~ (kubectl|kubecolor|helm|flux|talosctl|mise|tofu|terraform|(^|[^[:alnum:]_])rm[^[:alnum:]_]|(^|[^[:alnum:]_])mv[^[:alnum:]_]|(^|[^[:alnum:]_])git[^[:alnum:]_]) ]] || exit 0
 
 # agent_id is present in the PreToolUse payload ONLY when the hook fires inside a
 # subagent; the engine reads it. agent_type is NOT a substitute: it is also set on a
@@ -102,7 +98,7 @@ RULES = json.loads(r"""[
   "subagent_only": true,
   "decision": "ask",
   "on": "plain",
-  "pattern": "^mise\\b(?=[\\s\\S]*(?:(?<![\\w/.-])(?:apply-ks|delete-ks|suspend-ks|resume-ks|sync-flux|restore-pvc|release-snapshot|reclaim-pv|reset-hr|unstick-hr|snapshot-pvc|toggle-kopiur|prune-pods|test-ks|land|apply-node|reboot-node|reset-node|shutdown-node|upgrade-node|upgrade-k8s|upgrade|patch-node|phase1|phase2|tailnet|towonel-invite|ucg-authkey|scale-workload)(?![\\w-])|//(?:terraform|ansible):(?:apply|import|run|ucg-authkey)(?![\\w-])|//nix:install(?![\\w-])|\\s(?:--yes|-y)(?=\\s|$)))",
+  "pattern": "^mise\\b(?=[\\s\\S]*(?:(?<![\\w/.-])(?:apply-ks|delete-ks|suspend-ks|resume-ks|sync-flux|restore-pvc|release-snapshot|reclaim-pv|reset-hr|unstick-hr|snapshot-pvc|toggle-kopiur|prune-pods|test-ks|land|apply-node|reboot-node|reset-node|shutdown-node|upgrade-node|upgrade-k8s|upgrade|patch-node|phase1|phase2|tailnet|towonel-invite|ucg-authkey|scale-workload)(?![\\w-])|//(?:terraform|ansible):(?:apply|import|run|ucg-authkey)(?![\\w-])|//nix:install(?![\\w-])|bootstrap:(?!(?:api-ready|node-list|nodes-ready|talos-endpoint)(?![\\w-]))|\\s(?:run|r)\\s+:?(?:apply|apps|base|cluster|cni|config|k8s|nodes|seed|tailnet-join|zpool)(?![\\w:-])|\\s(?:--yes|-y)(?=\\s|$)))",
   "reason": "A subagent is about to run a mise task that writes: it can change a live cluster, a host or the cloud. The safety is the procedure around the task (suspend root and target, watch, wait for confirmation, resume in order), and a subagent skips all of it. The owner has to allow each one.",
   "alternative": "Validate offline instead ('mise run //kube/clusters/<cluster>:render-ks <ns> <ks>'), or read live state with diff-ks. If the write is wanted, approve this prompt."
  },
@@ -126,144 +122,177 @@ ALWAYS_ALLOW = re.compile(r"""^(?:kubectl|kubecolor|helm|helmfile|flux|talosctl|
 
 SENT = "\x00"
 ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
-HEREDOC = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+HEREDOC = re.compile(r"""<<-?[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s'"\\<>;&|()`$]+))""")
 SHELL_BEFORE = re.compile(r"(?:^|[\s;&|(])(?:bash|sh|zsh|dash|ksh)(?:\s+-\S+)*\s*$")
 SHELL_C = re.compile(r"""^(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*?\s+-[a-zA-Z]*c\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)"|(\S+))""")
 EVAL = re.compile(r"^eval\s+(.+)$", re.S)
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "time", "command", "builtin", "exec", "nohup"}
+UNKNOWN = re.compile(r"[<>]?_{3,}|\$\w+|\$\{[^}]*\}")
 WRAPPERS = {"sudo": "ugpCDRTU", "env": "uCS", "xargs": "nPLIdEsa", "watch": "nd", "nice": "n", "timeout": "ks"}
 
 
-def join_continuations(cmd):
-    return re.sub(r"\\\n\s*", " ", cmd)
+def close_quote(cmd, i):
+    ansi = i > 0 and cmd[i - 1] == "$"
+    j = i + 1
+    while j < len(cmd) and cmd[j] != "'":
+        j += 2 if ansi and cmd[j] == "\\" else 1
+    return min(j + 1, len(cmd))
 
 
-def heredocs(cmd):
-    lines = cmd.split("\n")
-    out, i = [], 0
-    while i < len(lines):
-        line = lines[i]
-        out.append(line)
-        i += 1
-        for m in HEREDOC.finditer(line):
-            feeds_shell = SHELL_BEFORE.search(line[: m.start()]) is not None
-            body = []
-            while i < len(lines) and lines[i].strip() != m.group(2):
-                body.append(lines[i])
-                i += 1
-            if i < len(lines):
-                i += 1
-            if feeds_shell:
-                out.extend(body)
-    return "\n".join(out)
-
-
-def scan(cmd):
+def clean(cmd):
+    """Join continued lines, drop comments and take out heredocs. Returns the text and
+    the heredoc text that still runs."""
     n = len(cmd)
-    b = []
-    o = list(cmd)
+    out, runs, waiting = [], [], []
     stack = ["n"]
     i = 0
     while i < n:
         c = cmd[i]
         ctx = stack[-1]
-        if ctx == "d":
-            if c == "\\":
-                b.append("_")
-                if i + 1 < n:
-                    b.append("_")
-                i += 2
-            elif c == '"':
-                stack.pop()
-                b.append(c)
-                i += 1
-            elif c == "$" and cmd[i + 1 : i + 2] == "(":
-                stack.append("p")
-                b.append(SENT)
-                b.append(SENT)
-                i += 2
-            elif c == "`":
-                stack.append("bt")
-                b.append(SENT)
-                i += 1
-            else:
-                b.append("_")
-                i += 1
-            continue
         if c == "\\":
-            b.append(c)
-            if i + 1 < n:
-                b.append(cmd[i + 1])
+            if cmd[i + 1 : i + 2] != "\n":
+                out.append(cmd[i : i + 2])
             i += 2
-        elif c == "'":
-            ansi = i > 0 and cmd[i - 1] == "$"
-            j = i + 1
-            while j < n:
-                if ansi and cmd[j] == "\\":
-                    j += 2
-                    continue
-                if cmd[j] == "'":
-                    break
-                j += 1
-            if j >= n:
-                b.append("'")
-                b.extend("_" * (n - i - 1))
-                i = n
-            else:
-                b.append("'")
-                b.extend("_" * (j - i - 1))
-                b.append("'")
-                i = j + 1
-        elif c == '"':
-            stack.append("d")
-            b.append(c)
-            i += 1
-        elif c == "#" and (i == 0 or cmd[i - 1] in " \t\n;&|("):
-            j = cmd.find("\n", i)
-            if j < 0:
-                j = n
-            b.extend(" " * (j - i))
-            for k in range(i, j):
-                o[k] = " "
-            i = j
+            continue
+        if c == '"':
+            stack.pop() if ctx == "d" else stack.append("d")
         elif c == "$" and cmd[i + 1 : i + 2] == "(":
             stack.append("p")
-            b.append(SENT)
-            b.append(SENT)
+            out.append("$(")
             i += 2
+            continue
+        elif c == "`":
+            stack.pop() if ctx == "bt" else stack.append("bt")
+        elif ctx == "d":
+            pass
+        elif c == "'":
+            j = close_quote(cmd, i)
+            out.append(cmd[i:j])
+            i = j
+            continue
+        elif c == "(":
+            stack.append("p")
         elif c == ")":
             if ctx == "p":
                 stack.pop()
-            b.append(SENT)
-            i += 1
+        elif c == "#" and (not out or out[-1][-1] in " \t\n;&|(`"):
+            while i < n and cmd[i] != "\n" and not (ctx == "bt" and cmd[i] == "`"):
+                i += 1
+            continue
+        elif cmd.startswith("<<<", i):
+            out.append("<<<")
+            i += 3
+            continue
+        elif c == "<" and HEREDOC.match(cmd, i):
+            m = HEREDOC.match(cmd, i)
+            line = "".join(out).rsplit("\n", 1)[-1]
+            tag = m.group(1) or m.group(2) or m.group(4)
+            waiting.append((tag, m.group(4) is None or m.group(3) != "", SHELL_BEFORE.search(line) is not None))
+            out.append(m.group(0))
+            i = m.end()
+            continue
+        elif c == "\n":
+            for tag, quoted, feeds_shell in waiting:
+                lines = cmd[i + 1 :].split("\n")
+                end = next((k for k, x in enumerate(lines) if x.strip() == tag), None)
+                if end is None:
+                    break
+                body = "\n".join(lines[:end])
+                if feeds_shell:
+                    runs.append(body)
+                if not quoted:
+                    runs.append(': "' + body.replace('"', "") + '"')
+                i += len("\n".join(lines[: end + 1])) + 1
+            waiting = []
+            c = "\n"
+        out.append(c)
+        i += 1
+    return "".join(out), runs
+
+
+def scan(cmd):
+    """Return the text with quoted parts masked and command breaks as SENT, plus the
+    (start, end, depth) of every command substitution."""
+    n = len(cmd)
+    b = []
+    spans, opened = [], []
+    stack = ["n"]
+    i = 0
+
+    def push(ctx, start):
+        stack.append(ctx)
+        opened.append(start)
+
+    def pop(end):
+        stack.pop()
+        start = opened.pop()
+        if start is not None:
+            spans.append((start, end, sum(x is not None for x in opened)))
+
+    while i < n:
+        c = cmd[i]
+        ctx = stack[-1]
+        if c == "$" and cmd[i + 1 : i + 2] == "(":
+            push("p", i)
+            b.append(SENT + SENT)
+            i += 2
         elif c == "`":
-            if ctx == "bt":
-                stack.pop()
+            pop(i) if ctx == "bt" else push("bt", i)
             b.append(SENT)
             i += 1
-        elif c in ";|(\n":
+        elif c == '"':
+            pop(i) if ctx == "d" else push("d", None)
+            b.append(c)
+            i += 1
+        elif c == "\\":
+            b.append("_" * len(cmd[i : i + 2]) if ctx == "d" else cmd[i : i + 2])
+            i += 2
+        elif ctx == "d":
+            b.append("_")
+            i += 1
+        elif c == "'":
+            j = close_quote(cmd, i)
+            b.append("'" + "_" * (j - i - 2) + "'" if j - i > 1 else "'")
+            i = j
+        elif c == "(":
+            push("p", i if i > 0 and cmd[i - 1] in "<>" else None)
+            b.append(SENT)
+            i += 1
+        elif c == ")":
+            if ctx == "p":
+                pop(i)
+            b.append(SENT)
+            i += 1
+        elif c in ";|\n":
             b.append(SENT)
             i += 1
         elif c == "&":
-            if (i > 0 and cmd[i - 1] in "<>") or cmd[i + 1 : i + 2] == ">":
-                b.append(c)
-            else:
-                b.append(SENT)
+            b.append(c if (i > 0 and cmd[i - 1] in "<>") or cmd[i + 1 : i + 2] == ">" else SENT)
             i += 1
         else:
             b.append(c)
             i += 1
-    return "".join(b), "".join(o)
+    return "".join(b), spans
 
 
 def segments(cmd):
-    bs, os_ = scan(cmd)
-    out, start = [], 0
-    for i, ch in enumerate(bs + SENT):
-        if ch == SENT:
-            if i > start:
-                out.append((bs[start:i], os_[start:i]))
-            start = i + 1
+    """Split into simple commands. A command with a substitution in it is returned both
+    split at the substitution and whole, with the substitution masked."""
+    bs, spans = scan(cmd)
+    out = []
+    for depth in range(max((d for _, _, d in spans), default=-1) + 2):
+        b, o = bs, cmd
+        for s, e, d in spans:
+            if d == depth:
+                mask = "_" * (e + 1 - s)
+                b = b[:s] + mask + b[e + 1 :]
+                o = o[:s] + mask + o[e + 1 :]
+        start = 0
+        for i, ch in enumerate(b + SENT):
+            if ch == SENT:
+                if i > start and (b[start:i], o[start:i]) not in out:
+                    out.append((b[start:i], o[start:i]))
+                start = i + 1
     return out
 
 
@@ -312,7 +341,30 @@ def prepare(bseg, oseg):
     word = base(plain_word(oseg[s:e]))
     cmd_b = (word + bseg[e:]).strip()
     cmd_o = (word + oseg[e:]).strip()
-    return cmd_b, cmd_o, re.sub(r"['\"]", "", cmd_o), assigns
+    words = [re.sub(r"\s", "_", plain_word(cmd_o[m.start() : m.end()].replace("$'", "'")))
+             for m in re.finditer(r"\S+", cmd_b)]
+    words = " ".join(w for w in words if not UNKNOWN.fullmatch(w))
+    return cmd_b, cmd_o, re.sub(r"['\"]", "", cmd_o), words, assigns
+
+
+def mise_exec(cmd_b, cmd_o):
+    """The command that `mise exec` or `mise x` runs."""
+    at = [m.start() for m in re.finditer(r"\S+", cmd_b)]
+    words = [plain_word(cmd_o[m.start() : m.end()]) for m in re.finditer(r"\S+", cmd_b)]
+    if words[:1] != ["mise"]:
+        return []
+    k = 1
+    while k < len(words) and words[k] not in ("exec", "x"):
+        if not words[k].startswith("-") and not words[k - 1].startswith("-"):
+            return []
+        k += 1
+    for j in range(k + 1, len(words)):
+        if words[j] == "--":
+            return [cmd_o[at[j + 1] :]] if j + 1 < len(words) else []
+        m = re.match(r"(?:--command|-c)(?:=|\s+|(?=['\"]))", cmd_o[at[j] :])
+        if m:
+            return shell_bodies("bash -c " + cmd_o[at[j] + m.end() :])
+    return []
 
 
 def shell_bodies(cmd_o):
@@ -335,24 +387,21 @@ def shell_bodies(cmd_o):
 def judge(cmd, sub, depth=0):
     """Return None (allow), ("ask", rule) or ("block", rule). A block outranks an ask."""
     verdict = None
-    for bseg, oseg in segments(heredocs(join_continuations(cmd))):
-        prep = prepare(bseg, oseg)
-        if prep is None:
-            continue
-        cmd_b, cmd_o, plain, assigns = prep
-        if depth < 3:
-            for body in shell_bodies(cmd_o):
-                v = judge(body, sub, depth + 1)
-                if v and (verdict is None or v[0] == "block"):
-                    verdict = v
-                if verdict and verdict[0] == "block":
-                    return verdict
+    text, runs = clean(cmd)
+    preps = [p for p in (prepare(*seg) for seg in segments(text)) if p]
+    if depth < 3:
+        for body in runs + [x for p in preps for x in shell_bodies(p[1]) + mise_exec(p[0], p[1])]:
+            v = judge(body, sub, depth + 1)
+            if v and v[0] == "block":
+                return v
+            verdict = verdict or v
+    for cmd_b, cmd_o, plain, words, assigns in preps:
         if ALWAYS_ALLOW.search(cmd_b):
             continue
         for r in RULES:
             if r.get("subagent_only") and not sub:
                 continue
-            if not re.search(r["pattern"], plain if r.get("on") == "plain" else cmd_b):
+            if not any(re.search(r["pattern"], x) for x in (plain if r.get("on") == "plain" else cmd_b, words)):
                 continue
             if r.get("exempt") and re.search(r["exempt"], plain):
                 continue
@@ -397,7 +446,7 @@ def main():
 sys.exit(main())
 GUARD_PY_EOF
 
-# Fail closed: the fast path matched, so a missing python3, a crash or an unparseable
+# Fail closed: a missing python3, a crash or an unparseable
 # payload must not wave the call through. rc 0 allows (stdout may carry an ask
 # decision), rc 2 blocks with the engine's own stderr; anything else blocks here.
 printf '%s' "$INPUT" | python3 -c "$GUARD_PY"

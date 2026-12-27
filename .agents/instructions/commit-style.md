@@ -16,11 +16,11 @@ own work never goes through a PR. PRs are for Renovate only.
 Three Forgejo bots share the automation (#3843). The roles make the history easy to read. They are
 not permission limits: each bot is an admin collaborator on every `Exikle/*` repo.
 
-| Bot      | Role                                                                          |
-| -------- | ----------------------------------------------------------------------------- |
-| dawn-bot | Dependencies and plumbing: Renovate, forgesync, Flux commit statuses, CI      |
-| day-bot  | Agents: the gateway Forgejo MCP and `fjo` in T3 issue builds                  |
-| dusk-bot | Gatekeeper: agent-dispatch merges and labels, the daily digest, kritika login |
+| Bot      | Role                                                                     |
+| -------- | ------------------------------------------------------------------------ |
+| dawn-bot | Dependencies and plumbing: Renovate, forgesync, Flux commit statuses, CI |
+| day-bot  | Agents: the gateway Forgejo MCP and `fjo` in T3 issue builds             |
+| dusk-bot | Gatekeeper: agent-dispatch merges and labels, kritika login              |
 
 On GitHub, the bot apps are `dawn-pal[bot]` and `day-pal[bot]`. Renovate commits as
 `dawn-pal[bot]`.

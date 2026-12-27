@@ -1,16 +1,5 @@
 {
   "//": "Canonical destructive-command rule table for the cluster repos. This file is the single source of truth: .claude/hooks/guard-destructive.sh and .opencode/plugins/guard-destructive.js are GENERATED from it by gen-guards.py, so the bash and JS guards cannot drift apart. gen-guards.py splits a command into simple commands (quote contents blanked, heredocs and continuations handled, wrappers like sudo/env/xargs and leading VAR=val stripped), then matches each rule's pattern against the start of each one, so a guarded word only counts in command position. Patterns are written in the intersection of Python re and JavaScript RegExp. <<NAME>> expands a macro from 'macros'. A rule has: id, pattern (against the command with quote contents blanked; 'on': 'plain' matches the command with quote marks removed instead), optional exempt (regex on the plain form) or exempt_env (a leading VAR=1 assignment that opts out), optional subagent_only (needs agent_id in the payload; never emitted for opencode), optional decision ('block' by default, or 'ask' for a PreToolUse permissionDecision ask), reason, alternative, optional repos.",
-  "fast_path_keywords": [
-    "kubectl",
-    "kubecolor",
-    "helm",
-    "flux",
-    "talosctl",
-    "mise",
-    "tofu",
-    "terraform"
-  ],
-  "fast_path_words": ["rm", "mv", "git"],
   "macros": {
     "KUBECTL": "(?:kubectl|kubecolor)(?:\\s+-[\\w-]+(?:=\\S*)?(?:\\s+[^-\\s]\\S*)?)*\\s+",
     "KTYPES": "ns|namespaces?|pvcs?|pvs?|persistentvolumes?|persistentvolumeclaims?|nodes?|no|deploy|deployments?|ds|daemonsets?|sts|statefulsets?|secrets?|crds?|customresourcedefinitions?|clusters?|helmreleases?|hr|kustomizations?|ks|ocirepositor(?:y|ies)|gitrepositor(?:y|ies)|gateways?|httproutes?|clusterroles?|all",
@@ -102,7 +91,7 @@
       "subagent_only": true,
       "decision": "ask",
       "on": "plain",
-      "pattern": "^mise\\b(?=[\\s\\S]*(?:(?<![\\w/.-])(?:<<TASKS>>)(?![\\w-])|//(?:terraform|ansible):(?:apply|import|run|ucg-authkey)(?![\\w-])|//nix:install(?![\\w-])|\\s(?:--yes|-y)(?=\\s|$)))",
+      "pattern": "^mise\\b(?=[\\s\\S]*(?:(?<![\\w/.-])(?:<<TASKS>>)(?![\\w-])|//(?:terraform|ansible):(?:apply|import|run|ucg-authkey)(?![\\w-])|//nix:install(?![\\w-])|bootstrap:(?!(?:api-ready|node-list|nodes-ready|talos-endpoint)(?![\\w-]))|\\s(?:run|r)\\s+:?(?:apply|apps|base|cluster|cni|config|k8s|nodes|seed|tailnet-join|zpool)(?![\\w:-])|\\s(?:--yes|-y)(?=\\s|$)))",
       "reason": "A subagent is about to run a mise task that writes: it can change a live cluster, a host or the cloud. The safety is the procedure around the task (suspend root and target, watch, wait for confirmation, resume in order), and a subagent skips all of it. The owner has to allow each one.",
       "alternative": "Validate offline instead ('mise run //kube/clusters/<cluster>:render-ks <ns> <ks>'), or read live state with diff-ks. If the write is wanted, approve this prompt."
     },

@@ -83,141 +83,183 @@ const ALWAYS_ALLOW = new RegExp("^(?:kubectl|kubecolor|helm|helmfile|flux|talosc
 
 const SENT = "\x00"
 const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*\+?=/
-const HEREDOC = /(?<!<)<<(?!<)-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g
+const HEREDOC = /<<-?[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s'"\\<>;&|()`$]+))/y
 const SHELL_BEFORE = /(?:^|[\s;&|(])(?:bash|sh|zsh|dash|ksh)(?:\s+-\S+)*\s*$/
 const SHELL_C = /^(?:bash|sh|zsh|dash|ksh)\b(?:\s+-\S+)*?\s+-[a-zA-Z]*c\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)"|(\S+))/
 const EVAL = /^eval\s+([\s\S]+)$/
 const KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "time", "command", "builtin", "exec", "nohup"])
+const UNKNOWN = /^(?:[<>]?_{3,}|\$\w+|\$\{[^}]*\})$/
 const WRAPPERS = { sudo: "ugpCDRTU", env: "uCS", xargs: "nPLIdEsa", watch: "nd", nice: "n", timeout: "ks" }
 
-const joinContinuations = (cmd) => cmd.replace(/\\\n\s*/g, " ")
-
-function heredocs(cmd) {
-  const lines = cmd.split("\n")
-  const out = []
-  let i = 0
-  while (i < lines.length) {
-    const line = lines[i]
-    out.push(line)
-    i += 1
-    for (const m of line.matchAll(HEREDOC)) {
-      const feedsShell = SHELL_BEFORE.test(line.slice(0, m.index))
-      const body = []
-      while (i < lines.length && lines[i].trim() !== m[2]) {
-        body.push(lines[i])
-        i += 1
-      }
-      if (i < lines.length) i += 1
-      if (feedsShell) out.push(...body)
-    }
-  }
-  return out.join("\n")
+function closeQuote(cmd, i) {
+  const ansi = i > 0 && cmd[i - 1] === "$"
+  let j = i + 1
+  while (j < cmd.length && cmd[j] !== "'") j += ansi && cmd[j] === "\\" ? 2 : 1
+  return Math.min(j + 1, cmd.length)
 }
 
-function scan(cmd) {
+function clean(cmd) {
   const n = cmd.length
-  const b = []
-  const o = cmd.split("")
+  const runs = []
+  let out = ""
+  let waiting = []
   const stack = ["n"]
   let i = 0
   while (i < n) {
     const c = cmd[i]
     const ctx = stack[stack.length - 1]
-    if (ctx === "d") {
-      if (c === "\\") {
-        b.push("_")
-        if (i + 1 < n) b.push("_")
-        i += 2
-      } else if (c === '"') {
-        stack.pop()
-        b.push(c)
-        i += 1
-      } else if (c === "$" && cmd[i + 1] === "(") {
-        stack.push("p")
-        b.push(SENT, SENT)
-        i += 2
-      } else if (c === "`") {
-        stack.push("bt")
-        b.push(SENT)
-        i += 1
-      } else {
-        b.push("_")
-        i += 1
-      }
+    if (c === "\\") {
+      if (cmd[i + 1] !== "\n") out += cmd.slice(i, i + 2)
+      i += 2
       continue
     }
-    if (c === "\\") {
-      b.push(c)
-      if (i + 1 < n) b.push(cmd[i + 1])
-      i += 2
-    } else if (c === "'") {
-      const ansi = i > 0 && cmd[i - 1] === "$"
-      let j = i + 1
-      while (j < n) {
-        if (ansi && cmd[j] === "\\") {
-          j += 2
-          continue
-        }
-        if (cmd[j] === "'") break
-        j += 1
-      }
-      if (j >= n) {
-        b.push("'")
-        for (let k = 0; k < n - i - 1; k++) b.push("_")
-        i = n
-      } else {
-        b.push("'")
-        for (let k = 0; k < j - i - 1; k++) b.push("_")
-        b.push("'")
-        i = j + 1
-      }
-    } else if (c === '"') {
-      stack.push("d")
-      b.push(c)
-      i += 1
-    } else if (c === "#" && (i === 0 || " \t\n;&|(".includes(cmd[i - 1]))) {
-      let j = cmd.indexOf("\n", i)
-      if (j < 0) j = n
-      for (let k = i; k < j; k++) {
-        b.push(" ")
-        o[k] = " "
-      }
-      i = j
+    if (c === '"') {
+      if (ctx === "d") stack.pop()
+      else stack.push("d")
     } else if (c === "$" && cmd[i + 1] === "(") {
       stack.push("p")
-      b.push(SENT, SENT)
+      out += "$("
       i += 2
-    } else if (c === ")") {
-      if (ctx === "p") stack.pop()
-      b.push(SENT)
-      i += 1
+      continue
     } else if (c === "`") {
       if (ctx === "bt") stack.pop()
-      b.push(SENT)
+      else stack.push("bt")
+    } else if (ctx === "d") {
+      // quoted text
+    } else if (c === "'") {
+      const j = closeQuote(cmd, i)
+      out += cmd.slice(i, j)
+      i = j
+      continue
+    } else if (c === "(") {
+      stack.push("p")
+    } else if (c === ")") {
+      if (ctx === "p") stack.pop()
+    } else if (c === "#" && (!out || " \t\n;&|(`".includes(out[out.length - 1]))) {
+      while (i < n && cmd[i] !== "\n" && !(ctx === "bt" && cmd[i] === "`")) i += 1
+      continue
+    } else if (cmd.startsWith("<<<", i)) {
+      out += "<<<"
+      i += 3
+      continue
+    } else if (c === "<") {
+      HEREDOC.lastIndex = i
+      const m = HEREDOC.exec(cmd)
+      if (m) {
+        const line = out.slice(out.lastIndexOf("\n") + 1)
+        waiting.push([m[1] || m[2] || m[4], m[4] === undefined || m[3] !== "", SHELL_BEFORE.test(line)])
+        out += m[0]
+        i += m[0].length
+        continue
+      }
+    } else if (c === "\n") {
+      for (const [tag, quoted, feedsShell] of waiting) {
+        const lines = cmd.slice(i + 1).split("\n")
+        const end = lines.findIndex((x) => x.trim() === tag)
+        if (end < 0) break
+        const body = lines.slice(0, end).join("\n")
+        if (feedsShell) runs.push(body)
+        if (!quoted) runs.push(': "' + body.replaceAll('"', "") + '"')
+        i += lines.slice(0, end + 1).join("\n").length + 1
+      }
+      waiting = []
+    }
+    out += c
+    i += 1
+  }
+  return [out, runs]
+}
+
+function scan(cmd) {
+  const n = cmd.length
+  let b = ""
+  const spans = []
+  const opened = []
+  const stack = ["n"]
+  let i = 0
+  const push = (ctx, start) => {
+    stack.push(ctx)
+    opened.push(start)
+  }
+  const pop = (end) => {
+    stack.pop()
+    const start = opened.pop()
+    if (start !== null) spans.push([start, end, opened.filter((x) => x !== null).length])
+  }
+  while (i < n) {
+    const c = cmd[i]
+    const ctx = stack[stack.length - 1]
+    if (c === "$" && cmd[i + 1] === "(") {
+      push("p", i)
+      b += SENT + SENT
+      i += 2
+    } else if (c === "`") {
+      if (ctx === "bt") pop(i)
+      else push("bt", i)
+      b += SENT
       i += 1
-    } else if (";|(\n".includes(c)) {
-      b.push(SENT)
+    } else if (c === '"') {
+      if (ctx === "d") pop(i)
+      else push("d", null)
+      b += c
+      i += 1
+    } else if (c === "\\") {
+      const pair = cmd.slice(i, i + 2)
+      b += ctx === "d" ? "_".repeat(pair.length) : pair
+      i += 2
+    } else if (ctx === "d") {
+      b += "_"
+      i += 1
+    } else if (c === "'") {
+      const j = closeQuote(cmd, i)
+      b += j - i > 1 ? "'" + "_".repeat(j - i - 2) + "'" : "'"
+      i = j
+    } else if (c === "(") {
+      push("p", i > 0 && "<>".includes(cmd[i - 1]) ? i : null)
+      b += SENT
+      i += 1
+    } else if (c === ")") {
+      if (ctx === "p") pop(i)
+      b += SENT
+      i += 1
+    } else if (";|\n".includes(c)) {
+      b += SENT
       i += 1
     } else if (c === "&") {
-      if ((i > 0 && "<>".includes(cmd[i - 1])) || cmd[i + 1] === ">") b.push(c)
-      else b.push(SENT)
+      b += (i > 0 && "<>".includes(cmd[i - 1])) || cmd[i + 1] === ">" ? c : SENT
       i += 1
     } else {
-      b.push(c)
+      b += c
       i += 1
     }
   }
-  return [b.join(""), o.join("")]
+  return [b, spans]
 }
 
 function segments(cmd) {
-  const [bs, os] = scan(cmd)
+  const [bs, spans] = scan(cmd)
   const out = []
-  let start = 0
-  const padded = bs + SENT
-  for (let i = 0; i < padded.length; i++) {
-    if (padded[i] === SENT) {
-      if (i > start) out.push([bs.slice(start, i), os.slice(start, i)])
+  const seen = new Set()
+  const deepest = Math.max(-1, ...spans.map((x) => x[2]))
+  for (let depth = 0; depth < deepest + 2; depth++) {
+    let b = bs
+    let o = cmd
+    for (const [s, e, d] of spans) {
+      if (d !== depth) continue
+      const mask = "_".repeat(e + 1 - s)
+      b = b.slice(0, s) + mask + b.slice(e + 1)
+      o = o.slice(0, s) + mask + o.slice(e + 1)
+    }
+    let start = 0
+    const padded = b + SENT
+    for (let i = 0; i < padded.length; i++) {
+      if (padded[i] !== SENT) continue
+      const pair = [b.slice(start, i), o.slice(start, i)]
+      const key = pair.join(SENT)
+      if (i > start && !seen.has(key)) {
+        seen.add(key)
+        out.push(pair)
+      }
       start = i + 1
     }
   }
@@ -266,7 +308,29 @@ function prepare(bseg, oseg) {
   const word = base(plainWord(oseg.slice(toks[k][0], e)))
   const cmdB = (word + bseg.slice(e)).trim()
   const cmdO = (word + oseg.slice(e)).trim()
-  return [cmdB, cmdO, cmdO.replace(/['"]/g, ""), assigns]
+  const words = [...cmdB.matchAll(/\S+/g)]
+    .map((m) => plainWord(cmdO.slice(m.index, m.index + m[0].length).replaceAll("$'", "'")).replace(/\s/g, "_"))
+    .filter((w) => !UNKNOWN.test(w))
+    .join(" ")
+  return [cmdB, cmdO, cmdO.replace(/['"]/g, ""), words, assigns]
+}
+
+function miseExec(cmdB, cmdO) {
+  const toks = [...cmdB.matchAll(/\S+/g)]
+  const at = toks.map((m) => m.index)
+  const words = toks.map((m) => plainWord(cmdO.slice(m.index, m.index + m[0].length)))
+  if (words[0] !== "mise") return []
+  let k = 1
+  while (k < words.length && words[k] !== "exec" && words[k] !== "x") {
+    if (!words[k].startsWith("-") && !words[k - 1].startsWith("-")) return []
+    k += 1
+  }
+  for (let j = k + 1; j < words.length; j++) {
+    if (words[j] === "--") return j + 1 < words.length ? [cmdO.slice(at[j + 1])] : []
+    const m = /^(?:--command|-c)(?:=|\s+|(?=['"]))/.exec(cmdO.slice(at[j]))
+    if (m) return shellBodies("bash -c " + cmdO.slice(at[j] + m[0].length))
+  }
+  return []
 }
 
 function shellBodies(cmdO) {
@@ -286,19 +350,26 @@ function shellBodies(cmdO) {
 }
 
 function judge(cmd, depth = 0) {
-  for (const [bseg, oseg] of segments(heredocs(joinContinuations(cmd)))) {
+  const [text, runs] = clean(cmd)
+  if (depth < 3) {
+    for (const body of runs) {
+      const v = judge(body, depth + 1)
+      if (v) return v
+    }
+  }
+  for (const [bseg, oseg] of segments(text)) {
     const prep = prepare(bseg, oseg)
     if (!prep) continue
-    const [cmdB, cmdO, plain, assigns] = prep
+    const [cmdB, cmdO, plain, words, assigns] = prep
     if (depth < 3) {
-      for (const body of shellBodies(cmdO)) {
+      for (const body of [...shellBodies(cmdO), ...miseExec(cmdB, cmdO)]) {
         const v = judge(body, depth + 1)
         if (v) return v
       }
     }
     if (ALWAYS_ALLOW.test(cmdB)) continue
     for (const rule of RULES) {
-      if (!rule.pattern.test(rule.on === "plain" ? plain : cmdB)) continue
+      if (![rule.on === "plain" ? plain : cmdB, words].some((x) => rule.pattern.test(x))) continue
       if (rule.exempt && rule.exempt.test(plain)) continue
       if (rule.exemptEnv && assigns.includes(rule.exemptEnv + "=1")) continue
       return rule
