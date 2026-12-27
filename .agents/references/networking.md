@@ -266,8 +266,8 @@ towonel, but SSH does not (§ Raw TCP ports on a shared gateway).
 
 - The policy, the split DNS and the device list live in Frostlink, in its `headscale` app and in
   `oci-networking.md` § Tailnet policy.
-- arcana keeps subnet routes off. It already has HME and LAB NICs. If it accepts the routes, Windows
-  sends that LAN traffic through the tailnet.
+- arcana accepts subnet routes. It already has HME and LAB NICs, and an `ip rule` keeps that traffic
+  direct (`oci-networking.md` § Split DNS).
 
 ### Firewall — traffic rules, not code
 

@@ -220,15 +220,15 @@ limit is the residential upload of Artemis.
 | Talos API              | Headscale site link (from home)          | `10.0.0.203:50000`   |
 | Talos API, break-glass | Public IP, while the OCI rule stays open | `40.233.88.33:50000` |
 
-How "from home" works: your workstation on HME (`10.10.1.0/24`) sends to `10.0.0.203` through its
-default gateway, the UCG Max. The UCG is a Headscale subnet router. It accepts the `10.0.0.203/32`
-route that Frostlink advertises. The policy grants HME (`10.10.1.0/24`) → `10.0.0.203/32` on
-tcp 6443 and tcp 50000 only. LAB (`10.10.99.0/24`) has no such grant. SNAT is off on both routers,
-so Frostlink sees the real LAN source.
+How "from home" works: an HME device (`10.10.1.0/24`) without accepted subnet routes sends to
+`10.0.0.203` through its default gateway, the UCG Max. The UCG is a Headscale subnet router. It
+accepts the `10.0.0.203/32` route that Frostlink advertises. The policy grants HME (`10.10.1.0/24`)
+→ `10.0.0.203/32` on tcp 6443 and tcp 50000 only. LAB (`10.10.99.0/24`) has no such grant. SNAT is
+off on both routers, so Frostlink sees the real LAN source.
 
-Away from home, a Headscale device with subnet routes accepted (the iPhone) reaches `10.0.0.203`
-directly over the tailnet. If Headscale itself is down, the public Talos port is the only
-break-glass path.
+A Headscale device with subnet routes accepted (arcana, grimoire, the iPhone) reaches `10.0.0.203`
+directly over the tailnet, at home and away. If Headscale itself is down, the public Talos port is
+the only break-glass path.
 
 ## Tailnet policy — Headscale
 
@@ -289,11 +289,13 @@ home.
   an `interface=tailscale0` drop-in. The `ucg_tailscale` Ansible role of Artemis manages it.
 - Devices that never leave home keep `--accept-routes` off. With it on, Windows prefers the tailnet
   route for HME/LAB over the directly connected network, so LAN traffic loops through the UCG.
-  Arcana runs with it off. Split DNS and tailnet IPs still work without it.
-- Devices that roam keep it on. The iPhone and grimoire (the Mac) need the routes away from home.
-  macOS keeps its own connected subnet on `en0`. So at home on HME, only LAB (`10.10.99.0/24`) and
-  `10.0.0.203` go through the tailnet. That is a short hop to the UCG over the LAN
-  (`route -n get 10.10.99.1` shows `utun`, `10.10.1.1` shows `en0`).
+  Split DNS and tailnet IPs still work without it. Arcana is the exception. It runs with it on, and
+  the rule `ip rule add to 10.10.0.0/16 lookup main priority 5200` keeps HME and LAB direct.
+- Devices that roam keep it on. The iPhone and grimoire (the CachyOS laptop) need the routes away
+  from home. On grimoire, a NetworkManager dispatcher script adds
+  `ip rule add lookup main suppress_prefixlength 0 priority 5200`, so the network that it is on
+  stays direct. At home on HME, only LAB (`10.10.99.0/24`) and `10.0.0.203` go through the
+  tailnet. The script is in `~/.dotfiles/home/grimoire/system/`.
 
 ## Headscale ingress
 
