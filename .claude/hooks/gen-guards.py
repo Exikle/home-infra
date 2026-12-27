@@ -297,8 +297,9 @@ def prepare(bseg, oseg):
                 if not t.startswith("-"):
                     break
                 k += 1
-                value = next((j for j, x in enumerate(t[1:], 2) if x in takes), 0)
-                if LONG.fullmatch(t) or (t[1:2] != "-" and value == len(t)):
+                # xargs -i, -e and -l keep the rest of their word as their value.
+                value = next((j for j, x in enumerate(t[1:], 2) if x in takes or (w == "xargs" and x in "iel")), 0)
+                if LONG.fullmatch(t) or (t[1:2] != "-" and value == len(t) and t[-1] in takes):
                     k += 1
             if w == "timeout":
                 k += 1
@@ -705,8 +706,8 @@ function prepare(bseg, oseg) {
         }
         if (!t.startsWith("-")) break
         k += 1
-        const value = [...t].findIndex((x, j) => j > 0 && takes.includes(x))
-        if (LONG.test(t) || (t[1] !== "-" && value > 0 && value === t.length - 1)) k += 1
+        const value = [...t].findIndex((x, j) => j > 0 && (takes.includes(x) || (w === "xargs" && "iel".includes(x))))
+        if (LONG.test(t) || (t[1] !== "-" && value > 0 && value === t.length - 1 && takes.includes(t[value]))) k += 1
       }
       if (w === "timeout") k += 1
       continue

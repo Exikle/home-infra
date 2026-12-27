@@ -1745,6 +1745,21 @@
     },
     { "command": "echo hi >| log", "subagent": false, "expect": "allow" },
     { "command": "xargs -n 1 kubectl get", "subagent": false, "expect": "allow" },
-    { "command": "watch -dn 2 kubectl get pods", "subagent": false, "expect": "allow" }
+    { "command": "watch -dn 2 kubectl get pods", "subagent": false, "expect": "allow" },
+    {
+      "command": "cat f | xargs -ipod kubectl delete ns pod",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "helm ls -q | xargs -iNAME helm uninstall NAME",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "xargs -i kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "xargs -Iitem kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "xargs -l kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "xargs -0I {} kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "cat f | xargs -ipod kubectl get ns pod", "subagent": false, "expect": "allow" }
   ]
 }

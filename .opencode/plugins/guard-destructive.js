@@ -308,8 +308,8 @@ function prepare(bseg, oseg) {
         }
         if (!t.startsWith("-")) break
         k += 1
-        const value = [...t].findIndex((x, j) => j > 0 && takes.includes(x))
-        if (LONG.test(t) || (t[1] !== "-" && value > 0 && value === t.length - 1)) k += 1
+        const value = [...t].findIndex((x, j) => j > 0 && (takes.includes(x) || (w === "xargs" && "iel".includes(x))))
+        if (LONG.test(t) || (t[1] !== "-" && value > 0 && value === t.length - 1 && takes.includes(t[value]))) k += 1
       }
       if (w === "timeout") k += 1
       continue
