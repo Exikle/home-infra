@@ -303,6 +303,16 @@
       "subagent": false,
       "expect": "allow"
     },
+    { "command": "talosctl -n time reboot", "subagent": false, "expect": "block" },
+    { "command": "talosctl -n logs.example upgrade", "subagent": false, "expect": "block" },
+    { "command": "talosctl --insecure reboot -n health", "subagent": false, "expect": "block" },
+    {
+      "command": "talosctl -n=10.0.0.1 -e 10.0.0.2 logs reboot",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "talosctl -c frostlink -n x logs upgrade", "subagent": false, "expect": "allow" },
+    { "command": "talosctl -c logs reboot", "subagent": false, "expect": "block" },
     { "command": "talosctl get members", "subagent": false, "expect": "allow" },
     { "command": "talosctl health", "subagent": false, "expect": "allow" },
     { "command": "talosctl dmesg -n x", "subagent": false, "expect": "allow" },
@@ -623,6 +633,26 @@
       "expect": "ask"
     },
     { "command": "mise run //nix:install 10.0.0.1", "subagent": true, "expect": "ask" },
+    { "command": "mise run \"//nix:install\" 10.0.0.1", "subagent": true, "expect": "ask" },
+    {
+      "command": "mise run '//kube/clusters/artemis:apply-ks' a b",
+      "subagent": true,
+      "expect": "ask"
+    },
+    { "command": "mise run lint 'a\nb' ::: apply-ks a b", "subagent": true, "expect": "ask" },
+    { "command": "mise run lint \"a\nb\" --yes", "subagent": true, "expect": "ask" },
+    { "command": "mise tasks run '//nix:install' h", "subagent": true, "expect": "ask" },
+    { "command": "mise run //nix:check\necho apply-ks", "subagent": true, "expect": "allow" },
+    {
+      "command": "mise tasks info x\\\\\nmise run //kube/clusters/artemis:apply-ks a b",
+      "subagent": true,
+      "expect": "ask"
+    },
+    {
+      "command": "mise tasks info x && mise run //nix:install h",
+      "subagent": true,
+      "expect": "ask"
+    },
     {
       "command": "mise run //kube/clusters/frostlink/bootstrap:phase1",
       "subagent": true,

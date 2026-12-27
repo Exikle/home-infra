@@ -1,5 +1,5 @@
 // GENERATED FILE — do not edit here.
-// Source:     .claude/hooks/guard-rules.json  (canonical: dotfiles/home/claude/agent-hooks/)
+// Source:     .claude/hooks/guard-rules.json
 // Regenerate: python3 .claude/hooks/gen-guards.py
 // Verified:   python3 .claude/hooks/gen-guards.py --check   (runs in pre-commit)
 //
@@ -58,7 +58,7 @@ const RULES = [
   },
   {
     id: "talosctl-single-node-outage",
-    pattern: new RegExp("^talosctl\\b(?!(?:\\s+-[\\w-]+(?:=\\S*)?(?:\\s+[^-\\s]\\S*)?)*\\s+(?:get|read|list|ls|logs|dmesg|events|version|health|containers|stats|processes|mounts|memory|disks|time|inspect)\\b).*\\s(?:upgrade|upgrade-k8s|reboot|shutdown)\\b"),
+    pattern: new RegExp("^talosctl\\b(?!(?:\\s+(?:-[nec]|--(?:nodes|endpoints|context|cluster|talosconfig|siderov1-keys-dir))(?:=\\S*|\\s+[^-\\s]\\S*))*\\s+(?:get|read|list|ls|logs|dmesg|events|version|health|containers|stats|processes|mounts|memory|disks|time|inspect)(?=\\s|$)).*\\s(?:upgrade|upgrade-k8s|reboot|shutdown)\\b"),
     exempt: new RegExp("(?:--context[ =]artemis(?:\\s|$)|kube/clusters/artemis/talosconfig)"),
     reason: "Frostlink is a single node \u2014 talosctl upgrade/reboot/shutdown is a FULL cluster outage with nothing to fail over to. This command does not select Artemis, so it may target Frostlink",
     alternative: "Frostlink: 'mise run //kube/clusters/frostlink/talos:upgrade <version>' (it resolves the schematic first), and only with the user watching. Artemis: 'mise run //kube/clusters/artemis/talos:upgrade-node <node>', or select Artemis in the command (--context artemis or its talosconfig path)",
@@ -74,7 +74,7 @@ const RULES = [
     id: "mv-over-managed-dotfile",
     pattern: new RegExp("^mv\\b.*\\s(?:~|\\$HOME|/home/[A-Za-z][\\w.-]*)/(?:\\.claude|\\.config|\\.agents|\\.local/bin)/\\S*$"),
     on: "plain",
-    reason: "mv into ~/.claude, ~/.config, ~/.agents or ~/.local/bin REPLACES a mise-managed symlink with a regular file, silently unlinking it from ~/dotfiles \u2014 edits then stop reaching the repo",
+    reason: "mv into ~/.claude, ~/.config, ~/.agents or ~/.local/bin REPLACES a mise-managed symlink with a regular file, silently unlinking it from ~/.dotfiles \u2014 edits then stop reaching the repo",
     alternative: "Use `cp` instead of `mv`, which writes through the symlink and keeps it intact",
   },
 ]

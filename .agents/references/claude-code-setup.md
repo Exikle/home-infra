@@ -14,9 +14,9 @@ or subagent, or want to know why a guard did not fire.
   `PreToolUse:Bash` is the destructive-command guard. `PostToolUse:Edit|Write|MultiEdit` lints
   manifests. The guards are generated, not hand-written. `.claude/hooks/gen-guards.py` emits
   both `.claude/hooks/guard-destructive.sh` and `.opencode/plugins/guard-destructive.js` from
-  `.claude/hooks/guard-rules.json`. These files are vendored. The master copies are in
-  `~/dotfiles/home/claude/agent-hooks/`. To change a guard, edit the rule table there, run
-  `sync-hooks.sh` (it copies the files here and regenerates both guards), then commit here.
+  `.claude/hooks/guard-rules.json`. To change a guard, edit the rule table, run
+  `python3 .claude/hooks/gen-guards.py`, then commit. Codex has its own copy in dotfiles. Update it
+  with `gen-guards.py --codex <dotfiles checkout>/home/codex/guards/home-infra.sh`.
   Pre-commit runs `gen-guards.py --check`, which also runs every case in
   `.claude/hooks/guard-cases.json` against both guards. So a hand-edit, a half-applied change or
   a rule that breaks a known case fails the commit.
@@ -36,9 +36,7 @@ or subagent, or want to know why a guard did not fire.
   marker is not a general-purpose override. Without a verified snapshot, it means nothing. The
   rule matches the bare word `pvc`. So it also fires on unrelated objects _named_ `pvc-…`, for
   example a MiroirVolume.
-- `session-context.sh`, `validate-manifest.sh`, `guard-rules.json` and `gen-guards.py` are
-  vendored copies (copies kept in this repo) of `~/dotfiles/home/claude/agent-hooks/`. To push
-  changes out, run the `sync-hooks.sh` of that directory. Repo-specific rules carry a per-rule
+- Repo-specific rules carry a per-rule
   `"repos": [...]` field in `guard-rules.json`. `.claude/hooks/guard-repo` names the set that
   this repo emits. This repo emits `home-infra`, the set for both clusters. Its
   `talosctl upgrade/reboot/shutdown` rule blocks any `talosctl` call that does not name Artemis.

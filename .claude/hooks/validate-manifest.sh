@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# VENDORED FILE — canonical copy: dotfiles/home/claude/agent-hooks/validate-manifest.sh
-# Edit there and run sync-hooks.sh; pre-commit fails if this drifts.
-#
 # PostToolUse:Edit|Write|MultiEdit — format check on YAML under kube/ after edits.
 # Exit 2 is how the model sees the warning: PostToolUse feeds stderr back to Claude on
 # exit 2 and cannot revert the edit. Any other non-zero exit is shown to the user only.

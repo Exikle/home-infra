@@ -2,8 +2,8 @@
 """Generate the destructive-command guards from guard-rules.json.
 
 Claude Code and Codex share the bash hook and embedded Python engine. OpenCode uses
-JavaScript. All three use guard-rules.json. The canonical copy generates the trusted
-Codex guard in dotfiles. The vendored copy generates Claude Code and OpenCode guards.
+JavaScript. All three use guard-rules.json. The Codex guard is installed from dotfiles;
+--codex writes it there.
 Use --check to detect drift and run guard-cases.json against the generated guards.
 
 How a command is judged (identical in both runtimes):
@@ -19,13 +19,8 @@ How a command is judged (identical in both runtimes):
 A guarded word therefore counts only in command position: grep 'kubectl apply' and a
 file called notes-on-kubectl-apply.md are not commands.
 
-This file and guard-rules.json (and guard-cases.json) are vendored into each repo under
-.claude/hooks/, so generation and verification work with no dotfiles checkout present.
-The canonical copies live in dotfiles/home/claude/agent-hooks/ and are pushed out by
-sync-hooks.sh.
-
 Usage:
-    gen-guards.py [--repo-root DIR] [--check]
+    gen-guards.py [--repo-root DIR] [--codex FILE] [--check]
 """
 
 from __future__ import annotations
@@ -42,9 +37,13 @@ import tempfile
 from pathlib import Path
 
 BANNER = """# GENERATED FILE — do not edit here.
-# Source:     .claude/hooks/guard-rules.json  (canonical: dotfiles/home/claude/agent-hooks/)
+# Source:     .claude/hooks/guard-rules.json
 # Regenerate: python3 .claude/hooks/gen-guards.py
 # Verified:   python3 .claude/hooks/gen-guards.py --check   (runs in pre-commit)"""
+
+CODEX_BANNER = """# GENERATED FILE — do not edit here.
+# Source:     home-infra .claude/hooks/guard-rules.json
+# Regenerate: from home-infra, python3 .claude/hooks/gen-guards.py --codex <this file>"""
 
 # The judging engine, Python flavour. Rules are injected as JSON. Keep it in step with
 # ENGINE_JS below: --check runs the same cases against both.
@@ -611,6 +610,9 @@ def engine_py(spec: dict, repo_key: str, *, block_asks: bool) -> str:
         for rule in rules:
             if rule.get("decision") == "ask":
                 rule["decision"] = "block"
+                rule["alternative"] = rule["alternative"].replace(
+                    "approve this prompt", "hand it back to the main session, which needs the user's go-ahead"
+                )
     return (
         ENGINE_PY.replace("__RULES__", json.dumps(rules, indent=1))
         .replace("__ALWAYS_ALLOW__", expand(spec, spec["always_allow"]["pattern"]))
@@ -621,8 +623,7 @@ def engine_py(spec: dict, repo_key: str, *, block_asks: bool) -> str:
 def render_bash(spec: dict, repo_key: str, *, block_asks: bool = False) -> str:
     banner = BANNER
     if block_asks:
-        banner = BANNER.replace(".claude/hooks/", "home/claude/agent-hooks/")
-        banner = banner.replace("   (runs in pre-commit)", "")
+        banner = CODEX_BANNER
         description = [
             "# Codex PreToolUse:Bash — blocks destructive cluster operations and the",
             "# subagent writes that Claude Code sends to the owner for approval.",
@@ -858,21 +859,19 @@ def emit(path: Path, content: str, check: bool, executable: bool) -> bool:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--repo-root", default=None, help="output repo root (default: the current dotfiles or vendored tree)")
+    ap.add_argument("--repo-root", default=None, help="output repo root (default: this repo)")
+    ap.add_argument("--codex", type=Path, metavar="FILE", help="also write the Codex guard to FILE, or check it")
     ap.add_argument("--check", action="store_true", help="fail on drift instead of rewriting, and run guard-cases.json")
     args = ap.parse_args()
 
     here = Path(__file__).resolve().parent
-    canonical = here.parts[-3:] == ("home", "claude", "agent-hooks")
-    default_root = here.parents[2] if canonical else here.parents[1]
+    default_root = here.parents[1]
     root = Path(args.repo_root).resolve() if args.repo_root else default_root
 
     spec = json.loads((here / "guard-rules.json").read_text())
 
     key_file = here / "guard-repo"
-    if canonical:
-        repo_key = "home-infra"
-    elif key_file.exists():
+    if key_file.exists():
         repo_key = key_file.read_text().strip()
     else:
         print(f"error: {key_file} is missing — it names which repo's rules to emit", file=sys.stderr)
@@ -883,14 +882,12 @@ def main() -> int:
         print(f"error: unknown repo key {repo_key!r}; guard-rules.json knows {sorted(known)}", file=sys.stderr)
         return 2
 
-    if canonical:
-        guard = root / f"home/codex/guards/{repo_key}.sh"
-        drift = emit(guard, render_bash(spec, repo_key, block_asks=True), args.check, True)
-    else:
-        drift = emit(root / ".claude/hooks/guard-destructive.sh", render_bash(spec, repo_key), args.check, True)
-        opencode = root / ".opencode/plugins"
-        if opencode.is_dir():
-            drift |= emit(opencode / "guard-destructive.js", render_js(spec, repo_key), args.check, False)
+    drift = emit(root / ".claude/hooks/guard-destructive.sh", render_bash(spec, repo_key), args.check, True)
+    opencode = root / ".opencode/plugins"
+    if opencode.is_dir():
+        drift |= emit(opencode / "guard-destructive.js", render_js(spec, repo_key), args.check, False)
+    if args.codex:
+        drift |= emit(args.codex, render_bash(spec, repo_key, block_asks=True), args.check, True)
 
     if drift:
         generator = here.relative_to(default_root) / "gen-guards.py"

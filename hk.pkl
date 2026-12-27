@@ -97,10 +97,6 @@ local linters = new Mapping<String, Step> {
     glob = List(".claude/hooks/*", ".opencode/plugins/guard-destructive.js")
     check = "python3 .claude/hooks/gen-guards.py --check"
   }
-  ["agent-hooks-vendored"] {
-    glob = ".claude/hooks/*"
-    check = #"if [ -d "$HOME/dotfiles/home/claude/agent-hooks" ]; then "$HOME/dotfiles/home/claude/agent-hooks/sync-hooks.sh" --check "$PWD"; fi"#
-  }
   // Skill/subagent frontmatter and symlinks, AGENTS.md @imports, .claude/rules scoping, and
   // the AGENTS.md reference index. Every one of these fails silently otherwise.
   ["agent-config"] {

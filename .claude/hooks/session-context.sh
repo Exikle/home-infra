@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# VENDORED FILE — canonical copy: dotfiles/home/claude/agent-hooks/session-context.sh
-# Edit there and run sync-hooks.sh; pre-commit fails if this drifts.
-#
 # SessionStart — inject live git state; complements memini (semantic memory) and
 # session-journal (task tracking).
 #
