@@ -69,10 +69,10 @@ SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "coproc"}
 UNKNOWN = re.compile(r"[<>]?_{3,}|\$\w+|\$\{.*\}", re.A)
 REDIRECT = re.compile(r"(?:\d*|&)[<>]+[&|]?(.*)", re.S)
-WRAPPERS = {"sudo": "ugpCDRTU", "env": "uC", "xargs": "nPLIdEsa", "watch": "nd", "nice": "n", "timeout": "ks",
+WRAPPERS = {"sudo": "ugpCDRTU", "env": "uC", "xargs": "nPLIdEsa", "watch": "nq", "nice": "n", "timeout": "ks",
             "time": "fo", "command": "", "builtin": "", "exec": "a", "nohup": "", "setsid": "", "stdbuf": "ioe"}
 LONG = re.compile(r"--(?:user|group|other-user|host|prompt|chdir|chroot|role|type|close-from|command-timeout|signal|kill-after|adjustment"
-                  r"|unset|interval|max-args|max-procs|max-lines|max-chars|delimiter|arg-file|eof|replace|format|output|input|error)")
+                  r"|unset|interval|equexit|max-args|max-procs|max-chars|delimiter|arg-file|format|output|input|error)")
 
 
 def split(cmd, heredoc=False):
@@ -179,6 +179,9 @@ def split(cmd, heredoc=False):
         elif cmd.startswith("<<<", i):
             add("<<<", "<<<")
             i += 3
+        elif cmd.startswith(">|", i):
+            add(">|", ">|")
+            i += 2
         elif c == "<" and not arithmetic and "a" not in stack and HEREDOC.match(cmd, i):
             m = HEREDOC.match(cmd, i)
             waiting.append((m.group(2) or m.group(3) or m.group(5), bool(m.group(1)), m.group(5) is None or m.group(4) != "", len(found)))
@@ -294,7 +297,8 @@ def prepare(bseg, oseg):
                 if not t.startswith("-"):
                     break
                 k += 1
-                if (len(t) == 2 and t[1] in takes) or LONG.fullmatch(t):
+                value = next((j for j, x in enumerate(t[1:], 2) if x in takes), 0)
+                if LONG.fullmatch(t) or (t[1:2] != "-" and value == len(t)):
                     k += 1
             if w == "timeout":
                 k += 1
@@ -482,13 +486,13 @@ const KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "until", 
 const UNKNOWN = /^(?:[<>]?_{3,}|\$\w+|\$\{.*\})$/
 const REDIRECT = /^(?:\d*|&)[<>]+[&|]?([\s\S]*)$/
 const WRAPPERS = {
-  sudo: "ugpCDRTU", env: "uC", xargs: "nPLIdEsa", watch: "nd", nice: "n", timeout: "ks",
+  sudo: "ugpCDRTU", env: "uC", xargs: "nPLIdEsa", watch: "nq", nice: "n", timeout: "ks",
   time: "fo", command: "", builtin: "", exec: "a", nohup: "", setsid: "", stdbuf: "ioe",
 }
 
 const LONG = new RegExp(
   "^--(?:user|group|other-user|host|prompt|chdir|chroot|role|type|close-from|command-timeout|signal|kill-after|adjustment" +
-    "|unset|interval|max-args|max-procs|max-lines|max-chars|delimiter|arg-file|eof|replace|format|output|input|error)$",
+    "|unset|interval|equexit|max-args|max-procs|max-chars|delimiter|arg-file|format|output|input|error)$",
 )
 
 // See split() in the Python flavour.
@@ -587,6 +591,9 @@ function split(cmd, heredoc = false) {
     } else if (cmd.startsWith("<<<", i)) {
       add("<<<", "<<<")
       i += 3
+    } else if (cmd.startsWith(">|", i)) {
+      add(">|", ">|")
+      i += 2
     } else if (c === "<" && !arithmetic && !stack.includes("a") && ((HEREDOC.lastIndex = i), (m = HEREDOC.exec(cmd)))) {
       waiting.push([m[2] || m[3] || m[5], m[1] !== "", m[5] === undefined || m[4] !== "", found.length])
       add("<<_", "<<_")
@@ -698,7 +705,8 @@ function prepare(bseg, oseg) {
         }
         if (!t.startsWith("-")) break
         k += 1
-        if ((t.length === 2 && takes.includes(t[1])) || LONG.test(t)) k += 1
+        const value = [...t].findIndex((x, j) => j > 0 && takes.includes(x))
+        if (LONG.test(t) || (t[1] !== "-" && value > 0 && value === t.length - 1)) k += 1
       }
       if (w === "timeout") k += 1
       continue
@@ -824,7 +832,7 @@ function judge(cmd, depth = 0) {
 }
 
 function guard(tool, input) {
-  if (tool !== "bash") return
+  if (tool !== "shell" && tool !== "bash") return
   if (typeof input?.command !== "string") throw new Error("BLOCKED: Missing shell command")
   const rule = judge(input.command)
   if (rule) throw new Error(`BLOCKED: ${rule.reason}\nAlternative: ${rule.alternative}`)
@@ -1012,11 +1020,11 @@ const out = []
 for (const c of cases) {
   const input = { command: c.command }
   const v1 = await result(() => hooks["tool.execute.before"]({ tool: "bash" }, { args: input }))
-  const v2 = await result(() => before({ tool: "bash", input }))
+  const v2 = await result(() => before({ tool: "shell", input }))
   if (v1 !== v2) throw new Error("V1 and V2 guard verdicts differ")
   out.push(v2)
 }
-if (await result(() => before({ tool: "bash", input: {} })) !== "block") throw new Error("Missing command was allowed")
+if (await result(() => before({ tool: "shell", input: {} })) !== "block") throw new Error("Missing command was allowed")
 console.log(JSON.stringify(out))
 """
 

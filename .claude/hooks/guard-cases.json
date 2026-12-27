@@ -1718,6 +1718,33 @@
       "command": "echo $(case x in x) ls;; esac; kubectl delete ns foo)",
       "subagent": false,
       "expect": "block"
-    }
+    },
+    {
+      "command": "echo foo | xargs --replace kubectl delete ns foo",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "echo foo | xargs --max-lines helm uninstall",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "echo a | xargs --eof kubectl delete ns", "subagent": false, "expect": "block" },
+    { "command": "xargs --replace rm -rf ~", "subagent": false, "expect": "block" },
+    { "command": "xargs --max-args 1 kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "xargs -rn 1 kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "xargs -rn1 kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "sudo -iu root kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "watch -tn 2 kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "watch -d kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "env -iu X kubectl delete ns foo", "subagent": false, "expect": "block" },
+    {
+      "command": "bash >| log <<E\nkubectl delete ns foo\nE",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "echo hi >| log", "subagent": false, "expect": "allow" },
+    { "command": "xargs -n 1 kubectl get", "subagent": false, "expect": "allow" },
+    { "command": "watch -dn 2 kubectl get pods", "subagent": false, "expect": "allow" }
   ]
 }

@@ -127,10 +127,10 @@ SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "coproc"}
 UNKNOWN = re.compile(r"[<>]?_{3,}|\$\w+|\$\{.*\}", re.A)
 REDIRECT = re.compile(r"(?:\d*|&)[<>]+[&|]?(.*)", re.S)
-WRAPPERS = {"sudo": "ugpCDRTU", "env": "uC", "xargs": "nPLIdEsa", "watch": "nd", "nice": "n", "timeout": "ks",
+WRAPPERS = {"sudo": "ugpCDRTU", "env": "uC", "xargs": "nPLIdEsa", "watch": "nq", "nice": "n", "timeout": "ks",
             "time": "fo", "command": "", "builtin": "", "exec": "a", "nohup": "", "setsid": "", "stdbuf": "ioe"}
 LONG = re.compile(r"--(?:user|group|other-user|host|prompt|chdir|chroot|role|type|close-from|command-timeout|signal|kill-after|adjustment"
-                  r"|unset|interval|max-args|max-procs|max-lines|max-chars|delimiter|arg-file|eof|replace|format|output|input|error)")
+                  r"|unset|interval|equexit|max-args|max-procs|max-chars|delimiter|arg-file|format|output|input|error)")
 
 
 def split(cmd, heredoc=False):
@@ -237,6 +237,9 @@ def split(cmd, heredoc=False):
         elif cmd.startswith("<<<", i):
             add("<<<", "<<<")
             i += 3
+        elif cmd.startswith(">|", i):
+            add(">|", ">|")
+            i += 2
         elif c == "<" and not arithmetic and "a" not in stack and HEREDOC.match(cmd, i):
             m = HEREDOC.match(cmd, i)
             waiting.append((m.group(2) or m.group(3) or m.group(5), bool(m.group(1)), m.group(5) is None or m.group(4) != "", len(found)))
@@ -352,7 +355,8 @@ def prepare(bseg, oseg):
                 if not t.startswith("-"):
                     break
                 k += 1
-                if (len(t) == 2 and t[1] in takes) or LONG.fullmatch(t):
+                value = next((j for j, x in enumerate(t[1:], 2) if x in takes), 0)
+                if LONG.fullmatch(t) or (t[1:2] != "-" and value == len(t)):
                     k += 1
             if w == "timeout":
                 k += 1

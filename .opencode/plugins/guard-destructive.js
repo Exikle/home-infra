@@ -89,13 +89,13 @@ const KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "until", 
 const UNKNOWN = /^(?:[<>]?_{3,}|\$\w+|\$\{.*\})$/
 const REDIRECT = /^(?:\d*|&)[<>]+[&|]?([\s\S]*)$/
 const WRAPPERS = {
-  sudo: "ugpCDRTU", env: "uC", xargs: "nPLIdEsa", watch: "nd", nice: "n", timeout: "ks",
+  sudo: "ugpCDRTU", env: "uC", xargs: "nPLIdEsa", watch: "nq", nice: "n", timeout: "ks",
   time: "fo", command: "", builtin: "", exec: "a", nohup: "", setsid: "", stdbuf: "ioe",
 }
 
 const LONG = new RegExp(
   "^--(?:user|group|other-user|host|prompt|chdir|chroot|role|type|close-from|command-timeout|signal|kill-after|adjustment" +
-    "|unset|interval|max-args|max-procs|max-lines|max-chars|delimiter|arg-file|eof|replace|format|output|input|error)$",
+    "|unset|interval|equexit|max-args|max-procs|max-chars|delimiter|arg-file|format|output|input|error)$",
 )
 
 // See split() in the Python flavour.
@@ -194,6 +194,9 @@ function split(cmd, heredoc = false) {
     } else if (cmd.startsWith("<<<", i)) {
       add("<<<", "<<<")
       i += 3
+    } else if (cmd.startsWith(">|", i)) {
+      add(">|", ">|")
+      i += 2
     } else if (c === "<" && !arithmetic && !stack.includes("a") && ((HEREDOC.lastIndex = i), (m = HEREDOC.exec(cmd)))) {
       waiting.push([m[2] || m[3] || m[5], m[1] !== "", m[5] === undefined || m[4] !== "", found.length])
       add("<<_", "<<_")
@@ -305,7 +308,8 @@ function prepare(bseg, oseg) {
         }
         if (!t.startsWith("-")) break
         k += 1
-        if ((t.length === 2 && takes.includes(t[1])) || LONG.test(t)) k += 1
+        const value = [...t].findIndex((x, j) => j > 0 && takes.includes(x))
+        if (LONG.test(t) || (t[1] !== "-" && value > 0 && value === t.length - 1)) k += 1
       }
       if (w === "timeout") k += 1
       continue
@@ -431,7 +435,7 @@ function judge(cmd, depth = 0) {
 }
 
 function guard(tool, input) {
-  if (tool !== "bash") return
+  if (tool !== "shell" && tool !== "bash") return
   if (typeof input?.command !== "string") throw new Error("BLOCKED: Missing shell command")
   const rule = judge(input.command)
   if (rule) throw new Error(`BLOCKED: ${rule.reason}\nAlternative: ${rule.alternative}`)

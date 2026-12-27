@@ -20,6 +20,8 @@ or subagent, or want to know why a guard did not fire.
   Pre-commit runs `gen-guards.py --check`, which also runs every case in
   `.claude/hooks/guard-cases.json` against both guards. So a hand-edit, a half-applied change or
   a rule that breaks a known case fails the commit.
+- OpenCode 1 calls its shell tool `bash`, and OpenCode 2 calls it `shell`. The plugin accepts both.
+  If OpenCode renames the tool again, the plugin checks nothing and gives no error.
 - How the guard reads a command: it joins `\` line breaks, splits the command at `;`, `&&`,
   `||` and `|`, and blanks the text inside quotes. A rule matches only a tool in command
   position. So `grep 'kubectl apply' file` passes, and `kubectl apply` is caught. The body of
