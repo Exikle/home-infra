@@ -18,6 +18,7 @@ controllers:
           advancedMounts:
             app:
               - path: /data
+    strategy: Recreate
     containers:
       app:
         env:

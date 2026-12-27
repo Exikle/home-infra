@@ -40,6 +40,7 @@ spec:
                 - path: /data
               size: 10Gi
               storageClass: openebs-zfs
+        strategy: Recreate
         containers:
           app:
             image:

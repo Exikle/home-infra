@@ -21,6 +21,7 @@ spec:
         type: statefulset
         annotations:
           reloader.stakater.com/auto: "true"
+        strategy: Recreate
         pod:
           annotations:
             container.apparmor.security.beta.kubernetes.io/buildkitd: unconfined
