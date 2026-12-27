@@ -32,9 +32,10 @@ jobs:
       FLATE_DISABLE_CHART_DIGEST_TRACKING: "true"
     steps:
       # Same rule as oci-push.yaml: kube/base and kube/components reach both clusters, a cluster's
-      # apps and components reach only that cluster. A manual run renders both. When a cluster is
-      # picked, the commit is checked out here, the flate pin is read from mise-config, and the
-      # chart cache key is the hash of every chart reference.
+      # apps and components reach only that cluster. .mise/config.toml also reaches both, because its
+      # mise-config pin sets the flate version. A manual run renders both. When a cluster is picked,
+      # the commit is checked out here, the flate pin is read from mise-config, and the chart cache
+      # key is the hash of every chart reference.
       - name: Pick clusters and check out
         id: prepare
         shell: bash
@@ -92,7 +93,7 @@ jobs:
           while IFS= read -r -d '' file; do
             printf '%q\n' "$file"
             case "$file" in
-              kube/base/*|kube/components/*) artemis=true; frostlink=true ;;
+              kube/base/*|kube/components/*|.mise/config.toml) artemis=true; frostlink=true ;;
               kube/clusters/artemis/apps/*|kube/clusters/artemis/components/*) artemis=true ;;
               kube/clusters/frostlink/apps/*|kube/clusters/frostlink/components/*) frostlink=true ;;
             esac

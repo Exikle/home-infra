@@ -134,7 +134,7 @@ costs time).
 
 ---
 
-## `render` — the clusters that a change under `kube/` reaches
+## `render` — the clusters that a change reaches
 
 `.forgejo/workflows/render.yaml` runs in three cases:
 
@@ -148,14 +148,16 @@ The old chain of `changes`, one render job per cluster, and `Result` spent about
 on that.
 
 1. The first step picks the clusters. A change under `kube/base/` or `kube/components/` reaches
-   both. A change under `kube/clusters/<cluster>/apps/` or `components/` reaches only that one. A
-   manual run, a push with no previous commit, or a file list it cannot read renders both. For a pull request, it
-   reads the file list of the PR from the API. The `pull_request.base.sha` of the event is `main`
-   at the time that the PR opened, not the merge base, so a diff against it would also hold
-   everything that merged since. If no cluster is picked, every later step is skipped and the job
-   passes. Otherwise the step checks out the commit with a depth-1 `git fetch`, reads the flate pin
-   from the mise-config `cluster.toml` that `.mise/config.toml` includes, and hashes every chart
-   reference for the cache key.
+   both. So does a change to `.mise/config.toml`: its mise-config pin sets the flate version, and a
+   new flate must render both clusters before it merges. A change under
+   `kube/clusters/<cluster>/apps/` or `components/` reaches only that one. A manual run, a push with
+   no previous commit, or a file list it cannot read renders both. For a pull request, it reads the
+   file list of the PR from the API. The `pull_request.base.sha` of the event is `main` at the time
+   that the PR opened, not the merge base, so a diff against it would also hold everything that
+   merged since. If no cluster is picked, every later step is skipped and the job passes. Otherwise
+   the step checks out the commit with a depth-1 `git fetch`, reads the flate pin from the
+   mise-config `cluster.toml` that `.mise/config.toml` includes, and hashes every chart reference
+   for the cache key.
 2. On a Renovate PR that touches the Frostlink Talos or Kubernetes pins, it checks that the release
    exists (factory.talos.dev, the kubelet and kube-proxy images). Frostlink is one node, so a bump
    to a version that is not out yet must not merge.
