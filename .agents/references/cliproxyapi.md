@@ -18,6 +18,9 @@ Agentgateway serves these subscription models through its `/v1` route.
 - `cliproxy/gpt-6.3-astra` uses the OpenAI API and needs a Codex login.
 
 The gateway denies memini access to these routes to save subscription quota for app requests.
+`cliproxy/gpt-6.2-sol` is a temporary exception (2026-12-27), because the OpenCode Go monthly quota
+ran out. It resets on 2027-01-06. Undo steps, in order:
+[#4090](https://git.dcunha.io/Exikle/home-infra/issues/4090).
 
 The gateway allows 100 million input and output tokens per user per hour across `/v1`.
 It allows 30 minutes for response headers and 10 minutes between frames in the response body.

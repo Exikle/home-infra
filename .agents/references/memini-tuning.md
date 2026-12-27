@@ -47,9 +47,18 @@ lost call. Truncation is the more expensive failure. The tokens are spent in bot
 truncation discards the result.
 
 Do not "fix" a quota outage with a model that has a smaller-sounding name. One opencode.ai
-workspace serves all the agentgateway models on one monthly quota. So there is no cheaper tier to
-drop to, and no fallback in another provider. `minimax-m3` is already the low-cost option here.
-`deepseek-v4-flash` is the expensive one, with a name that sounds fast.
+workspace serves all the `opencode-go/*` models on one monthly quota. So there is no cheaper tier to
+drop to there. `minimax-m3` is already the low-cost option. `deepseek-v4-flash` is the expensive
+one, with a name that sounds fast.
+
+A long outage loses work. memini v0.7.49 tries a consolidation job 20 times over a little more than
+3 hours, then marks it dead and never runs it again. The memory itself stays, but not merged.
+
+**Temporary, 2026-12-27:** the Go monthly quota ran out, so memini uses `cliproxy/gpt-6.2-sol` with
+`MEMINI_LLM_EXTRA_BODY` set to low reasoning effort. Undo it after the reset on 2027-01-06, in the
+order in [#4090](https://git.dcunha.io/Exikle/home-infra/issues/4090). Do not use
+`cliproxy/claude-haiku-5-5`: it returns a 400 for the `json_object` response format that memini
+sends.
 
 ### Known-remaining items
 

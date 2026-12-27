@@ -55,8 +55,9 @@ spec:
                     name: memini
                     key: MEMINI_LLM_API_KEY
               MEMINI_LLM_BASE_URL: https://ai.dcunha.io/v1
+              MEMINI_LLM_EXTRA_BODY: '{"reasoning_effort":"low"}'
               MEMINI_LLM_MAX_TOKENS: "8192"
-              MEMINI_LLM_MODEL: opencode-go/minimax-m3
+              MEMINI_LLM_MODEL: cliproxy/gpt-6.2-sol
               MEMINI_POSTGRES_DSN:
                 valueFrom:
                   secretKeyRef:
