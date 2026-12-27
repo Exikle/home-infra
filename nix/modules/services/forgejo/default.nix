@@ -53,16 +53,16 @@ in
       });
       default = {
         base = {
-          version = "2.0.1";
-          sha256 = "993465346534d6fae898442fa1288296f7d429a6eb5397a6d910782eb19d5c20";
+          version = "2.0.2";
+          sha256 = "5f64f3652013a9939419fa7908ccb4526fa17bc822e2a88c527ea67b89887896";
         };
         templates = {
-          version = "2.0.1";
-          sha256 = "d3234797c3ff58c68601abaa2fb92184c5e09a0d80ab64845027a8e1679c5a88";
+          version = "2.0.2";
+          sha256 = "fbaf00b650f9428420189ecdd891ee1adc11003d6a9c64c5df417c500eddcee6";
         };
         wording = {
-          version = "2.0.1";
-          sha256 = "03034415bb9248e0efc1e0efd97e6b79c3dc7ed10462b966a916affa6e8f63db";
+          version = "2.0.2";
+          sha256 = "6d2a8e3846792afc705b8bfd62c9a42855e6ee7b26c069a7a094d7b44be36c51";
         };
       };
       description = "Pinned release and hash of each GitHub theme archive.";
