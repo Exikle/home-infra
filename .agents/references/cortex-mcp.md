@@ -336,6 +336,11 @@ get them back, replace `disable_destructive` with an explicit `disabled_tools` l
 127.0.0.1 only, and the gateway pod cannot reach that address. It has 4 tools. The in-cluster
 `searxng` app backs it, not a public instance. Health is `GET /health`.
 
+The `node` image volume mounts Node 26.15.1 over `/usr/local/bin`, because the app image still
+bundles a version with CVE-2026-143945 (critical, `JSON.parse`). The SparkyFitness server has the
+same mount. Remove each one when its app image ships Node 26.15.1 or later. Until then, keep the
+mounted Node on the 26 line, which both app images ship.
+
 ### seerr (`mcp-seerr`, target `seerr`, general)
 
 <https://git.dcunha.io/nightport/seerr-mcp>, a Go rewrite of upstream overseerr-mcp v2.3.1 on the
