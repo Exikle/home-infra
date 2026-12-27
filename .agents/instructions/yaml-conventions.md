@@ -74,14 +74,15 @@ HelmRelease. The patch wins over the app (`flux-patterns.md` § Defaults wins).
 
 Keep these, although they look like defaults:
 
-| Field                                    | Why it stays                                                                                               |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `wait` on a Flux Kustomization           | It gates `dependsOn` order, so a reader needs the answer without knowing the Flux default.                 |
-| `enabled: true`                          | It is the first field of any section that has one.                                                         |
-| `prune` (Flux Kustomization)             | `+required` in the CRD. No default exists.                                                                 |
-| `strategy: RollingUpdate` (app-template) | The chart default is `Recreate`. `Recreate` is the redundant one.                                          |
-| `replicas: 1` (app-template)             | The chart default is `null`, which lets an HPA or a manual scale own the count. `1` makes Flux enforce it. |
-| `layerSelector` (inline chart)           | Unverified. A Helm OCI artifact can carry more than one layer. Do not delete it without a test.            |
+| Field                                  | Why it stays                                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `wait` on a Flux Kustomization         | It gates `dependsOn` order, so a reader needs the answer without knowing the Flux default.                 |
+| `enabled: true`                        | It is the first field of any section that has one.                                                         |
+| `prune` (Flux Kustomization)           | `+required` in the CRD. No default exists.                                                                 |
+| `strategy: RollingUpdate` (Deployment) | The app-template default is `Recreate`. `Recreate` is the redundant one.                                   |
+| `strategy: Recreate` (StatefulSet)     | The app-template default is `RollingUpdate`, which can leave a stuck pod blocking its own fix.             |
+| `replicas: 1` (app-template)           | The chart default is `null`, which lets an HPA or a manual scale own the count. `1` makes Flux enforce it. |
+| `layerSelector` (inline chart)         | Unverified. A Helm OCI artifact can carry more than one layer. Do not delete it without a test.            |
 
 A script that iterates over top-level documents does not see a resource templated inside a Flux
 `ResourceSet` (for example `components/oidc/clients/resourceset.yaml`). Read ResourceSet

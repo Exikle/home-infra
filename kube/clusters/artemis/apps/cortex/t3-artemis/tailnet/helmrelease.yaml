@@ -42,6 +42,7 @@ spec:
               advancedMounts:
                 app:
                   - path: /state
+        strategy: Recreate
         containers:
           app:
             image: &image
