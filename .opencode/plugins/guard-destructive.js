@@ -65,7 +65,7 @@ const RULES = [
   },
   {
     id: "rm-sensitive-path",
-    pattern: new RegExp("^rm\\b(?=.*\\s(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(?:\\s|$))(?=.*\\s(?:(?:~|\\$HOME|\\$\\{HOME\\})(?:/\\S*)?|/|/\\*|/(?:etc|var|usr|bin|sbin|lib|lib64|boot|root|opt)(?:/\\S*)?|/home(?:/[^/\\s]+(?:/[^/\\s]+)?)?/?|\\.\\.?/?)(?:\\s|$))"),
+    pattern: new RegExp("^rm\\b(?=.*\\s(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(?:\\s|$))(?=.*\\s(?:(?:~|\\$HOME|\\$\\{HOME(?::[^}]*)?\\})(?:/\\S*)?|/|/\\*|/(?:etc|var|usr|bin|sbin|lib|lib64|boot|root|opt)(?:/\\S*)?|/home(?:/[^/\\s]+(?:/[^/\\s]+)?)?/?|\\.\\.?/?)(?:\\s|$))"),
     on: "plain",
     reason: "Recursive delete on a sensitive path",
     alternative: "Confirm the exact path with the user before deleting. A path below /home/<user>/<dir>, such as a worktree, is not blocked",
@@ -82,22 +82,21 @@ const RULES = [
 const ALWAYS_ALLOW = new RegExp("^(?:kubectl|kubecolor|helm|helmfile|flux|talosctl|tofu|terraform|git)\\b(?=.*\\s--dry-run(?:=(?:client|server))?(?:\\s|$))")
 
 const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*\+?=/
-const HEREDOC = /<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s'"\\<>;&|()`$]+))/y
+const HEREDOC = /<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)(?!\d+(?:[\s;&|)\]]|$))([^\s'"\\<>;&|()`$]+))/y
 const BRACE = /\$\{[!#]?\w*(?:\[[^\]]*\])?([%#/]?)/y
-const SHELL = "(?:bash|sh|zsh|dash|ksh)"
-const SHELL_OPTS = "(?:\\s+[-+]\\w*o\\s+\\w+|\\s+[-+]\\S+)"
-const QUOTED = `(?:'([^']*)'|"((?:[^"\\\\]|\\\\.)*)"|(\\S+))`
-const SHELL_STDIN = new RegExp(`(?:^|[\\s/])${SHELL}${SHELL_OPTS}*?(?:\\s+-s(?:\\s.*)?|\\s+-)?(?:\\s*\\d*[<>]+&?\\s*[^\\s<>]+)*\\s*$`, "s")
-const SHELL_C = new RegExp(`^${SHELL}\\b${SHELL_OPTS}*?\\s+-[a-zA-Z]*c\\s+${QUOTED}`)
-const SHELL_STRING = new RegExp(`^${SHELL}\\b[^'"]*?<<<\\s*${QUOTED}`)
-const EVAL = /^eval\s+([\s\S]+)$/
-const KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "until", "!", "{", "}"])
+const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh"])
+const KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "coproc"])
 const UNKNOWN = /^(?:[<>]?_{3,}|\$\w+|\$\{.*\})$/
 const REDIRECT = /^(?:\d*|&)[<>]+[&|]?([\s\S]*)$/
 const WRAPPERS = {
-  sudo: "ugpCDRTU", env: "uCS", xargs: "nPLIdEsa", watch: "nd", nice: "n", timeout: "ks",
+  sudo: "ugpCDRTU", env: "uC", xargs: "nPLIdEsa", watch: "nd", nice: "n", timeout: "ks",
   time: "fo", command: "", builtin: "", exec: "a", nohup: "", setsid: "", stdbuf: "ioe",
 }
+
+const LONG = new RegExp(
+  "^--(?:user|group|other-user|host|prompt|chdir|chroot|role|type|close-from|command-timeout|signal|kill-after|adjustment" +
+    "|unset|interval|max-args|max-procs|max-lines|max-chars|delimiter|arg-file|eof|replace|format|output|input|error)$",
+)
 
 // See split() in the Python flavour.
 function split(cmd, heredoc = false) {
@@ -117,7 +116,13 @@ function split(cmd, heredoc = false) {
   }
   const flush = () => {
     const f = top()
-    if (f.o && !f.stack.includes("h")) found.push([f.b, f.o])
+    if (f.o && !f.stack.includes("h")) {
+      found.push([f.b, f.o])
+      const words = f.b.match(/\S+/g) ?? []
+      const first = words.find((w) => !KEYWORDS.has(w))
+      if (first === "case" && words[words.length - 1] !== "esac") f.stack.push("c")
+      else if (first === "esac" && f.stack[f.stack.length - 1] === "c") f.stack.pop()
+    }
     f.b = f.o = f.last = ""
   }
   const close = () => {
@@ -130,17 +135,18 @@ function split(cmd, heredoc = false) {
     const c = cmd[i]
     const { closes, stack, arithmetic } = top()
     const ctx = stack[stack.length - 1] ?? ""
-    const text = ctx === "" || ctx === "p" || ctx === "a"
+    const text = ctx === "" || ctx === "p" || ctx === "a" || ctx === "c"
     let m
     if (c === "\\") {
       const pair = cmd.slice(i, i + 2)
-      if (pair !== "\\\n") add(text ? pair : "_".repeat(pair.length), pair)
+      if (pair !== "\\\n") add(text ? pair.replace(/\s/g, "_") : "_".repeat(pair.length), pair)
       i += 2
     } else if (cmd.startsWith("$(", i)) {
       frames.push(open(")", cmd.startsWith("$((", i)))
       i += 2
     } else if (c === "`") {
       if (closes === "`") {
+        flush()
         broken ||= stack.length > 0
         close()
       } else frames.push(open("`"))
@@ -179,11 +185,9 @@ function split(cmd, heredoc = false) {
       }
       i += 1
     } else if (c === ")") {
+      flush()
       if (!stack.length && closes === ")") close()
-      else {
-        flush()
-        stack.pop()
-      }
+      else if (stack[stack.length - 1] !== "c") stack.pop()
       i += 1
     } else if (c === "#" && ["", " ", "\t"].includes(top().last)) {
       while (i < n && cmd[i] !== "\n" && !(closes === "`" && cmd[i] === "`")) i += 1
@@ -209,7 +213,7 @@ function split(cmd, heredoc = false) {
         }
         if (k >= n) continue
         const body = cmd.slice(i, k)
-        if (found.slice(first).some(([b]) => SHELL_STDIN.test(b))) scripts.push(body)
+        if (found.slice(first).some((x) => feedsShell(tokens(...x)))) scripts.push(body)
         if (!quoted) {
           const inner = split(body, true)
           found.push(...inner[0])
@@ -227,6 +231,7 @@ function split(cmd, heredoc = false) {
       i += 1
     }
   }
+  flush()
   broken ||= frames.length > 1 || frames[0].stack.some((x) => x !== "h")
   while (frames.length > 1) close()
   flush()
@@ -235,24 +240,56 @@ function split(cmd, heredoc = false) {
 
 const plainWord = (w) => w.replace(/\$(?=['"])|[\\'"]/g, "").replace(/\s/g, "_")
 const base = (w) => (w.includes("/") ? w.slice(w.lastIndexOf("/") + 1) : w)
+const tokens = (bseg, oseg) => [...bseg.matchAll(/\S+/g)].map((m) => [m[0], oseg.slice(m.index, m.index + m[0].length)])
+
+// The text bash makes of one word.
+function unquote(w) {
+  const n = w.length
+  let out = ""
+  let i = 0
+  while (i < n) {
+    if (w[i] === "$" && (w[i + 1] === "'" || w[i + 1] === '"')) i += 1
+    const c = w[i]
+    i += 1
+    if (c === "\\") {
+      out += w[i] ?? ""
+      i += 1
+    } else if (c === "'" || c === '"') {
+      const ansi = c === "'" && w[i - 2] === "$"
+      while (i < n && w[i] !== c) {
+        if (w[i] === "\\" && i + 1 < n && (ansi || (c === '"' && '"\\$`'.includes(w[i + 1])))) {
+          i += 1
+          out += ansi ? ({ n: "\n", t: "\t" }[w[i]] ?? w[i]) : w[i]
+        } else out += w[i]
+        i += 1
+      }
+      i += 1
+    } else out += c
+  }
+  return out
+}
 
 function prepare(bseg, oseg) {
-  const toks = [...bseg.matchAll(/\S+/g)].map((m) => [m.index, m.index + m[0].length])
+  let toks = tokens(bseg, oseg)
   const assigns = []
   let k = 0
   while (k < toks.length) {
-    const [s, e] = toks[k]
-    if (ASSIGN.test(bseg.slice(s, e))) {
-      assigns.push(plainWord(oseg.slice(s, e)))
+    const [b, o] = toks[k]
+    if (ASSIGN.test(b)) {
+      assigns.push(plainWord(o))
       k += 1
       continue
     }
-    const w = base(plainWord(oseg.slice(s, e)))
-    if (KEYWORDS.has(w) || UNKNOWN.test(plainWord(oseg.slice(s, e)))) {
+    const w = base(plainWord(o))
+    if (KEYWORDS.has(w) || UNKNOWN.test(plainWord(o))) {
       k += 1
       continue
     }
-    const m = REDIRECT.exec(bseg.slice(s, e))
+    if (w === "function") {
+      k += 2
+      continue
+    }
+    const m = REDIRECT.exec(b)
     if (m) {
       k += m[1] ? 1 : 2
       continue
@@ -261,68 +298,112 @@ function prepare(bseg, oseg) {
       const takes = WRAPPERS[w]
       k += 1
       while (k < toks.length) {
-        const t = plainWord(oseg.slice(toks[k][0], toks[k][1]))
+        const t = plainWord(toks[k][1])
         if (t === "--") {
           k += 1
           break
         }
         if (!t.startsWith("-")) break
         k += 1
-        if (t.length === 2 && takes.includes(t[1]) && k < toks.length) k += 1
+        if ((t.length === 2 && takes.includes(t[1])) || LONG.test(t)) k += 1
       }
-      if (w === "timeout" && k < toks.length) k += 1
+      if (w === "timeout") k += 1
       continue
     }
     break
   }
   if (k >= toks.length) return null
-  const e = toks[k][1]
-  const word = base(plainWord(oseg.slice(toks[k][0], e)))
-  const cmdB = (word + bseg.slice(e)).trim()
-  const cmdO = (word + oseg.slice(e)).trim()
+  toks = toks.slice(k)
+  const word = base(plainWord(toks[0][1]))
+  const named = [[word, word], ...toks.slice(1)]
   const words = []
   let skip = false
-  for (const m of cmdB.matchAll(/\S+/g)) {
-    const w = plainWord(cmdO.slice(m.index, m.index + m[0].length))
-    const r = REDIRECT.exec(m[0])
-    if (skip || r) skip = !skip && !r[1]
-    else if (!words.length || !UNKNOWN.test(w)) words.push(w)
+  for (let [b, o] of named) {
+    const r = REDIRECT.exec(b)
+    if (skip || r) {
+      skip = !skip && !r[1]
+      continue
+    }
+    const at = b.search(/&?[<>]/)
+    if (at >= 0) {
+      o = o.slice(0, at)
+      skip = /^&?[<>]+[&|]?$/.test(b.slice(at))
+    }
+    const w = plainWord(o)
+    if (!words.length || !UNKNOWN.test(w)) words.push(w)
     else if (words[words.length - 1].startsWith("-")) words.push("$_")
   }
-  return [cmdB, cmdO, cmdO.replace(/['"]/g, ""), words.join(" "), assigns]
+  const plain = named.map((x) => x[1]).join(" ").replace(/['"]/g, "")
+  return [named.map((x) => x[0]).join(" "), plain, words.join(" "), assigns, toks]
 }
 
-function miseExec(cmdB, cmdO) {
-  const toks = [...cmdB.matchAll(/\S+/g)]
-  const at = toks.map((m) => m.index)
-  const words = toks.map((m) => plainWord(cmdO.slice(m.index, m.index + m[0].length)))
-  if (words[0] !== "mise") return []
+// What a shell call runs: the scripts in its arguments, and whether it reads one from stdin.
+function shellRun(toks) {
+  const scripts = []
+  let command = false
+  let stdin = false
+  let ended = false
+  let k = 1
+  while (k < toks.length) {
+    const [b, o] = toks[k]
+    k += 1
+    const r = REDIRECT.exec(b)
+    const w = plainWord(o)
+    if (r) {
+      let value = o.slice(b.length - r[1].length)
+      if (!value && k < toks.length) {
+        value = toks[k][1]
+        k += 1
+      }
+      if (b.startsWith("<<<")) scripts.push(unquote(value))
+    } else if (!ended && (w[0] === "-" || w[0] === "+")) {
+      if (w === "-" || w === "--") ended = true
+      else if (w.startsWith("--")) k += w === "--rcfile" || w === "--init-file" ? 1 : 0
+      else {
+        command ||= w[0] === "-" && w.includes("c")
+        stdin ||= w.includes("s")
+        k += w.toLowerCase().includes("o") ? 1 : 0
+      }
+    } else if (command) return [[...scripts, unquote(o)], false]
+    else if (!stdin) return [[], false]
+    else ended = true
+  }
+  return [scripts, !command]
+}
+
+function feedsShell(toks) {
+  if (toks.some((x) => base(plainWord(x[1])) === "ssh"))
+    toks = toks.flatMap((x) => (unquote(x[1]).match(/\S+/g) ?? []).map((w) => [w, w]))
+  return toks.some((x, k) => SHELLS.has(base(plainWord(x[1]))) && shellRun(toks.slice(k))[1])
+}
+
+// The command that `mise exec` or `mise x` runs.
+function miseExec(toks) {
+  const words = toks.map((x) => plainWord(x[1]))
   let k = 1
   while (k < words.length && words[k] !== "exec" && words[k] !== "x") {
     if (!words[k].startsWith("-") && !words[k - 1].startsWith("-")) return []
     k += 1
   }
   for (let j = k + 1; j < words.length; j++) {
-    if (words[j] === "--") return j + 1 < words.length ? [cmdO.slice(at[j + 1])] : []
-    const m = /^(?:--command|-c)(?:=|\s+|(?=['"]))/.exec(cmdO.slice(at[j]))
-    if (m) return shellBodies("bash -c " + cmdO.slice(at[j] + m[0].length))
+    if (words[j] === "--") return [toks.slice(j + 1).map((x) => x[1]).join(" ")]
+    if (words[j] === "-c" || words[j] === "--command") return toks.slice(j + 1, j + 2).map((x) => unquote(x[1]))
+    const m = /^(?:--command=|-c=?)/.exec(words[j])
+    if (m) return [unquote(toks[j][1]).slice(m[0].length)]
   }
   return []
 }
 
-function shellBodies(cmdO) {
-  let m = SHELL_C.exec(cmdO) ?? SHELL_STRING.exec(cmdO)
-  if (m) {
-    if (m[1] !== undefined) return [m[1]]
-    if (m[2] !== undefined) return [m[2].replaceAll('\\"', '"')]
-    return [m[3]]
-  }
-  m = EVAL.exec(cmdO)
-  if (m) {
-    let body = m[1].trim()
-    if (body.length >= 2 && body[0] === body[body.length - 1] && "'\"".includes(body[0])) body = body.slice(1, -1)
-    return [body]
-  }
+// The commands that one command runs from its own arguments.
+function bodies(toks) {
+  const first = unquote(toks[0][1])
+  const w = base(first)
+  if (SHELLS.has(w)) return shellRun(toks)[0]
+  if (w === "mise") return miseExec(toks)
+  const rest = toks.slice(1).map((x) => unquote(x[1]))
+  if (w === "eval") return [rest.join(" ")]
+  if (w === "trap") return rest.filter((x) => x !== "--").slice(0, 1)
+  if (/\s/.test(first)) return [[first, ...rest].join(" ")]
   return []
 }
 
@@ -332,12 +413,12 @@ function judge(cmd, depth = 0) {
   if (broken) for (const line of cmd.split("\n")) found.push(...split(line)[0])
   const preps = [...new Map(found.map((x) => [x.join("\x00"), x])).values()].map((x) => prepare(...x)).filter(Boolean)
   if (depth < 8) {
-    for (const body of [...scripts, ...preps.flatMap((p) => [...shellBodies(p[1]), ...miseExec(p[0], p[1])])]) {
+    for (const body of [...scripts, ...preps.flatMap((p) => bodies(p[4]))]) {
       const v = judge(body, depth + 1)
       if (v) return v
     }
   }
-  for (const [cmdB, , plain, words, assigns] of preps) {
+  for (const [cmdB, plain, words, assigns] of preps) {
     if (ALWAYS_ALLOW.test(cmdB)) continue
     for (const rule of RULES) {
       if (![rule.on === "plain" ? plain : cmdB, words].some((x) => rule.pattern.test(x))) continue

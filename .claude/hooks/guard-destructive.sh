@@ -82,7 +82,7 @@ RULES = json.loads(r"""[
  {
   "id": "rm-sensitive-path",
   "on": "plain",
-  "pattern": "^rm\\b(?=.*\\s(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(?:\\s|$))(?=.*\\s(?:(?:~|\\$HOME|\\$\\{HOME\\})(?:/\\S*)?|/|/\\*|/(?:etc|var|usr|bin|sbin|lib|lib64|boot|root|opt)(?:/\\S*)?|/home(?:/[^/\\s]+(?:/[^/\\s]+)?)?/?|\\.\\.?/?)(?:\\s|$))",
+  "pattern": "^rm\\b(?=.*\\s(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(?:\\s|$))(?=.*\\s(?:(?:~|\\$HOME|\\$\\{HOME(?::[^}]*)?\\})(?:/\\S*)?|/|/\\*|/(?:etc|var|usr|bin|sbin|lib|lib64|boot|root|opt)(?:/\\S*)?|/home(?:/[^/\\s]+(?:/[^/\\s]+)?)?/?|\\.\\.?/?)(?:\\s|$))",
   "reason": "Recursive delete on a sensitive path",
   "alternative": "Confirm the exact path with the user before deleting. A path below /home/<user>/<dir>, such as a worktree, is not blocked"
  },
@@ -121,20 +121,16 @@ RULES = json.loads(r"""[
 ALWAYS_ALLOW = re.compile(r"""^(?:kubectl|kubecolor|helm|helmfile|flux|talosctl|tofu|terraform|git)\b(?=.*\s--dry-run(?:=(?:client|server))?(?:\s|$))""")
 
 ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
-HEREDOC = re.compile(r"""<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s'"\\<>;&|()`$]+))""")
+HEREDOC = re.compile(r"""<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)(?!\d+(?:[\s;&|)\]]|$))([^\s'"\\<>;&|()`$]+))""")
 BRACE = re.compile(r"\$\{[!#]?\w*(?:\[[^\]]*\])?([%#/]?)", re.A)
-SHELL = r"(?:bash|sh|zsh|dash|ksh)"
-SHELL_OPTS = r"(?:\s+[-+]\w*o\s+\w+|\s+[-+]\S+)"
-QUOTED = r"""(?:'([^']*)'|"((?:[^"\\]|\\.)*)"|(\S+))"""
-SHELL_STDIN = re.compile(rf"(?:^|[\s/]){SHELL}{SHELL_OPTS}*?(?:\s+-s(?:\s.*)?|\s+-)?(?:\s*\d*[<>]+&?\s*[^\s<>]+)*\s*$", re.S)
-SHELL_C = re.compile(rf"^{SHELL}\b{SHELL_OPTS}*?\s+-[a-zA-Z]*c\s+{QUOTED}")
-SHELL_STRING = re.compile(rf"^{SHELL}\b[^'\"]*?<<<\s*{QUOTED}")
-EVAL = re.compile(r"^eval\s+(.+)$", re.S)
-KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}"}
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "coproc"}
 UNKNOWN = re.compile(r"[<>]?_{3,}|\$\w+|\$\{.*\}", re.A)
 REDIRECT = re.compile(r"(?:\d*|&)[<>]+[&|]?(.*)", re.S)
-WRAPPERS = {"sudo": "ugpCDRTU", "env": "uCS", "xargs": "nPLIdEsa", "watch": "nd", "nice": "n", "timeout": "ks",
+WRAPPERS = {"sudo": "ugpCDRTU", "env": "uC", "xargs": "nPLIdEsa", "watch": "nd", "nice": "n", "timeout": "ks",
             "time": "fo", "command": "", "builtin": "", "exec": "a", "nohup": "", "setsid": "", "stdbuf": "ioe"}
+LONG = re.compile(r"--(?:user|group|other-user|host|prompt|chdir|chroot|role|type|close-from|command-timeout|signal|kill-after|adjustment"
+                  r"|unset|interval|max-args|max-procs|max-lines|max-chars|delimiter|arg-file|eof|replace|format|output|input|error)")
 
 
 def split(cmd, heredoc=False):
@@ -147,7 +143,7 @@ def split(cmd, heredoc=False):
     broken = False
     # One frame per command substitution: what closes it, its open quotes and brackets, and
     # the command being read. "d" is "...", "{" is ${ } where '...' quotes, "}" is ${ } where
-    # it does not, "p" is ( ), "a" is (( )).
+    # it does not, "p" is ( ), "a" is (( )), "c" is case ... esac, where ) ends a pattern.
     frames = [["", ["h"] if heredoc else [], [], [], False]]
     i = 0
 
@@ -158,7 +154,14 @@ def split(cmd, heredoc=False):
     def flush():
         _, stack, b, o, _ = frames[-1]
         if o and "h" not in stack:
-            found.append(("".join(b), "".join(o)))
+            b = "".join(b)
+            found.append((b, "".join(o)))
+            words = re.findall(r"\S+", b)
+            first = next((w for w in words if w not in KEYWORDS), "")
+            if first == "case" and words[-1] != "esac":
+                stack.append("c")
+            elif first == "esac" and stack and stack[-1] == "c":
+                stack.pop()
         frames[-1][2], frames[-1][3] = [], []
 
     def close():
@@ -170,17 +173,18 @@ def split(cmd, heredoc=False):
         c = cmd[i]
         closes, stack, _, o, arithmetic = frames[-1]
         ctx = stack[-1] if stack else ""
-        text = ctx in ("", "p", "a")
+        text = ctx in ("", "p", "a", "c")
         if c == "\\":
             pair = cmd[i : i + 2]
             if pair != "\\\n":
-                add(pair if text else "_" * len(pair), pair)
+                add(re.sub(r"\s", "_", pair) if text else "_" * len(pair), pair)
             i += 2
         elif cmd.startswith("$(", i):
             frames.append([")", [], [], [], cmd.startswith("$((", i)])
             i += 2
         elif c == "`":
             if closes == "`":
+                flush()
                 broken = broken or bool(stack)
                 close()
             else:
@@ -221,12 +225,11 @@ def split(cmd, heredoc=False):
                 stack.append("a" if cmd.startswith("((", i) else "p")
             i += 1
         elif c == ")":
+            flush()
             if not stack and closes == ")":
                 close()
-            else:
-                flush()
-                if stack:
-                    stack.pop()
+            elif stack and stack[-1] != "c":
+                stack.pop()
             i += 1
         elif c == "#" and (not o or o[-1] in " \t"):
             while i < n and cmd[i] != "\n" and not (closes == "`" and cmd[i] == "`"):
@@ -254,7 +257,7 @@ def split(cmd, heredoc=False):
                 else:
                     continue
                 body = cmd[i:k]
-                if any(SHELL_STDIN.search(b) for b, _ in found[first:]):
+                if any(feeds_shell(tokens(*x)) for x in found[first:]):
                     scripts.append(body)
                 if not quoted:
                     inner = split(body, True)
@@ -269,6 +272,7 @@ def split(cmd, heredoc=False):
         else:
             add(c, c)
             i += 1
+    flush()
     broken = broken or len(frames) > 1 or any(x != "h" for x in frames[0][1])
     while len(frames) > 1:
         close()
@@ -280,25 +284,60 @@ def plain_word(w):
     return re.sub(r"\s", "_", re.sub(r"\$(?=['\"])|[\\'\"]", "", w))
 
 
+def unquote(w):
+    """The text bash makes of one word."""
+    out = []
+    n = len(w)
+    i = 0
+    while i < n:
+        if w[i] == "$" and w[i + 1 : i + 2] in ("'", '"'):
+            i += 1
+        c = w[i]
+        i += 1
+        if c == "\\":
+            out.append(w[i : i + 1])
+            i += 1
+        elif c in "'\"":
+            ansi = c == "'" and w[i - 2 : i - 1] == "$"
+            while i < n and w[i] != c:
+                if w[i] == "\\" and i + 1 < n and (ansi or (c == '"' and w[i + 1] in '"\\$`')):
+                    i += 1
+                    out.append({"n": "\n", "t": "\t"}.get(w[i], w[i]) if ansi else w[i])
+                else:
+                    out.append(w[i])
+                i += 1
+            i += 1
+        else:
+            out.append(c)
+    return "".join(out)
+
+
+def tokens(bseg, oseg):
+    return [(m.group(), oseg[m.start() : m.end()]) for m in re.finditer(r"\S+", bseg)]
+
+
 def base(w):
     return w.rsplit("/", 1)[-1] if "/" in w else w
 
 
 def prepare(bseg, oseg):
-    toks = [(m.start(), m.end()) for m in re.finditer(r"\S+", bseg)]
+    toks = tokens(bseg, oseg)
     assigns = []
     k = 0
     while k < len(toks):
-        s, e = toks[k]
-        if ASSIGN.match(bseg[s:e]):
-            assigns.append(plain_word(oseg[s:e]))
+        b, o = toks[k]
+        if ASSIGN.match(b):
+            assigns.append(plain_word(o))
             k += 1
             continue
-        w = base(plain_word(oseg[s:e]))
-        if w in KEYWORDS or UNKNOWN.fullmatch(plain_word(oseg[s:e])):
+        w = base(plain_word(o))
+        if w in KEYWORDS or UNKNOWN.fullmatch(plain_word(o)):
             k += 1
             continue
-        m = REDIRECT.fullmatch(bseg[s:e])
+        if w == "function":
+            k += 2
+            continue
+        m = REDIRECT.fullmatch(b)
         if m:
             k += 1 if m.group(1) else 2
             continue
@@ -306,45 +345,88 @@ def prepare(bseg, oseg):
             takes = WRAPPERS[w]
             k += 1
             while k < len(toks):
-                t = plain_word(oseg[toks[k][0] : toks[k][1]])
+                t = plain_word(toks[k][1])
                 if t == "--":
                     k += 1
                     break
                 if not t.startswith("-"):
                     break
                 k += 1
-                if len(t) == 2 and t[1] in takes and k < len(toks):
+                if (len(t) == 2 and t[1] in takes) or LONG.fullmatch(t):
                     k += 1
-            if w == "timeout" and k < len(toks):
+            if w == "timeout":
                 k += 1
             continue
         break
     if k >= len(toks):
         return None
-    s, e = toks[k]
-    word = base(plain_word(oseg[s:e]))
-    cmd_b = (word + bseg[e:]).strip()
-    cmd_o = (word + oseg[e:]).strip()
+    toks = toks[k:]
+    word = base(plain_word(toks[0][1]))
+    named = [(word, word)] + toks[1:]
+    cmd_o = " ".join(o for _, o in named)
     words = []
     skip = False
-    for m in re.finditer(r"\S+", cmd_b):
-        w = plain_word(cmd_o[m.start() : m.end()])
-        r = REDIRECT.fullmatch(m.group())
+    for b, o in named:
+        r = REDIRECT.fullmatch(b)
         if skip or r:
             skip = not skip and not r.group(1)
-        elif not words or not UNKNOWN.fullmatch(w):
+            continue
+        m = re.search(r"&?[<>]", b)
+        if m:
+            o = o[: m.start()]
+            skip = re.fullmatch(r"&?[<>]+[&|]?", b[m.start() :]) is not None
+        w = plain_word(o)
+        if not words or not UNKNOWN.fullmatch(w):
             words.append(w)
         elif words[-1].startswith("-"):
             words.append("$_")
-    return cmd_b, cmd_o, re.sub(r"['\"]", "", cmd_o), " ".join(words), tuple(assigns)
+    return " ".join(b for b, _ in named), re.sub(r"['\"]", "", cmd_o), " ".join(words), tuple(assigns), tuple(toks)
 
 
-def mise_exec(cmd_b, cmd_o):
+def shell_run(toks):
+    """What a shell call runs: the scripts in its arguments, and whether it reads one from stdin."""
+    scripts = []
+    command = stdin = ended = False
+    k = 1
+    while k < len(toks):
+        b, o = toks[k]
+        k += 1
+        r = REDIRECT.fullmatch(b)
+        w = plain_word(o)
+        if r:
+            value = o[r.start(1) :]
+            if not value and k < len(toks):
+                value = toks[k][1]
+                k += 1
+            if b.startswith("<<<"):
+                scripts.append(unquote(value))
+        elif not ended and w[:1] in ("-", "+"):
+            if w in ("-", "--"):
+                ended = True
+            elif w.startswith("--"):
+                k += w in ("--rcfile", "--init-file")
+            else:
+                command = command or (w[0] == "-" and "c" in w)
+                stdin = stdin or "s" in w
+                k += "o" in w.lower()
+        elif command:
+            return scripts + [unquote(o)], False
+        elif not stdin:
+            return [], False
+        else:
+            ended = True
+    return scripts, not command
+
+
+def feeds_shell(toks):
+    if any(base(plain_word(o)) == "ssh" for _, o in toks):
+        toks = [(w, w) for _, o in toks for w in unquote(o).split()]
+    return any(base(plain_word(o)) in SHELLS and shell_run(toks[k:])[1] for k, (_, o) in enumerate(toks))
+
+
+def mise_exec(toks):
     """The command that `mise exec` or `mise x` runs."""
-    at = [m.start() for m in re.finditer(r"\S+", cmd_b)]
-    words = [plain_word(cmd_o[m.start() : m.end()]) for m in re.finditer(r"\S+", cmd_b)]
-    if words[:1] != ["mise"]:
-        return []
+    words = [plain_word(o) for _, o in toks]
     k = 1
     while k < len(words) and words[k] not in ("exec", "x"):
         if not words[k].startswith("-") and not words[k - 1].startswith("-"):
@@ -352,27 +434,30 @@ def mise_exec(cmd_b, cmd_o):
         k += 1
     for j in range(k + 1, len(words)):
         if words[j] == "--":
-            return [cmd_o[at[j + 1] :]] if j + 1 < len(words) else []
-        m = re.match(r"(?:--command|-c)(?:=|\s+|(?=['\"]))", cmd_o[at[j] :])
+            return [" ".join(o for _, o in toks[j + 1 :])]
+        if words[j] in ("-c", "--command"):
+            return [unquote(o) for _, o in toks[j + 1 : j + 2]]
+        m = re.match(r"--command=|-c=?", words[j])
         if m:
-            return shell_bodies("bash -c " + cmd_o[at[j] + m.end() :])
+            return [unquote(toks[j][1])[m.end() :]]
     return []
 
 
-def shell_bodies(cmd_o):
-    m = SHELL_C.match(cmd_o) or SHELL_STRING.match(cmd_o)
-    if m:
-        if m.group(1) is not None:
-            return [m.group(1)]
-        if m.group(2) is not None:
-            return [m.group(2).replace('\\"', '"')]
-        return [m.group(3)]
-    m = EVAL.match(cmd_o)
-    if m:
-        body = m.group(1).strip()
-        if len(body) >= 2 and body[0] == body[-1] and body[0] in "'\"":
-            body = body[1:-1]
-        return [body]
+def bodies(toks):
+    """The commands that one command runs from its own arguments."""
+    first = unquote(toks[0][1])
+    w = base(first)
+    if w in SHELLS:
+        return shell_run(toks)[0]
+    if w == "mise":
+        return mise_exec(toks)
+    rest = [unquote(o) for _, o in toks[1:]]
+    if w == "eval":
+        return [" ".join(rest)]
+    if w == "trap":
+        return [x for x in rest if x != "--"][:1]
+    if re.search(r"\s", first):
+        return [" ".join([first] + rest)]
     return []
 
 
@@ -386,12 +471,12 @@ def judge(cmd, sub, depth=0):
             found.extend(split(line)[0])
     preps = [p for p in (prepare(*seg) for seg in dict.fromkeys(found)) if p]
     if depth < 8:
-        for body in scripts + [x for p in preps for x in shell_bodies(p[1]) + mise_exec(p[0], p[1])]:
+        for body in scripts + [x for p in preps for x in bodies(p[4])]:
             v = judge(body, sub, depth + 1)
             if v and v[0] == "block":
                 return v
             verdict = verdict or v
-    for cmd_b, cmd_o, plain, words, assigns in dict.fromkeys(preps):
+    for cmd_b, plain, words, assigns, _ in dict.fromkeys(preps):
         if ALWAYS_ALLOW.search(cmd_b):
             continue
         for r in RULES:

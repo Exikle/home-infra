@@ -1491,6 +1491,233 @@
     { "command": "git -C x commit -m x", "subagent": true, "expect": "ask" },
     { "command": "git --no-pager -c a=b push", "subagent": true, "expect": "ask" },
     { "command": "bin/$TOOL x", "subagent": false, "expect": "allow" },
-    { "command": "bin/$TOOL x\nkubectl delete ns foo", "subagent": false, "expect": "block" }
+    { "command": "bin/$TOOL x\nkubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "watch 'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    { "command": "watch -n 5 \"kubectl delete ns foo\"", "subagent": false, "expect": "block" },
+    { "command": "watch kubectl delete ns foo", "subagent": false, "expect": "block" },
+    {
+      "command": "bash <<'EOF' &> log\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "bash <<'EOF' &>> log\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "bash <<'EOF' >| log\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "bash <<'EOF' > >(tee log) 2>&1\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "bash <<'EOF' 2>&1 | tee log\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "bash <<'EOF' > log 2>&1\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "bash <<'EOF' >log\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh h 'sudo bash -s' <<'EOF'\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh h 'bash -s' <<'EOF'\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh h 'sudo bash' <<'EOF'\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh h bash <<'EOF'\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh h sudo bash -s <<'EOF'\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh h \"bash -s\" <<'EOF'\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "echo $(case $x in a) kubectl delete ns foo;; esac)",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "echo \"$(case $x in a) kubectl delete ns foo;; esac)\"",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "cat <(case $x in a) kubectl delete ns foo;; esac)",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "case $x in a) kubectl delete ns foo;; esac",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "case $x in (a) kubectl delete ns foo;; esac",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "case $x in a) echo;; b|c) kubectl delete ns foo;; esac",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "case $x in a) ls;; esac; kubectl delete ns foo",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "case $x in\na)\n  kubectl delete ns foo\n  ;;\nesac",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "echo $(case $x in a) ls;; esac); kubectl delete ns foo",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "case $x in a) case $y in b) ls;; esac; kubectl delete ns foo;; esac",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "function f { kubectl delete ns foo; }; f", "subagent": false, "expect": "block" },
+    { "command": "coproc kubectl delete ns foo", "subagent": false, "expect": "block" },
+    {
+      "command": "bash -c 'echo '\\''hi'\\''; kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "bash -c $'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    { "command": "rm -rf ~>/dev/null", "subagent": false, "expect": "block" },
+    { "command": "rm -rf ${HOME:?}", "subagent": false, "expect": "block" },
+    { "command": "sudo --user root kubectl delete ns foo", "subagent": false, "expect": "block" },
+    {
+      "command": "timeout --signal KILL 5 kubectl delete ns foo",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "FOO=a\\ b kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "trap 'kubectl delete ns foo' EXIT", "subagent": false, "expect": "block" },
+    { "command": "timeout 5 kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "nice -n 5 kubectl delete ns foo", "subagent": false, "expect": "block" },
+    {
+      "command": "cat <<A\n$(bash <<'B'\nkubectl delete ns foo\nB\n)\nA",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "(( x = 1<<2 ))\nkubectl delete ns foo\n2", "subagent": false, "expect": "block" },
+    { "command": "echo $((1<<2))\nkubectl delete ns foo\n2", "subagent": false, "expect": "block" },
+    { "command": "kubectl delete ns foo -l 'a --dry-run b'", "subagent": false, "expect": "block" },
+    { "command": "env -S 'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    { "command": "xargs -I {} kubectl delete ns foo", "subagent": false, "expect": "block" },
+    {
+      "command": "bash -o pipefail -c 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "bash -lc 'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    { "command": "bash -c -- 'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    { "command": "eval kubectl delete ns foo", "subagent": false, "expect": "block" },
+    { "command": "mise exec -c 'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    { "command": "ls\nrm -rf ~\n", "subagent": false, "expect": "block" },
+    {
+      "command": "cat <<'EOF' &> log\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "allow"
+    },
+    {
+      "command": "cat <<'EOF' > log\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "allow"
+    },
+    {
+      "command": "ssh h cat <<'EOF'\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "allow"
+    },
+    {
+      "command": "ssh h 'cat > f' <<'EOF'\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "case $x in a) ls;; esac", "subagent": false, "expect": "allow" },
+    { "command": "echo $(case $x in a) ls;; esac)", "subagent": false, "expect": "allow" },
+    { "command": "watch kubectl get po", "subagent": false, "expect": "allow" },
+    { "command": "watch 'kubectl get po'", "subagent": false, "expect": "allow" },
+    { "command": "rg \"kubectl delete ns foo\" .", "subagent": false, "expect": "allow" },
+    { "command": "git commit -m 'kubectl delete ns foo'", "subagent": false, "expect": "allow" },
+    { "command": "trap 'rm -f \"$t\"' EXIT", "subagent": false, "expect": "allow" },
+    { "command": "for x in a b; do echo $x; done", "subagent": false, "expect": "allow" },
+    {
+      "command": "python3 - <<'EOF'\nprint('kubectl delete ns foo')\nEOF",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "function f { ls; }; f", "subagent": false, "expect": "allow" },
+    { "command": "echo case", "subagent": false, "expect": "allow" },
+    { "command": "rg case .", "subagent": false, "expect": "allow" },
+    { "command": "bash x.sh <<'EOF'\nhi\nEOF", "subagent": false, "expect": "allow" },
+    { "command": "timeout 5 kubectl get po", "subagent": false, "expect": "allow" },
+    { "command": "bash -c 'echo hi'", "subagent": false, "expect": "allow" },
+    { "command": "bash --version", "subagent": false, "expect": "allow" },
+    {
+      "command": "bash <<E >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 >11 <",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "(( a = 1<<b ))\nkubectl delete ns foo\nb", "subagent": false, "expect": "block" },
+    { "command": "echo $((1<<b))\nkubectl delete ns foo\nb", "subagent": false, "expect": "block" },
+    {
+      "command": "echo $(( (1<<b) ))\nkubectl delete ns foo\nb",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "kubectl apply -f 'a --dry-run=server b'", "subagent": false, "expect": "block" },
+    { "command": "bash - <<E\nkubectl delete ns foo\nE", "subagent": false, "expect": "block" },
+    {
+      "command": "bash -c $'echo it\\'s\\nkubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "echo $(case x in x) ls;; esac)\ncat <<E\nkubectl delete ns foo\nE",
+      "subagent": false,
+      "expect": "allow"
+    },
+    {
+      "command": "echo $(case x in x) ls;; esac; kubectl delete ns foo)",
+      "subagent": false,
+      "expect": "block"
+    }
   ]
 }
