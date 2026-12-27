@@ -18,6 +18,7 @@ spec:
             dns:
               - matchName: forgejo-ssh.external-endpoints.svc.cluster.local
               - matchName: t3-artemis-models.cortex.svc.cluster.local
+              - matchName: t3-artemis-tailnet.cortex.svc.cluster.local
     - toCIDR:
         - 10.10.99.24/32
       toPorts:
@@ -31,6 +32,16 @@ spec:
       toPorts:
         - ports:
             - port: "4000"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/controller: t3-artemis-tailnet
+            app.kubernetes.io/name: t3-artemis-tailnet
+      toPorts:
+        - ports:
+            - port: "3773"
+              protocol: TCP
+            - port: "3774"
               protocol: TCP
   endpointSelector:
     matchLabels:

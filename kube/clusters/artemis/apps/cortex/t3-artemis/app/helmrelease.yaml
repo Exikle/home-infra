@@ -63,11 +63,40 @@ spec:
                 cpu: "2"
                 ephemeral-storage: 4Gi
                 memory: 4Gi
-            securityContext:
+            securityContext: &securityContext
               allowPrivilegeEscalation: false
               capabilities:
                 drop: [ALL]
               readOnlyRootFilesystem: true
+          arcana:
+            image: &tailnetImage
+              repository: ghcr.io/tailscale/tailscale
+              tag: v1.106.6@sha256:320b8f8a9adcec597b44350b2e7eac78a7d0736b58853c49b9ec1d0da2c4a68b
+            command:
+              [
+                nc,
+                -lk,
+                -s,
+                127.0.0.1,
+                -p,
+                "13773",
+                -e,
+                nc,
+                &tailnet t3-artemis-tailnet.cortex.svc.cluster.local,
+                "3773",
+              ]
+            resources: &forward
+              requests:
+                cpu: 5m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
+            securityContext: *securityContext
+          grimoire:
+            image: *tailnetImage
+            command: [nc, -lk, -s, 127.0.0.1, -p, "13774", -e, nc, *tailnet, "3774"]
+            resources: *forward
+            securityContext: *securityContext
     externalSecrets:
       forgejo:
         data:
@@ -97,20 +126,26 @@ spec:
         accessMode: ReadWriteOnce
         retain: true
         size: 20Gi
-        globalMounts:
-          - path: /data
+        advancedMounts:
+          t3-artemis:
+            app:
+              - path: /data
       forgejo:
         type: secret
         defaultMode: 288
         name: *forgejoSecret
-        globalMounts:
-          - path: /run/t3-forgejo
-            readOnly: true
+        advancedMounts:
+          t3-artemis:
+            app:
+              - path: /run/t3-forgejo
+                readOnly: true
       tmp:
         type: emptyDir
         sizeLimit: 2Gi
-        globalMounts:
-          - path: /tmp
+        advancedMounts:
+          t3-artemis:
+            app:
+              - path: /tmp
     route:
       app:
         hostnames:

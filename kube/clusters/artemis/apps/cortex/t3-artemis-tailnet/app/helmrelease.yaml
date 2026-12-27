@@ -1,0 +1,136 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: t3-artemis-tailnet
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.1
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+    controllers:
+      t3-artemis-tailnet:
+        type: statefulset
+        replicas: 1
+        statefulset:
+          volumeClaimTemplates:
+            - name: state
+              accessMode: ReadWriteOnce
+              size: 1Gi
+              storageClass: miroir
+              advancedMounts:
+                app:
+                  - path: /state
+        containers:
+          app:
+            image: &image
+              repository: ghcr.io/tailscale/tailscale
+              tag: v1.106.6@sha256:320b8f8a9adcec597b44350b2e7eac78a7d0736b58853c49b9ec1d0da2c4a68b
+            env:
+              TS_ACCEPT_DNS: "false"
+              TS_AUTH_ONCE: "true"
+              TS_EXTRA_ARGS: --login-server=https://headscale.frostlink.dev --shields-up
+              TS_HOSTNAME: t3-artemis
+              TS_KUBE_SECRET: ""
+              TS_SOCKET: /run/tailscale/tailscaled.sock
+              TS_STATE_DIR: /state
+              TS_TAILSCALED_EXTRA_ARGS: --no-logs-no-support
+            envFrom:
+              - secretRef:
+                  name: t3-artemis-tailnet
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+              readOnlyRootFilesystem: true
+          arcana:
+            image: *image
+            command:
+              [
+                nc,
+                -lk,
+                -p,
+                "3773",
+                -e,
+                tailscale,
+                --socket=/run/tailscale/tailscaled.sock,
+                nc,
+                100.64.0.6,
+                "3773",
+              ]
+            resources: &forward
+              requests:
+                cpu: 5m
+                memory: 32Mi
+              limits:
+                memory: 512Mi
+            securityContext: *securityContext
+          grimoire:
+            image: *image
+            command:
+              [
+                nc,
+                -lk,
+                -p,
+                "3774",
+                -e,
+                tailscale,
+                --socket=/run/tailscale/tailscaled.sock,
+                nc,
+                100.64.0.5,
+                "3773",
+              ]
+            resources: *forward
+            securityContext: *securityContext
+    externalSecrets:
+      app:
+        data:
+          - remoteRef:
+              key: t3-artemis-tailnet
+              property: TS_AUTHKEY
+            secretKey: TS_AUTHKEY
+        refreshPolicy: CreatedOnce
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          name: t3-artemis-tailnet
+    persistence:
+      run:
+        type: emptyDir
+        globalMounts:
+          - path: /run/tailscale
+    service:
+      app:
+        ports:
+          arcana:
+            port: 3773
+          grimoire:
+            port: 3774

@@ -17,7 +17,7 @@ After owner approval, follow this order. Keep the HelmRelease unsuspended when l
 7. Build from the containers entry and run `prove.sh` from the private source checkout against the local image. Release `git.dcunha.io/nightport/t3-artemis:0.1.18` through `nightport/containers`. Verify a clean client can pull without credentials. Pin the published digest, not the local image ID. Only the image is public; the two repos and the T3 service stay private.
 
 8. Rebase onto current `origin/main` before testing or landing.
-9. In the supervised live test, reconcile `cortex/agentgateway-t3-artemis` first, then `cortex/cliproxyapi`, then `cortex/t3-artemis`. Verify ExternalSecrets, the deployment, the retained `miroir` claim, UID/GID 1000 and the absence of a Kubernetes token. Check the environment ID and checkout survive restart. Verify LAN TLS and WebSockets through `network/internal-gateway` only; a non-gateway pod must not connect to 3773. Verify the worker reaches only the named Git and model endpoints on their specified ports. Check admin SSH, Memini, Kubernetes, shared Envoy/agentgateway and internet egress are denied. Run the model and Git access checks before enabling real work, then land the pilot resources together. Pair from arcana in a private operator session only after an isolated turn works, using the narrowest peer access that permits the task. Remote worktrees start from that host's default branch; keep unpublished work local.
+9. In the supervised live test, reconcile `cortex/agentgateway-t3-artemis` first, then `cortex/cliproxyapi`, then `cortex/t3-artemis`. Verify ExternalSecrets, the deployment, the retained `miroir` claim, UID/GID 1000 and the absence of a Kubernetes token. Check the environment ID and checkout survive restart. Verify LAN TLS and WebSockets through `network/internal-gateway` only; a non-gateway pod must not connect to 3773. Verify the worker reaches only the named Git and model endpoints and the `t3-artemis-tailnet` pod, on their specified ports. Check admin SSH, Memini, Kubernetes, shared Envoy/agentgateway and internet egress are denied. Run the model and Git access checks before enabling real work, then land the pilot resources together. Pair from arcana in a private operator session only after an isolated turn works, using the narrowest peer access that permits the task. Remote worktrees start from that host's default branch; keep unpublished work local.
 
 ## Git access
 
@@ -39,7 +39,20 @@ Keep these keys read-only. A pushed branch can bring its own workflow, and Actio
 
 The worker cannot push finished work. In its worktree, run `git add -N .`, then `git diff --binary <base>`, where `<base>` is the commit it started from. This includes new files and commits. Apply the patch in a worktree on arcana, then review, test and land it there. Tested on 2026-12-26 with one uncommitted docs edit: the file matched on both machines.
 
+## Links to arcana and grimoire
+
+Agents here can hand work to T3 Code on arcana and grimoire with full access. A hostile process in the worker could therefore act as the owner on both machines.
+
+- The worker has no internet or tailnet access of its own. Its `arcana` and `grimoire` containers forward `127.0.0.1:13773` and `127.0.0.1:13774` to the `t3-artemis-tailnet` pod. T3 0.1.18 accepts plain HTTP links only to a loopback address, a tailnet IPv6 address or a `.ts.net` name, so link to those two.
+- `t3-artemis-tailnet` runs userspace Tailscale as `tag:t3-artemis`. The [tailnet policy](oci-networking.md#tailnet-policy--headscale) lets it reach only `tcp:3773` on those two machines.
+- Direct connections are blocked, so traffic uses Tailscale's Toronto relays. Tailscale dials relays by IP without DNS, so `ciliumnetworkpolicy.yaml` lists their addresses. If links stop working, compare that list with the `tor` region in `https://controlplane.tailscale.com/derpmap/default`, and check `tailscale netcheck` on the other machine for its nearest relay.
+- The 1Password key is used once. The node's identity is on the `state` claim. If that claim is lost, delete the old node from Headscale, and put a new one-time key tagged `tag:t3-artemis` in 1Password. Wait for Connect to sync it, then delete only the `t3-artemis-tailnet` Secret. External Secrets recreates it.
+
+To cut the worker off, delete its node from Headscale, then revoke its sessions on arcana and grimoire with `t3 auth session revoke <session-id>`.
+
 ## Stop the pilot
+
+Cut the [links to arcana and grimoire](#links-to-arcana-and-grimoire) first. After Flux prunes `t3-artemis-tailnet`, delete its `state` claim.
 
 With the owner supervising, revoke the Forgejo deploy keys on all seven repos and T3 client/peer access first. Disable model access by removing the dedicated Gateway as part of teardown; archiving the 1Password item alone does not revoke a synced key. The kopiur backups stay in Garage after teardown, with the tokens and clones. Decide first whether to purge them: once Flux prunes the policy, the `Snapshot` objects needed for a purge are gone. To purge, delete those objects in batches of 10 or fewer (`kopiur.md`). Then, if landed, revert the pilot manifests and let Flux prune them. Before stopping the pod, remove all six real projects with `t3 project remove --force`, which deletes their chats. Then delete their worktrees under `/data/.t3/worktrees` and the clones `home-infra`, `dotfiles`, `containers`, `forgejo-workflows`, `renovate-config` and `mise-config` in `/data/work`; `dotfiles` is private. Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
 

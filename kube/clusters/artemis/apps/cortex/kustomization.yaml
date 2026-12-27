@@ -17,4 +17,5 @@ resources:
   - ./mcp/ks.yaml
   - ./memini/ks.yaml
   - ./searxng/ks.yaml
+  - ./t3-artemis-tailnet/ks.yaml
   - ./t3-artemis/ks.yaml

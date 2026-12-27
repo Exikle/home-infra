@@ -247,8 +247,10 @@ was rewritten from scratch on 2026-11-14:
   family device added to Headscale also lands in this group. So give a family device its own grant.
 - HME → the Frostlink node allows only kubectl (6443) and talosctl (50000). That is the path of the
   workstation. LAB has no reason to reach the node.
-- Tagged devices (Frostlink, the home router) have no grants of their own. They answer, and they
-  never start a connection.
+- Frostlink and the home router have no grants of their own. They answer, and they never start a
+  connection.
+- `tag:t3-artemis` (the `t3-artemis-tailnet` pod on Artemis) reaches only T3 Code on arcana and
+  grimoire, `tcp:3773`.
 - Frostlink pods have no path to home. #3297 removed the `10.244.0.0/24` route and its grants,
   after the status page moved to "home reports in" (`status-page.md`). A new Frostlink → home
   dependency goes through the front door, not the tailnet. A pod that still tries the tailnet gets
