@@ -7,7 +7,7 @@ metadata:
 spec:
   interval: 1h
   ref:
-    digest: sha256:b4e28c055bea945b039bd0fca23d6e9827bed18dc7c7aef2a31521bb85809e3d
+    digest: sha256:348eca6c32bff8cdac5fc0725dc7c3c4a9dcf855d86c9e7d8c0b475bdc901d81
     tag: latest
   url: oci://ghcr.io/home-operations/cnpg-catalogs/minimal-trixie
   verify:
