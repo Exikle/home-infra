@@ -98,6 +98,22 @@ spec:
       review:
         fallback: claude/cliproxy/claude-sonnet-5-6
         model: openai/cliproxy/gpt-6.2-sol
+      rules:
+        - id: realistic-severity
+          rule: >-
+            This guides how to rate findings. It is not a check that a change can break: never cite it, and never drop a
+            finding because of it. It replaces the built-in "however it is triggered" test for p1. It never lowers a p0,
+            a level set for dependency updates, or a level that a repository's own rule or skill sets; "blocker" there
+            means at least p1. Keep at least p1 for a security hole that an attacker can use, a leaked secret, lost or
+            corrupted stored data, or an outage that does not heal by itself, however rare the trigger. Also use p1 for
+            other harm to users or production that normal use, or one ordinary fault such as a failed request, a restart
+            or a missing file, would cause. Use p2 for other harm that needs two or more unrelated faults together, or a
+            stop in the short moment between two steps. State the trigger in the finding.
+        - id: one-finding-per-cause
+          rule: >-
+            This guides how to group findings. It is not a check that a change can break: never cite it. Report each root
+            cause once, at the best place to fix it, list its other effects there, and rate it by the worst one. Problems
+            with different causes or different fixes stay separate findings.
       trigger:
         settle: 60s
       webUrl: https://kritika.dcunha.io
