@@ -15,7 +15,7 @@ spec:
       code:
         type: Image
         image:
-          url: ghcr.io/aarnaud/crowdsec-wasm-bouncer:0.9.0@sha256:e8bb89372f21571b83ebf56cdf695502c418989603c38d92df59066dbe773e98
+          url: ghcr.io/aarnaud/crowdsec-wasm-bouncer:0.10.0@sha256:f194f4e35b6e2c93d14a0b11f4e6d7250f901aa0d29d0df25a9c231b963e14ad
       config:
         crowdsec:
           appsec:
