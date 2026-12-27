@@ -424,7 +424,10 @@ def shell_run(toks):
 
 
 def feeds_shell(toks):
-    if any(base(plain_word(o)) == "ssh" for _, o in toks):
+    ssh = next((k for k, (_, o) in enumerate(toks) if base(plain_word(o)) == "ssh"), None)
+    if ssh is not None:
+        if ssh_command(toks[ssh:]) == "bash":
+            return True
         toks = [(w, w) for _, o in toks for w in unquote(o).split()]
     return any(base(plain_word(o)) in SHELLS and shell_run(toks[k:])[1] for k, (_, o) in enumerate(toks))
 
@@ -449,24 +452,35 @@ def mise_exec(toks):
 
 
 def ssh_command(toks):
-    """The command that ssh runs on the other machine."""
-    host = False
+    """The command that ssh runs on the other machine. Without one, a login shell reads stdin."""
+    host = ended = False
+    command = []
+    here = ""
     k = 1
     while k < len(toks):
         b, o = toks[k]
+        k += 1
         r = REDIRECT.fullmatch(b)
         w = unquote(o)
         if r:
-            k += 1 if r.group(1) else 2
-        elif w.startswith("-") and w != "--":
+            value = o[r.start(1) :]
+            if not value and k < len(toks):
+                value = toks[k][1]
+                k += 1
+            if b.startswith("<<<"):
+                here = " <<< " + value
+        elif command:
+            command.append(w)
+        elif w == "--" and not ended:
+            ended = True
+        elif w.startswith("-") and not ended:
             value = next((j for j, x in enumerate(w[1:], 2) if x in "BbcDEeFIiJLlmOoPpQRSWw"), 0)
-            k += 2 if value == len(w) else 1
-        elif w == "--" or not host:
-            host = host or w != "--"
-            k += 1
+            k += value == len(w)
+        elif not host:
+            host = True
         else:
-            return [" ".join(unquote(x) for _, x in toks[k:])]
-    return []
+            command.append(w)
+    return (" ".join(command) or "bash") + here if host else ""
 
 
 def bodies(toks):
@@ -478,7 +492,7 @@ def bodies(toks):
     if w == "mise":
         return mise_exec(toks)
     if w == "ssh":
-        return ssh_command(toks)
+        return [ssh_command(toks)]
     rest = [unquote(o) for _, o in toks[1:]]
     if w == "eval":
         return [" ".join(rest)]

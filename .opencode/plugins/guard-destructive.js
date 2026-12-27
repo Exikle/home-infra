@@ -376,8 +376,11 @@ function shellRun(toks) {
 }
 
 function feedsShell(toks) {
-  if (toks.some((x) => base(plainWord(x[1])) === "ssh"))
+  const ssh = toks.findIndex((x) => base(plainWord(x[1])) === "ssh")
+  if (ssh >= 0) {
+    if (sshCommand(toks.slice(ssh)) === "bash") return true
     toks = toks.flatMap((x) => (unquote(x[1]).match(/\S+/g) ?? []).map((w) => [w, w]))
+  }
   return toks.some((x, k) => SHELLS.has(base(plainWord(x[1]))) && shellRun(toks.slice(k))[1])
 }
 
@@ -398,24 +401,34 @@ function miseExec(toks) {
   return []
 }
 
-// The command that ssh runs on the other machine.
+// The command that ssh runs on the other machine. Without one, a login shell reads stdin.
 function sshCommand(toks) {
   let host = false
+  let ended = false
+  const command = []
+  let here = ""
   let k = 1
   while (k < toks.length) {
     const [b, o] = toks[k]
+    k += 1
     const r = REDIRECT.exec(b)
     const w = unquote(o)
-    if (r) k += r[1] ? 1 : 2
-    else if (w.startsWith("-") && w !== "--") {
+    if (r) {
+      let value = o.slice(b.length - r[1].length)
+      if (!value && k < toks.length) {
+        value = toks[k][1]
+        k += 1
+      }
+      if (b.startsWith("<<<")) here = " <<< " + value
+    } else if (command.length) command.push(w)
+    else if (w === "--" && !ended) ended = true
+    else if (w.startsWith("-") && !ended) {
       const value = [...w].findIndex((x, j) => j > 0 && "BbcDEeFIiJLlmOoPpQRSWw".includes(x))
-      k += value > 0 && value === [...w].length - 1 ? 2 : 1
-    } else if (w === "--" || !host) {
-      host ||= w !== "--"
-      k += 1
-    } else return [toks.slice(k).map((x) => unquote(x[1])).join(" ")]
+      k += value > 0 && value === [...w].length - 1 ? 1 : 0
+    } else if (!host) host = true
+    else command.push(w)
   }
-  return []
+  return host ? (command.join(" ") || "bash") + here : ""
 }
 
 // The commands that one command runs from its own arguments.
@@ -424,7 +437,7 @@ function bodies(toks) {
   const w = base(first)
   if (SHELLS.has(w)) return shellRun(toks)[0]
   if (w === "mise") return miseExec(toks)
-  if (w === "ssh") return sshCommand(toks)
+  if (w === "ssh") return [sshCommand(toks)]
   const rest = toks.slice(1).map((x) => unquote(x[1]))
   if (w === "eval") return [rest.join(" ")]
   if (w === "trap") return rest.filter((x) => x !== "--").slice(0, 1)

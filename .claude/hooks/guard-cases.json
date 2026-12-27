@@ -1804,6 +1804,156 @@
       "command": "ssh host 'echo \"kubectl delete ns foo\"'",
       "subagent": false,
       "expect": "allow"
+    },
+    {
+      "command": "ssh host <<'EOF'\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -p 22 user@host <<EOF > log\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "timeout 9 ssh host 2>&1 <<'EOF' | tail\nkubectl delete ns foo\nEOF",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "ssh host <<'EOF'\nkubectl get pods\nEOF", "subagent": false, "expect": "allow" },
+    { "command": "ssh host <<< 'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    {
+      "command": "ssh host bash <<< 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh host 'cat > n' <<< 'a; kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "ssh host 'rm -rf /tmp/x' > /var/tmp/log", "subagent": false, "expect": "allow" },
+    { "command": "ssh -l root host 'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    {
+      "command": "ssh -oUser=bob host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "ssh -vp 22 host 'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    { "command": "ssh -- host 'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    {
+      "command": "ssh 2> /dev/null host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    { "command": "ssh host 'git push'", "subagent": true, "expect": "ask" },
+    { "command": "ssh host 'git push'", "subagent": false, "expect": "allow" },
+    { "command": "ssh", "subagent": false, "expect": "allow" },
+    { "command": "ssh -p", "subagent": false, "expect": "allow" },
+    {
+      "command": "ssh -B value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -b value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -c value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -D value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -E value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -e value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -F value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -I value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -i value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -J value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -L value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -m value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -O value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -o value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -P value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -p value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -Q value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -R value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -S value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -W value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -w value host 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
     }
   ]
 }

@@ -366,7 +366,10 @@ def shell_run(toks):
 
 
 def feeds_shell(toks):
-    if any(base(plain_word(o)) == "ssh" for _, o in toks):
+    ssh = next((k for k, (_, o) in enumerate(toks) if base(plain_word(o)) == "ssh"), None)
+    if ssh is not None:
+        if ssh_command(toks[ssh:]) == "bash":
+            return True
         toks = [(w, w) for _, o in toks for w in unquote(o).split()]
     return any(base(plain_word(o)) in SHELLS and shell_run(toks[k:])[1] for k, (_, o) in enumerate(toks))
 
@@ -391,24 +394,35 @@ def mise_exec(toks):
 
 
 def ssh_command(toks):
-    """The command that ssh runs on the other machine."""
-    host = False
+    """The command that ssh runs on the other machine. Without one, a login shell reads stdin."""
+    host = ended = False
+    command = []
+    here = ""
     k = 1
     while k < len(toks):
         b, o = toks[k]
+        k += 1
         r = REDIRECT.fullmatch(b)
         w = unquote(o)
         if r:
-            k += 1 if r.group(1) else 2
-        elif w.startswith("-") and w != "--":
+            value = o[r.start(1) :]
+            if not value and k < len(toks):
+                value = toks[k][1]
+                k += 1
+            if b.startswith("<<<"):
+                here = " <<< " + value
+        elif command:
+            command.append(w)
+        elif w == "--" and not ended:
+            ended = True
+        elif w.startswith("-") and not ended:
             value = next((j for j, x in enumerate(w[1:], 2) if x in "BbcDEeFIiJLlmOoPpQRSWw"), 0)
-            k += 2 if value == len(w) else 1
-        elif w == "--" or not host:
-            host = host or w != "--"
-            k += 1
+            k += value == len(w)
+        elif not host:
+            host = True
         else:
-            return [" ".join(unquote(x) for _, x in toks[k:])]
-    return []
+            command.append(w)
+    return (" ".join(command) or "bash") + here if host else ""
 
 
 def bodies(toks):
@@ -420,7 +434,7 @@ def bodies(toks):
     if w == "mise":
         return mise_exec(toks)
     if w == "ssh":
-        return ssh_command(toks)
+        return [ssh_command(toks)]
     rest = [unquote(o) for _, o in toks[1:]]
     if w == "eval":
         return [" ".join(rest)]
@@ -797,8 +811,11 @@ function shellRun(toks) {
 }
 
 function feedsShell(toks) {
-  if (toks.some((x) => base(plainWord(x[1])) === "ssh"))
+  const ssh = toks.findIndex((x) => base(plainWord(x[1])) === "ssh")
+  if (ssh >= 0) {
+    if (sshCommand(toks.slice(ssh)) === "bash") return true
     toks = toks.flatMap((x) => (unquote(x[1]).match(/\S+/g) ?? []).map((w) => [w, w]))
+  }
   return toks.some((x, k) => SHELLS.has(base(plainWord(x[1]))) && shellRun(toks.slice(k))[1])
 }
 
@@ -819,24 +836,34 @@ function miseExec(toks) {
   return []
 }
 
-// The command that ssh runs on the other machine.
+// The command that ssh runs on the other machine. Without one, a login shell reads stdin.
 function sshCommand(toks) {
   let host = false
+  let ended = false
+  const command = []
+  let here = ""
   let k = 1
   while (k < toks.length) {
     const [b, o] = toks[k]
+    k += 1
     const r = REDIRECT.exec(b)
     const w = unquote(o)
-    if (r) k += r[1] ? 1 : 2
-    else if (w.startsWith("-") && w !== "--") {
+    if (r) {
+      let value = o.slice(b.length - r[1].length)
+      if (!value && k < toks.length) {
+        value = toks[k][1]
+        k += 1
+      }
+      if (b.startsWith("<<<")) here = " <<< " + value
+    } else if (command.length) command.push(w)
+    else if (w === "--" && !ended) ended = true
+    else if (w.startsWith("-") && !ended) {
       const value = [...w].findIndex((x, j) => j > 0 && "BbcDEeFIiJLlmOoPpQRSWw".includes(x))
-      k += value > 0 && value === [...w].length - 1 ? 2 : 1
-    } else if (w === "--" || !host) {
-      host ||= w !== "--"
-      k += 1
-    } else return [toks.slice(k).map((x) => unquote(x[1])).join(" ")]
+      k += value > 0 && value === [...w].length - 1 ? 1 : 0
+    } else if (!host) host = true
+    else command.push(w)
   }
-  return []
+  return host ? (command.join(" ") || "bash") + here : ""
 }
 
 // The commands that one command runs from its own arguments.
@@ -845,7 +872,7 @@ function bodies(toks) {
   const w = base(first)
   if (SHELLS.has(w)) return shellRun(toks)[0]
   if (w === "mise") return miseExec(toks)
-  if (w === "ssh") return sshCommand(toks)
+  if (w === "ssh") return [sshCommand(toks)]
   const rest = toks.slice(1).map((x) => unquote(x[1]))
   if (w === "eval") return [rest.join(" ")]
   if (w === "trap") return rest.filter((x) => x !== "--").slice(0, 1)
