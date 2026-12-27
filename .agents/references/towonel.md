@@ -125,6 +125,19 @@ exists: that file is raw bytes, the env value is hex, and the node refuses to st
 The old kopiur snapshots of this volume are kept in the `frostlink-kopiur` bucket (their `Snapshot`
 CRs were set to `Retain` before the policy was removed).
 
+## Why its private network is not used
+
+towonel has its own device mesh (<https://towonel.dev/docs/mesh/>). Checked on 2026-12-27 against
+v1.16.0, the team kept Headscale for admin access and for the T3 links:
+
+- It has no subnet routes, and its exit nodes only forward to public addresses. An agent can offer
+  single services, but the mesh cannot replace the UCG Max as the routed way into HME and LAB.
+- The iOS app is not built.
+- Two devices that cannot connect directly need an iroh relay. None runs here, and the documented
+  setup opens new public ports.
+- The hub database has no backup (above). A rebuild would mean adding every device again.
+- Upstream calls towonel alpha. The mesh fix `0e413fe` (peer sessions, exit nodes) came after v1.16.0.
+
 ## Rebuild
 
 A fresh volume means a new hub with no agents. After the towonel pod is Running:

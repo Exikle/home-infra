@@ -239,8 +239,10 @@ server. To list the live devices, run
 `kubectl --context frostlink -n network exec sts/headscale -c app -- headscale nodes list`. The
 node is `tag:frostlink`, the UCG Max is `tag:home-router`, and the rest are the user `exikle`.
 
-The tailnet is for remote admin access (#3082). Public traffic never uses it. The policy
-was rewritten from scratch on 2026-11-14:
+The tailnet is for remote admin access (#3082). Public traffic never uses it. The one app on it is
+T3 Code on Artemis (`t3-artemis.md` § Links to arcana and grimoire). It stays here because grimoire
+leaves home, and `towonel.md` § Why its private network is not used rules out the other path. The
+policy was rewritten from scratch on 2026-11-14:
 
 - Your own devices (`autogroup:member`) reach each other (`autogroup:self`), both routers, HME,
   LAB, the Frostlink node, and the internet through the home exit node. They reach nothing else. A
