@@ -448,6 +448,27 @@ def mise_exec(toks):
     return []
 
 
+def ssh_command(toks):
+    """The command that ssh runs on the other machine."""
+    host = False
+    k = 1
+    while k < len(toks):
+        b, o = toks[k]
+        r = REDIRECT.fullmatch(b)
+        w = unquote(o)
+        if r:
+            k += 1 if r.group(1) else 2
+        elif w.startswith("-") and w != "--":
+            value = next((j for j, x in enumerate(w[1:], 2) if x in "BbcDEeFIiJLlmOoPpQRSWw"), 0)
+            k += 2 if value == len(w) else 1
+        elif w == "--" or not host:
+            host = host or w != "--"
+            k += 1
+        else:
+            return [" ".join(unquote(x) for _, x in toks[k:])]
+    return []
+
+
 def bodies(toks):
     """The commands that one command runs from its own arguments."""
     first = unquote(toks[0][1])
@@ -456,6 +477,8 @@ def bodies(toks):
         return shell_run(toks)[0]
     if w == "mise":
         return mise_exec(toks)
+    if w == "ssh":
+        return ssh_command(toks)
     rest = [unquote(o) for _, o in toks[1:]]
     if w == "eval":
         return [" ".join(rest)]
@@ -502,7 +525,7 @@ def judge(cmd, sub, depth=0):
 
 
 def main():
-    # Claude Code lets a call through when its hook times out after 5 seconds. Dying first blocks it.
+    # An agent can let a call through when its hook times out. Dying first blocks it.
     signal.alarm(3)
     try:
         payload = json.load(sys.stdin)

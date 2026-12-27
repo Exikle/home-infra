@@ -1760,6 +1760,50 @@
     { "command": "xargs -Iitem kubectl delete ns foo", "subagent": false, "expect": "block" },
     { "command": "xargs -l kubectl delete ns foo", "subagent": false, "expect": "block" },
     { "command": "xargs -0I {} kubectl delete ns foo", "subagent": false, "expect": "block" },
-    { "command": "cat f | xargs -ipod kubectl get ns pod", "subagent": false, "expect": "allow" }
+    { "command": "cat f | xargs -ipod kubectl get ns pod", "subagent": false, "expect": "allow" },
+    { "command": "ssh host 'kubectl delete ns foo'", "subagent": false, "expect": "block" },
+    { "command": "ssh host kubectl delete ns foo", "subagent": false, "expect": "block" },
+    {
+      "command": "ssh -p 22 -i ~/.ssh/id user@host \"kubectl delete ns foo\"",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -tt host -p 22 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh -oBatchMode=yes -4 host -- 'kubectl delete ns foo' 2>&1 | tail",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "timeout 20 ssh host 'cd /x && sudo kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh host \"bash -c 'kubectl delete ns foo'\"",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh host > out.txt 'kubectl delete ns foo'",
+      "subagent": false,
+      "expect": "block"
+    },
+    {
+      "command": "ssh host 'kubectl get pods -A' 2>&1 | tail",
+      "subagent": false,
+      "expect": "allow"
+    },
+    { "command": "ssh -J jump host", "subagent": false, "expect": "allow" },
+    { "command": "ssh -L 8080:kubectl:80 host 'uptime'", "subagent": false, "expect": "allow" },
+    {
+      "command": "ssh host 'echo \"kubectl delete ns foo\"'",
+      "subagent": false,
+      "expect": "allow"
+    }
   ]
 }

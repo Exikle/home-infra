@@ -390,6 +390,27 @@ def mise_exec(toks):
     return []
 
 
+def ssh_command(toks):
+    """The command that ssh runs on the other machine."""
+    host = False
+    k = 1
+    while k < len(toks):
+        b, o = toks[k]
+        r = REDIRECT.fullmatch(b)
+        w = unquote(o)
+        if r:
+            k += 1 if r.group(1) else 2
+        elif w.startswith("-") and w != "--":
+            value = next((j for j, x in enumerate(w[1:], 2) if x in "BbcDEeFIiJLlmOoPpQRSWw"), 0)
+            k += 2 if value == len(w) else 1
+        elif w == "--" or not host:
+            host = host or w != "--"
+            k += 1
+        else:
+            return [" ".join(unquote(x) for _, x in toks[k:])]
+    return []
+
+
 def bodies(toks):
     """The commands that one command runs from its own arguments."""
     first = unquote(toks[0][1])
@@ -398,6 +419,8 @@ def bodies(toks):
         return shell_run(toks)[0]
     if w == "mise":
         return mise_exec(toks)
+    if w == "ssh":
+        return ssh_command(toks)
     rest = [unquote(o) for _, o in toks[1:]]
     if w == "eval":
         return [" ".join(rest)]
@@ -444,7 +467,7 @@ def judge(cmd, sub, depth=0):
 
 
 def main():
-    # Claude Code lets a call through when its hook times out after 5 seconds. Dying first blocks it.
+    # An agent can let a call through when its hook times out. Dying first blocks it.
     signal.alarm(3)
     try:
         payload = json.load(sys.stdin)
@@ -796,12 +819,33 @@ function miseExec(toks) {
   return []
 }
 
+// The command that ssh runs on the other machine.
+function sshCommand(toks) {
+  let host = false
+  let k = 1
+  while (k < toks.length) {
+    const [b, o] = toks[k]
+    const r = REDIRECT.exec(b)
+    const w = unquote(o)
+    if (r) k += r[1] ? 1 : 2
+    else if (w.startsWith("-") && w !== "--") {
+      const value = [...w].findIndex((x, j) => j > 0 && "BbcDEeFIiJLlmOoPpQRSWw".includes(x))
+      k += value > 0 && value === [...w].length - 1 ? 2 : 1
+    } else if (w === "--" || !host) {
+      host ||= w !== "--"
+      k += 1
+    } else return [toks.slice(k).map((x) => unquote(x[1])).join(" ")]
+  }
+  return []
+}
+
 // The commands that one command runs from its own arguments.
 function bodies(toks) {
   const first = unquote(toks[0][1])
   const w = base(first)
   if (SHELLS.has(w)) return shellRun(toks)[0]
   if (w === "mise") return miseExec(toks)
+  if (w === "ssh") return sshCommand(toks)
   const rest = toks.slice(1).map((x) => unquote(x[1]))
   if (w === "eval") return [rest.join(" ")]
   if (w === "trap") return rest.filter((x) => x !== "--").slice(0, 1)
