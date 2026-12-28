@@ -50,7 +50,8 @@ fi
 printf 'Repository refs match (%s repositories)\n' "$(grep -c '^repo ' "$tmp/target-refs")"
 
 stat "$state/data/packages/." >/dev/null
-findmnt -n -t nfs,nfs4 -M "$state/data/packages" -o SOURCE | grep -Fxq '10.10.99.100:/mnt/atlas/forgejo-packages'
+package_source=$(findmnt -n -t nfs,nfs4 -M "$state/data/packages" -o SOURCE)
+grep -Fxq '10.10.99.100:/mnt/atlas/forgejo-packages' <<< "$package_source"
 "${transport[@]}" "$src" "$(declare -f package_files); package_files" > "$tmp/source-packages"
 package_files > "$tmp/target-packages"
 diff -u --label 'CT 105 package files and sizes' --label 'Atlas package files and sizes' "$tmp/source-packages" "$tmp/target-packages"
