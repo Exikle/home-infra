@@ -13,13 +13,13 @@ runner.
 
 ## Where the workflows live
 
-| Piece                               | Where                                                                    |
-| ----------------------------------- | ------------------------------------------------------------------------ |
-| The jobs themselves                 | `nightport/forgejo-workflows`, `.forgejo/workflows/*.yaml` (reusable)    |
-| The callers (triggers, concurrency) | each repo's `.forgejo/workflows/`, pinned to a forgejo-workflows commit  |
-| The job image                       | `ci-toolbox` in `nightport/containers` (`apps/ci-toolbox/`)              |
-| The runner, its labels and podspecs | `kube/clusters/artemis/apps/forgejo/forgejo-runner/app/helmrelease.yaml` |
-| The remote image builder            | `kube/clusters/artemis/apps/forgejo/buildkit/`                           |
+| Piece                               | Where                                                                   |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| The jobs themselves                 | `nightport/forgejo-workflows`, `.forgejo/workflows/*.yaml` (reusable)   |
+| The callers (triggers, concurrency) | each repo's `.forgejo/workflows/`, pinned to a forgejo-workflows commit |
+| The job image                       | `ci-toolbox` in `nightport/containers` (`apps/ci-toolbox/`)             |
+| The runner, its labels and podspecs | `kube/clusters/artemis/apps/forgejo/forgejo-runner/app/resources/`      |
+| The remote image builder            | `kube/clusters/artemis/apps/forgejo/buildkit/`                          |
 
 A change to a shared workflow reaches a repo only when the pin of that repo moves. A pin is a
 commit sha. Renovate moves pins through the `forgejo-workflows` manager in `nightport/renovate-config`.
@@ -41,15 +41,24 @@ deploys it.
 as a native sidecar. Every job is its own pod in `forgejo`. The pod is built from the podspec that
 the label of the job names.
 
-| Label                                      | Podspec                | Use                                                                          |
-| ------------------------------------------ | ---------------------- | ---------------------------------------------------------------------------- |
-| `ubuntu-latest`, `ubuntu-24.04`, `default` | `podspec-default`      | Everything that needs no special mounts                                      |
-| `ubuntu-latest-2cpu`                       | `podspec-default-2cpu` | The same pod with a CPU request of 2, for a test job that times out on 1 CPU |
-| `buildkit`                                 | `podspec-buildkit`     | Image builds. It mounts the buildkitd client cert                            |
-| `docker`, `multiarch`                      | `podspec-dind`         | A privileged dind sidecar, for workflows that need dockerd                   |
-| `talos`                                    | `podspec-talos`        | talosctl jobs. It mounts a Talos API service account                         |
-| `cluster-release` (own runner, capacity 1) | `podspec-release`      | The `oci-push` jobs that publish a cluster artifact. No actions cache        |
-| `gate` (own runner, capacity 2)            | `podspec-gate`         | Tiny jobs that only call the API or git (50m CPU). No actions cache          |
+| Label                                      | Podspec                | Use                                                                   |
+| ------------------------------------------ | ---------------------- | --------------------------------------------------------------------- |
+| `ubuntu-latest`, `ubuntu-24.04`, `default` | `podspec-default`      | Everything that needs no special mounts. CPU limit of 2               |
+| `ubuntu-latest-2cpu`                       | `podspec-default-2cpu` | For a slow test job: a CPU request of 2 and no CPU limit              |
+| `buildkit`                                 | `podspec-buildkit`     | Image builds. It mounts the buildkitd client cert                     |
+| `docker`, `multiarch`                      | `podspec-dind`         | A privileged dind sidecar, for workflows that need dockerd            |
+| `talos`                                    | `podspec-talos`        | talosctl jobs. It mounts a Talos API service account                  |
+| `cluster-release` (own runner, capacity 1) | `podspec-release`      | The `oci-push` jobs that publish a cluster artifact. No actions cache |
+| `gate` (own runner, capacity 2)            | `podspec-gate`         | Tiny jobs that only call the API or git (50m CPU). No actions cache   |
+
+The CPU limit on `podspec-default` limits how much CPU one job can take. CI load on a full node made
+Homebridge miss its liveness probes and restart (2026-12-28). Several jobs together can still fill a
+node. `podspec-default-2cpu` has no CPU limit on purpose, so use it only for a job that needs more
+than 2 cores.
+
+Reloader ignores `forgejo-runner-configmap`, because a restart of the runner cancels jobs that do
+not finish within 3 minutes. The plugin reads the podspec for each new job, so a podspec change needs no
+restart. After a change to `runner.yaml`, restart the runner by hand when no jobs run.
 
 Keep the runner and the plugin on the same major version. The plugin protocol changed between 12.x
 and 13.x, and a mismatched pair does not run jobs. Renovate does not group the two images. So when
@@ -77,7 +86,7 @@ The plugin has these behaviours, which the chart does not make clear:
   `@actions/cache` picks v1 on its own off github.com.
 - The memory limit of the plugin sidecar is raised to 512Mi. Upstream reports that the 128Mi of the
   chart runs out of memory at capacity 3. This runner runs at a higher capacity. To read it, run
-  `grep capacity: kube/clusters/artemis/apps/forgejo/forgejo-runner/app/helmrelease.yaml`.
+  `grep capacity: kube/clusters/artemis/apps/forgejo/forgejo-runner/app/resources/runner.yaml`.
 
 ---
 

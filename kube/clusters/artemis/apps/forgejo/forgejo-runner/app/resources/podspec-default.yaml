@@ -16,6 +16,7 @@ containers:
     name: main
     resources:
       limits:
+        cpu: "2"
         memory: 4Gi
       requests:
         cpu: "1"

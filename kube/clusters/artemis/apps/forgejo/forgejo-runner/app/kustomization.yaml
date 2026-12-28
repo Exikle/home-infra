@@ -21,6 +21,9 @@ configMapGenerator:
       - podspec-dind.yaml=./resources/podspec-dind.yaml
       - podspec-talos.yaml=./resources/podspec-talos.yaml
       - runner.yaml=./resources/runner.yaml
+    options:
+      annotations:
+        reloader.stakater.com/ignore: "true"
 generatorOptions:
   disableNameSuffixHash: true
   annotations:
