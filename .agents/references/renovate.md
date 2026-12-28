@@ -476,6 +476,36 @@ see the hold.
 does not override the other. A major update to a held package gets both the `⛔ Major` note and the
 note of the hold.
 
+### Hold a PR that is already open
+
+Do not rely on a `⛔` line typed into the PR body. Renovate compares the whole body with its own text
+and can remove the line on its next run. On #4102 it was gone in under an hour.
+
+Three things can merge an open Renovate PR: Forgejo's scheduled merge, Renovate itself, and the
+dispatcher. To stop all three:
+
+1. Cancel the scheduled merge. Forgejo does not read the body, and Renovate never cancels a merge
+   that it armed, not even when `automerge` becomes `false`. A 404 means that none was armed.
+
+    ```bash
+    fjo api -X DELETE repos/Exikle/home-infra/pulls/<PR_NUMBER>/merge
+    ```
+
+2. Add a rule in `.renovate/apps/<app>.json5` with `automerge: false` and a `prBodyNotes` entry that
+   starts with `> ⛔ **Do not automerge.**`. List the file in the `extends` of `.renovaterc.json5`,
+   and land it on `main`. `.renovate/apps/t3-artemis.json5` is an example. `automerge: false` stops
+   Renovate. The note stops the dispatcher, and Renovate puts it back each time it writes the body.
+3. After the next Renovate run, make sure that the note is in the PR body. Until then, Renovate or
+   the dispatcher can still merge a green PR. Renovate does not write the note on a PR that has the
+   `stop-updating` label or commits from someone else. Remove the label, or tick the rebase box,
+   which discards those commits.
+
+The rule holds every later update of that package too. Remove it when the hold ends. A PR that
+Renovate opens while the rule is on `main` is never armed, so it needs no step 1.
+
+The `stop-updating` label of Renovate is not enough. It stops Renovate's own edits and merges, but
+not the scheduled merge.
+
 ### The verdict line
 
 Renovate compiles `prHeader` against the branch configuration. So it picks its colour by
