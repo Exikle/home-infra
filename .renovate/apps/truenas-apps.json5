@@ -17,7 +17,7 @@
       matchDatasources: ["docker"],
       automerge: false,
       prBodyNotes: [
-        "> ⚠️ **Changes real hardware.** Run `tofu apply` in `terraform/stacks/truenas` after the merge.",
+        "> ⛔ **Merge by hand.** Nothing changes on atlas until you run `tofu apply` in `terraform/stacks/truenas` after the merge.",
       ],
       addLabels: ["area/infra"],
     },

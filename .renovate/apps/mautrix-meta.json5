@@ -27,6 +27,9 @@
       ],
       matchUpdateTypes: ["minor"],
       automerge: false,
+      prBodyNotes: [
+        "> ⛔ **Do not automerge.** Read the release notes for this monthly Instagram bridge update first.",
+      ],
     },
   ],
 }

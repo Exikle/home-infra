@@ -6,7 +6,11 @@
       matchFileNames: ["kube/clusters/frostlink/**"],
       matchDatasources: ["docker"],
       matchUpdateTypes: ["digest"],
+      matchPackageNames: ["!/home-operations/"],
       automerge: false,
+      prBodyNotes: [
+        "> ⛔ **Do not automerge.** This Frostlink image is not on the trusted list. Check what changed first.",
+      ],
     },
     {
       description: "Frostlink: auto-merge trusted container digests",
