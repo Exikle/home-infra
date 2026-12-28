@@ -35,7 +35,8 @@ A request to a lane goes to its first model that is working.
 - Each real model in `resourceset.yaml` has a health rule: a 429 (limit hit) or a 5xx takes it
   out of use for 5 minutes, and longer each time it happens again.
 - The retry rule in `agentgatewaypolicy.yaml` sends the failed request again, so it reaches the
-  next model with no error to the client.
+  next model with no error to the client. The exception is when CLIProxyAPI itself is down: the
+  client can get a 503 for each CLIProxyAPI model in the lane first.
 - A live test on 2026-12-07 forced the first model to fail. The same request was answered by the
   backup, streamed and not streamed.
 - A 400 (for example a prompt longer than the model's context) is not retried on the next
