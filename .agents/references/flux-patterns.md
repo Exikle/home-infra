@@ -273,7 +273,7 @@ value. A field only the app sets survives. So an app cannot override a default f
 the build. Only fields the patch does not touch are real per-app settings. The ones in use today:
 
 - `miroir` `upgrade.timeout: 20m` and `rollback.timeout: 20m`: the agent DaemonSet rolls one pod
-  at a time, and seven nodes do not finish inside Helm's default 5m. A rollback does not use the
+  at a time, and six nodes do not finish inside Helm's default 5m. A rollback does not use the
   upgrade timeout, so it needs its own.
 - Frostlink `gatus-sidecar` `upgrade.force: true`: its `Recreate` strategy needs a forced
   upgrade (#25).
