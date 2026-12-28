@@ -1,0 +1,138 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: abiotic
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.1
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  timeout: 20m
+  values:
+    defaultPodOptions:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+    controllers:
+      abiotic:
+        type: statefulset
+        annotations:
+          reloader.stakater.com/auto: "true"
+        statefulset:
+          podManagementPolicy: Parallel
+          volumeClaimTemplates:
+            - name: config
+              accessMode: ReadWriteOnce
+              advancedMounts:
+                app:
+                  - path: /server/AbioticFactor/Saved
+              dataSourceRef:
+                apiGroup: kopiur.home-operations.com
+                kind: Restore
+                name: "{{ .Release.Name }}"
+              size: 5Gi
+              storageClass: miroir
+        initContainers:
+          init-server:
+            image: &image
+              repository: ghcr.io/pleut/abiotic-factor-linux-docker
+              tag: latest@sha256:bfcfc96c7f02336390afee8662b38ed430bb56f601df72fa8f27a48d4d2ea3f1
+            command: ["/bin/mkdir", "-p", "/server/AbioticFactor/Saved", "/server/home"]
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
+              readOnlyRootFilesystem: true
+        containers:
+          app:
+            image: *image
+            env:
+              HOME: /server/home
+              MaxServerPlayers: "10"
+              Port: &gamePort 7777
+              QueryPort: &queryPort 27015
+              ServerPassword:
+                valueFrom:
+                  secretKeyRef:
+                    name: abiotic
+                    key: SERVER_PASSWORD
+              SteamServerName: abiotic.dcunha.io
+              WorldSaveName: Cascade
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["/bin/grep", "-q", ":1E61 ", "/proc/net/udp"]
+                  periodSeconds: 30
+                  failureThreshold: 5
+              readiness: *probe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["/bin/grep", "-q", ":1E61 ", "/proc/net/udp"]
+                  periodSeconds: 10
+                  failureThreshold: 110
+            resources:
+              requests:
+                cpu: 500m
+                memory: 4Gi
+              limits:
+                memory: 12Gi
+            securityContext: *securityContext
+    externalSecrets:
+      env:
+        dataFrom:
+          - extract:
+              key: abiotic
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          name: abiotic
+          template:
+            data:
+              SERVER_PASSWORD: "{{ if not .SERVER_PASSWORD }}{{ index (list) 0 }}{{ end }}{{ .SERVER_PASSWORD }}"
+    persistence:
+      server:
+        type: emptyDir
+        globalMounts:
+          - path: /server
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          external-dns.kubernetes.io/hostname: abiotic.dcunha.io
+          lbipam.cilium.io/ips: 10.10.99.92
+        forceRename: "{{ .Release.Name }}"
+        ports:
+          game:
+            port: *gamePort
+            protocol: UDP
+          query:
+            port: *queryPort
+            protocol: UDP

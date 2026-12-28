@@ -124,7 +124,7 @@ The frostlink hub issues the token. Run this from a session that has access to f
 mise run --yes //kube/clusters/frostlink:towonel-invite artemis --tcp-ports 15001
 ```
 
-The task and the port grant are in `towonel.md` § Operating, which wins.
+The task is in `towonel.md` § Operating, which wins.
 
 The `token` (`tt_inv_2_…`) in the response is the only secret. It contains the hub identity, so the
 agent needs no hub URL. To revoke it, call `DELETE /v1/invites/{invite_id}`.
@@ -163,7 +163,8 @@ one agent. So an OOM now drops every public Artemis connection.
 
 ## Other TCP and UDP services
 
-`TOWONEL_AGENT_TCP_SERVICES` holds only `artemis-backhaul`. `minecraft` (25565/tcp) and `eco`
+`TOWONEL_AGENT_TCP_SERVICES` holds only `artemis-backhaul`. `TOWONEL_AGENT_UDP_SERVICES` holds the
+game (7777) and query (27015) ports of `arcade/abiotic`. `minecraft` (25565/tcp) and `eco`
 (3000/udp) were removed with their apps. To add a service, use this entry shape:
 
 `{"name":"<name>","origin":"<service>.<namespace>.svc.cluster.local:<port>","listen_port":<port>}`
@@ -174,8 +175,8 @@ UDP entries also take `idle_timeout_secs`, and they go in `TOWONEL_AGENT_UDP_SER
   directly.
 - The edge binds the host port only while an agent session exists. So if the agent is down, a port
   test proves nothing.
-- The invite must grant the port (`towonel.md` § Operating). The OCI security list on frostlink
-  must also allow it.
+- The invite does not grant ports (`towonel.md` § Operating). The OCI security list on frostlink
+  must allow the port.
 
 ## Jellyfin — the video path
 

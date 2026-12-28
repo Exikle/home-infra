@@ -49,6 +49,11 @@ spec:
                 [
                   {"name":"artemis-backhaul","origin":"edge-gateway.network.svc.cluster.local:443","listen_port":15001}
                 ]
+              TOWONEL_AGENT_UDP_SERVICES: |
+                [
+                  {"name":"abiotic","origin":"abiotic.arcade.svc.cluster.local:7777","listen_port":7777,"idle_timeout_secs":300},
+                  {"name":"abiotic-query","origin":"abiotic.arcade.svc.cluster.local:27015","listen_port":27015}
+                ]
               TOWONEL_INVITE_TOKEN:
                 valueFrom:
                   secretKeyRef:
@@ -87,7 +92,7 @@ spec:
                 cpu: 50m
                 memory: 128Mi
               limits:
-                memory: 512Mi
+                memory: 2Gi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true

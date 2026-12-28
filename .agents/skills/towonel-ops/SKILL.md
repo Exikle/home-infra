@@ -54,8 +54,8 @@ Run `mise run --yes //kube/clusters/frostlink:towonel-invite <agent> [--hostname
 The task asks first, so it needs `--yes`.
 
 The task reads the operator API key from `/data/operator.key` into memory. It never prints the key
-or writes it to disk. The grants that each agent needs, and why a missing port grant fails with no
-error, are in `towonel.md` § Operating.
+or writes it to disk. What the invite carries, and what happens when the hub rejects a service, are
+in `towonel.md` § Operating.
 
 The returned `tt_inv_2_<token>` is the only secret that the agent needs. Store it in 1Password, and
 pass it as `TOWONEL_INVITE_TOKEN`. Never commit it, and never paste it into a transcript.

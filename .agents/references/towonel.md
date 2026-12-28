@@ -180,8 +180,11 @@ The UDP 51820 rule on OCI: `oci-networking.md` § Oracle Cloud VCN, which wins.
 
 ### Dynamic — bound per agent service
 
-The edge binds one port for each agent TCP or UDP service while a session exists. Today that is
-`15001/tcp` for `artemis-backhaul`. This port is _not_ open on the OCI security list. Only the
+The edge binds one port for each agent TCP or UDP service while a session exists. `7777/udp` and
+`27015/udp` serve `arcade/abiotic` and are open on the OCI security list.
+`TOWONEL_EDGE_MAX_UDP_SESSIONS_PER_LISTENER` caps the sessions of each UDP port, because a flood can
+use up the memory of the shared Artemis agent. `15001/tcp` serves `artemis-backhaul`. This port is
+_not_ open on the OCI security list. Only the
 Frostlink pod reaches it, in-cluster (the `towonel` Service, `home-backhaul`). These listeners are
 not in `kubectl get ds -n towonel towonel -o yaml --context frostlink`. The edge logs them:
 
@@ -190,7 +193,7 @@ edge tcp listener bound   port=15001 service=artemis-backhaul
 ```
 
 The listeners exist only while the agent session exists. So if the agent is down, a probe of the
-port proves nothing. The invite must grant the port (§ Operating).
+port proves nothing. The invite does not grant ports (§ Operating).
 
 ## Monitoring
 
@@ -232,11 +235,10 @@ a `tt_inv_2_<token>` string:
 mise run --yes //kube/clusters/frostlink:towonel-invite <agent> [--hostnames '<host>,*.<host>'] [--tcp-ports <port>,...]
 ```
 
-The invite carries the port grants and the hostname claims. Both flags are optional. The Artemis
-agent claims no hostnames. It publishes one TCP service (`artemis-backhaul`, port 15001, in its
-`towonel-agent/app/helmrelease.yaml`). So its invite needs only `--tcp-ports 15001`. If an agent
-service has no matching grant, the edge does not bind the listener, and neither side logs an
-error.
+The invite carries the hostname claims, not port grants. In v1.16.0 the hub ignores `--tcp-ports`,
+and an agent can claim any free port from 1024 up. The Artemis agent claims no hostnames. Its TCP
+and UDP services are in its `towonel-agent/app/helmrelease.yaml`. If the hub rejects a service, the
+agent setup fails and retries. The whole tunnel is then down, but the pod stays Ready.
 
 ## Gotchas
 

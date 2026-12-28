@@ -32,6 +32,7 @@ spec:
               TOWONEL_HUB_PUBLIC_URL: https://hub.frostlink.dev
               TOWONEL_EDGE_ADVERTISED_ADDRESSES: edge.frostlink.dev:443
               TOWONEL_EDGE_IROH_PORT: "51820"
+              TOWONEL_EDGE_MAX_UDP_SESSIONS_PER_LISTENER: "128"
               TOWONEL_HUB_DB_DRIVER: sqlite
             probes:
               liveness:

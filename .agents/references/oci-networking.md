@@ -152,7 +152,7 @@ The Cloudflare Tunnel is gone. Public traffic reaches the node directly, and Env
 - Envoy serves the Frostlink apps with their own HTTPRoutes.
 - Home (Artemis) apps go over a private path. `towonel/home-backhaul` has the Services
   `artemis-backhaul` and `artemis-backhaul-apex`. Both point at the towonel pod on `:15001`. The
-  Artemis agent publishes one TCP service, `artemis-backhaul`, on edge port 15001. It lands on the
+  Artemis agent publishes `artemis-backhaul` on TCP edge port 15001. It lands on the
   Artemis `edge-gateway.network.svc.cluster.local:443`. The HTTPRoutes `*.dcunha.io` and
   `dcunha.io` send traffic there.
 - Re-encryption: BackendTLSPolicies check the Artemis certificate. The SNI is `edge.dcunha.io`. The
@@ -176,6 +176,8 @@ These facts were compared against the OCI console.
       an ephemeral port.
     - `51820/udp`: towonel iroh QUIC, where agents connect. If the UDP half is missing, the
       failure is silent.
+    - `7777/udp` and `27015/udp`: the Abiotic Factor game and query ports, through the towonel edge
+      (`towonel-agent.md` § Other TCP and UDP services).
     - `50000/tcp`: the Talos API. On day 2, `talosconfig` points at `10.0.0.203` over the site
       link. This public rule is the break-glass path when the tailnet is down. It is also the only
       way in during a rebuild (`oci-rebuild.md` § Rebuild order). If you close it, you remove
