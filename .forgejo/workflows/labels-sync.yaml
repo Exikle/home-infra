@@ -18,5 +18,5 @@ concurrency:
 
 jobs:
   sync:
-    uses: nightport/forgejo-workflows/.forgejo/workflows/labels-sync.yaml@0e74267df6536dc2241fb91027776099321c094e
+    uses: nightport/forgejo-workflows/.forgejo/workflows/labels-sync.yaml@7c5ab75f4c41e3f188ba0b9cf86bdab255a897ef
     secrets: inherit # zizmor: ignore[secrets-inherit]
