@@ -43,6 +43,34 @@ To remove one repo, save any unlanded diffs, then run `t3 project remove --force
 
 The worker cannot push finished work. In its worktree, run `git add -N .`, then `git diff --binary <base>`, where `<base>` is the commit it started from. This includes new files and commits. Apply the patch in a worktree on arcana, then review, test and land it there. Tested on 2026-12-26 with one uncommitted docs edit: the file matched on both machines.
 
+## Update the worker
+
+A new image, chart or pod setting can restart the worker, which stops its chats and can change its databases. Work from `kube/clusters/artemis` in a worktree, on arcana.
+
+1. Before any merge under `apps/t3-artemis` in `nightport/containers`, keep the live image. The merge reuses the version tag, and the registry drops a digest with no other version tag. Save a copy with `mise exec -- crane pull --format=oci git.dcunha.io/nightport/t3-artemis@<live digest> <new empty folder>`. If you have a login that can write packages, also give the digest its own tag with `crane tag`; arcana's default login cannot.
+2. Prove the published image with `prove.sh` and pin its digest.
+3. Check that no chat is active on Artemis: `t3_thread_list` with its `environmentId`, `allProjects: true`, `includeSubagents: true` and statuses `preparing`, `queued`, `starting`, `running` and `waiting` must give `total: 0`.
+4. Take a snapshot that retention cannot remove: `mise exec -- kopiur --context artemis snapshot now -n cortex --policy t3-artemis --name <name> --pin --wait`. It must end `Succeeded`. Repeat step 3.
+5. Run `mise run //kube/clusters/artemis:test-ks cortex t3-artemis`. Add `t3-artemis-tailnet` if its files changed.
+6. Check the running digest, `opencode --version`, the environment ID, the plugins in `opencode.log`, both links, one new chat turn and one turn in an old chat.
+7. Commit, then run `mise run --yes //:land <branch> artemis:cortex/t3-artemis`, naming every Kustomization you tested. This resumes them. If you went back before landing, there is nothing to commit: undo every edit, then run `mise run //kube/clusters/artemis:resume-ks cortex <name>` once for each Kustomization you tested, including `t3-artemis-tailnet`.
+
+### Go back
+
+First check that the old digest still pulls: if it cannot start, Helm can put the new image back. If it is gone, push the saved copy first with `crane push <folder> <image>:<new unused tag>`, never a version tag. Check that it prints the old digest. This needs a login that can write packages.
+
+If the worker is down, step 3 cannot run. Skip it, and expect any active chats to be lost.
+
+If the databases are fine and the old version can open them, put the old digest, chart version and settings back and repeat steps 3 to 7.
+
+If a database is damaged, or the old version cannot open it, do not use `restore-pvc`: it resumes Flux before the old digest is back. These steps remove everything written since the snapshot, including unlanded work, and nobody has rehearsed them:
+
+1. Repeat step 3 above. Run `mise run //kube/clusters/artemis:suspend-ks cortex t3-artemis` and `mise exec -- flux --context artemis suspend helmrelease t3-artemis -n cortex`. Wait until `mise exec -- kubectl --context artemis -n cortex get helmrelease t3-artemis -o jsonpath='{.spec.suspend} {.metadata.generation} {.status.observedGeneration}'` shows `true` and two equal numbers: suspending does not stop a running upgrade. Do not wait for `Reconciling` to clear; it can stay `True` while suspended.
+2. Run `mise run --yes //kube/clusters/artemis:scale-workload cortex deploy/t3-artemis 0` and wait until the pod is gone.
+3. Pin a snapshot of the damaged volume under a new name, as in step 4 above. Check that there is still no pod.
+4. Run `mise exec -- kopiur --context artemis restore -n cortex --from-snapshot <good snapshot> --to-pvc t3-artemis --enable-file-deletion --credential-projection --wait`. `<good snapshot>` is the one taken before the update, not the one from step 3. Stop if it fails.
+5. Put the old digest, chart version and settings back and run `mise run //kube/clusters/artemis:apply-ks cortex t3-artemis`. Then run `mise exec -- flux --context artemis resume helmrelease t3-artemis -n cortex`, scale to 1, and repeat steps 6 and 7 above.
+
 ## Links to arcana and grimoire
 
 Agents here can hand work to T3 Code on arcana and grimoire with full access. A hostile process in the worker could therefore act as the owner on both machines.
