@@ -29,7 +29,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/nightport/forgejo-mcp
-              tag: 0.4.0@sha256:cd0f2e1c1cf2ca8674bdd5a62ff885c69f640723f79845fc23ffeb7758e81bcd
+              tag: 0.4.0@sha256:77d075291da73cb466896860533d603b7a990b672229f20b77b7e924c7f87500
             env:
               FORGEJO_DISABLED_AREAS: actions,organizations,packages,repo-settings
               FORGEJO_URL: https://git.dcunha.io

@@ -29,7 +29,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/nightport/forgesync
-              tag: 0.0.6@sha256:a0ae15499e92ca5da25a267fe639e969f673f971f1de7c4985739fcd0324b86e
+              tag: 0.0.6@sha256:608f6aa4a96c092da50a54f54f9ad14eb8560ad149b7b19b8c4106c5fca89508
             args:
               - run
             env:
