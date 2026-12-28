@@ -59,7 +59,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/nightport/homebridge
-              tag: 5.31.0@sha256:60bb76c969ed6945e0498cb224986c2b0681cc35b779e3e26b00059a94c47438
+              tag: 5.31.0@sha256:f17875dc6c2d7ffa1092575983c0b982c7c1169087568e46de2d054762dfeb39
             env:
               HOMEBRIDGE_WEBPORT: &port 8581
             probes:
@@ -72,9 +72,19 @@ spec:
                     port: *port
                   initialDelaySeconds: 0
                   periodSeconds: 10
-                  timeoutSeconds: 1
+                  timeoutSeconds: 5
                   failureThreshold: 3
               readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 30
             resources:
               requests:
                 cpu: 10m
