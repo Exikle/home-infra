@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Test the post-push resume block offline with `python3 scripts/test-land.py`."""
+"""Test the signature check and the post-push resume block offline with `python3 scripts/test-land.py`."""
 
 from pathlib import Path
+import os
 import subprocess
+import tempfile
 import unittest
 
 
@@ -10,6 +12,7 @@ LAND = (Path(__file__).resolve().parents[1] / ".mise/tasks/land.sh").read_text()
 KC = next(line for line in LAND.splitlines() if line.startswith("kc()"))
 CARRIES = LAND[LAND.index("is_target() {"):LAND.index('\nclusters="$(')]
 PRECHECK = LAND[LAND.index("# A paused parent"):LAND.index("\ngit_main fetch origin\n")]
+SIGNED = LAND[LAND.index("# The rebase above"):LAND.index('\nsha="$(git_main')]
 RESUME_START = "# Resume the tested Kustomizations."
 RESUME = LAND[LAND.index(RESUME_START):LAND.index('\ncd "$main"')]
 
@@ -252,6 +255,69 @@ class LandResumeTests(unittest.TestCase):
             "mise run //kube/clusters/artemis:resume-ks apps demo-config",
         ])
         self.assertIn("Check whether it is still suspended", result.stderr)
+
+
+# Add an unsigned commit to the branch during the pull, after the check has passed.
+GIT_STUB = r"""
+git_main() {
+    case "$1" in
+        pull) git -C "$main" update-ref "refs/heads/$usage_branch" \
+            "$(git -C "$main" commit-tree -p "$usage_branch" -m late "$usage_branch^{tree}")" ;;
+        push) echo pushed ;;
+        *) git -C "$main" "$@" ;;
+    esac
+}
+"""
+
+
+class LandSignatureTests(unittest.TestCase):
+    def test_check_runs_after_the_rebase(self):
+        self.assertLess(LAND.index('git -C "$dir" rebase origin/main'), LAND.index(SIGNED))
+
+    def test_only_good_signatures_reach_the_push(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+
+            def run(*args):
+                subprocess.run(args, cwd=tmp, env=env, check=True, capture_output=True, timeout=10)
+
+            def read(ref):
+                return subprocess.check_output(["git", "rev-parse", ref], cwd=tmp, env=env, text=True).strip()
+
+            for key in ("known", "other"):
+                run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", f"{tmp}/{key}")
+            Path(tmp, "signers").write_text("me@example.com " + Path(tmp, "known.pub").read_text())
+            run("git", "init", "-q", "-b", "main")
+            for name, value in (("user.name", "Me"), ("user.email", "me@example.com"), ("gpg.format", "ssh"),
+                                ("gpg.ssh.allowedSignersFile", f"{tmp}/signers")):
+                run("git", "config", name, value)
+            run("git", "commit", "-q", "--allow-empty", "-m", "base")
+            run("git", "update-ref", "refs/remotes/origin/main", "main")
+            good, other, none = f"-S{tmp}/known", f"-S{tmp}/other", "--no-gpg-sign"
+
+            def check(branch):
+                run("git", "checkout", "-q", "--no-track", "-B", "main", "origin/main")
+                script = "\n".join((f"main={tmp} dir={tmp} usage_branch={branch}", GIT_STUB,
+                                    'mise() { printf "%s\\n" "$*" >&2; return 1; }', SIGNED))
+                return subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env,
+                                      capture_output=True, text=True, timeout=10)
+
+            for number, (signs, code) in enumerate((((good,), 0), ((good, good), 0), ((none,), 1), ((other,), 1),
+                                                    ((none, good), 1), ((good, none), 1))):
+                with self.subTest(signs=signs):
+                    run("git", "checkout", "-q", "--no-track", "-b", f"fix/{number}", "origin/main")
+                    for sign in signs:
+                        run("git", "commit", "-q", "--allow-empty", sign, "-m", "change")
+                    tested, base = read("HEAD"), read("origin/main")
+                    result = check(f"fix/{number}")
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    self.assertEqual("pushed" in result.stdout.splitlines(), code == 0)
+                    self.assertEqual("nothing was pushed" in result.stderr, code == 1)
+                    self.assertEqual(f"--gpg-sign {base} " in result.stderr, code == 1)
+                    self.assertEqual(read("main"), base if code else tested)
+            result = check("fix/missing")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("pushed", result.stdout)
 
 
 if __name__ == "__main__":

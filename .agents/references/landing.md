@@ -67,6 +67,7 @@ Commit in the worktree. Then land the commit on `main` through the main checkout
 ```bash
 git -C <worktree> fetch origin
 git -C <worktree> rebase origin/main          # only if main moved; re-test if it did
+git -C <worktree> log --format='%G? %h %s' origin/main..HEAD  # every line must start with G
 git -C <main> status --short --branch         # must be on main, clean
 git -C <main> pull --ff-only
 git -C <main> merge --ff-only <type>/<slug>

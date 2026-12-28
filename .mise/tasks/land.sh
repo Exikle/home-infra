@@ -68,9 +68,18 @@ if [[ "$base" != "$(git_main rev-parse origin/main)" ]]; then
     git -C "$dir" rebase origin/main || { git -C "$dir" rebase --abort; mise run //:log fatal "Rebase failed, resolve it by hand" branch "$usage_branch"; }
 fi
 
+# The rebase above re-signs commits, so check after it.
+head="$(git_main rev-parse "$usage_branch")"
+signatures="$(git_main log --format='%G? %h %s' "origin/main..$head")"
+unsigned="$(grep -v '^G ' <<<"$signatures" || true)"
+if [[ -n "$unsigned" ]]; then
+    printf '%s\n' "$unsigned"
+    mise run //:log fatal "Commits without a good signature, nothing was pushed. Unlock 1Password, then run git rebase --force-rebase --gpg-sign $(git_main merge-base "$head" origin/main) in the worktree" dir "$dir"
+fi
+
 git_main pull --ff-only
 before="$(git_main rev-parse HEAD)"
-git_main merge --ff-only "$usage_branch"
+git_main merge --ff-only "$head"
 git_main push origin main
 sha="$(git_main rev-parse HEAD)"
 mise run //:log info "Pushed" sha "$sha"
