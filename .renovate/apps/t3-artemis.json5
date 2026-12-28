@@ -1,0 +1,14 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "Never automerge the t3-artemis worker: a new image restarts it and stops any chat running there",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["git.dcunha.io/nightport/t3-artemis"],
+      automerge: false,
+      prBodyNotes: [
+        "> ⛔ **Do not automerge.** Snapshot the `t3-artemis` volume first, and merge only with no active chats on Artemis.",
+      ],
+    },
+  ],
+}
