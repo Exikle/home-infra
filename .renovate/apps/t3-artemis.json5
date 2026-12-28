@@ -10,5 +10,14 @@
         "> ⛔ **Do not automerge.** Snapshot the `t3-artemis` volume first, and merge only with no active chats on Artemis.",
       ],
     },
+    {
+      description: "Never automerge Tailscale: only the t3-artemis pods use it, and an update restarts the worker and its tailnet link",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/tailscale/tailscale"],
+      automerge: false,
+      prBodyNotes: [
+        "> ⛔ **Do not automerge.** This restarts the Artemis worker and its tailnet link, so merge only with no active chats on Artemis. Check the release notes for security fixes and merge those promptly.",
+      ],
+    },
   ],
 }
