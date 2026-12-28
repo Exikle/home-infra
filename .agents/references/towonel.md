@@ -180,10 +180,9 @@ The UDP 51820 rule on OCI: `oci-networking.md` § Oracle Cloud VCN, which wins.
 
 ### Dynamic — bound per agent service
 
-The edge binds one port for each agent TCP or UDP service while a session exists. `7777/udp` and
-`27015/udp` serve `arcade/abiotic` and are open on the OCI security list.
-`TOWONEL_EDGE_MAX_UDP_SESSIONS_PER_LISTENER` caps the sessions of each UDP port, because a flood can
-use up the memory of the shared Artemis agent. `15001/tcp` serves `artemis-backhaul`. This port is
+The edge binds one port for each agent TCP or UDP service while a session exists. No UDP service
+is published today. `TOWONEL_EDGE_MAX_UDP_SESSIONS_PER_LISTENER` caps the sessions of each UDP
+port, because a flood can use up the memory of the shared Artemis agent. `15001/tcp` serves `artemis-backhaul`. This port is
 _not_ open on the OCI security list. Only the
 Frostlink pod reaches it, in-cluster (the `towonel` Service, `home-backhaul`). These listeners are
 not in `kubectl get ds -n towonel towonel -o yaml --context frostlink`. The edge logs them:

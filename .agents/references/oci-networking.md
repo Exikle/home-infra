@@ -176,8 +176,7 @@ These facts were compared against the OCI console.
       an ephemeral port.
     - `51820/udp`: towonel iroh QUIC, where agents connect. If the UDP half is missing, the
       failure is silent.
-    - `7777/udp` and `27015/udp`: the Abiotic Factor game and query ports, through the towonel edge
-      (`towonel-agent.md` § Other TCP and UDP services).
+    - `7777/udp` and `27015/udp`: to be deleted. They served `arcade/abiotic`, which is removed.
     - `50000/tcp`: the Talos API. On day 2, `talosconfig` points at `10.0.0.203` over the site
       link. This public rule is the break-glass path when the tailnet is down. It is also the only
       way in during a rebuild (`oci-rebuild.md` § Rebuild order). If you close it, you remove

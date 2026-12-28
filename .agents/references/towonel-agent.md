@@ -163,9 +163,9 @@ one agent. So an OOM now drops every public Artemis connection.
 
 ## Other TCP and UDP services
 
-`TOWONEL_AGENT_TCP_SERVICES` holds only `artemis-backhaul`. `TOWONEL_AGENT_UDP_SERVICES` holds the
-game (7777) and query (27015) ports of `arcade/abiotic`. `minecraft` (25565/tcp) and `eco`
-(3000/udp) were removed with their apps. To add a service, use this entry shape:
+`TOWONEL_AGENT_TCP_SERVICES` holds only `artemis-backhaul`. `minecraft` (25565/tcp), `eco`
+(3000/udp) and `abiotic` (7777/udp and 27015/udp) were removed with their apps. To add a service,
+use this entry shape:
 
 `{"name":"<name>","origin":"<service>.<namespace>.svc.cluster.local:<port>","listen_port":<port>}`
 
