@@ -29,7 +29,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/nightport/seerr-mcp
-              tag: 0.3.3@sha256:aea1995a533590f2dff43062fa4d7e92da5f22be3ae544a4f8e2c8727e5c4185
+              tag: 0.3.3@sha256:f2c9278058e565f3dab40cfe13568cfd942f3b791d2a413c4bcf9759d8ea67bd
             env:
               ALLOWED_ORIGINS: "*"
               SEERR_URL: http://seerr.media.svc.cluster.local

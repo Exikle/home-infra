@@ -32,7 +32,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/nightport/alcove
-              tag: 0.23.0@sha256:2867357d0cfe83337021fec7dc9386fcea8daad7100bcbfe040b7eb4076af311
+              tag: 0.23.0@sha256:52fa7eb249de82fa972d9155a612cddef17e85443eeaf2bbd5d28529538c74a3
             env:
               ALCOVE_BOOKLORE_USER: exikle
               ALCOVE_DB_DRIVER: postgres

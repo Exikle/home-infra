@@ -32,7 +32,7 @@ spec:
           app:
             image:
               repository: git.dcunha.io/nightport/xbrowsersyncgo
-              tag: 0.3.2@sha256:3962b6ad52421cff7daadc390570b762a0b2de67a4f69cced47742ba1022944f
+              tag: 0.3.2@sha256:f6d88109e11392bcafa3d8ad236f51dadb98365f423f71dcdb2ae7375051ff68
             env:
               XBROWSERSYNCGO_DATABASE_URL:
                 valueFrom:
