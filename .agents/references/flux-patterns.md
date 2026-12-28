@@ -187,8 +187,8 @@ misses the generated root. The `render-ks` task recreates that parent from the w
 FluxInstance patch, so `diff-ks` and `test-ks` render the same defaults as Flux.
 
 Put per-app kustomize overrides in the `app/kustomization.yaml` of the app. The kustomize build of
-the child evaluates `patches:` there, and the parent does not touch it. Do not add `spec.patches`
-to a `ks.yaml`.
+the child evaluates `patches:` there, and the parent does not touch it. The one exception is a
+HelmRelease field that the defaults set (§ Defaults). Do not add `spec.patches` to a `ks.yaml`.
 
 ## Controller flags
 
@@ -269,18 +269,21 @@ so drift detection leaves them alone. To list who else owns fields on Helm objec
 Precedence: the defaults patch is a strategic merge applied by kustomize-controller after it
 builds the child. A field set in both the patch and an app's HelmRelease ends up with the patch
 value. A field only the app sets survives. So an app cannot override a default from its
-`helmrelease.yaml`. Only fields the patch does not touch are real per-app settings. The ones in
-use today:
+`helmrelease.yaml`, or from a patch in its `app/kustomization.yaml`, because that patch is part of
+the build. Only fields the patch does not touch are real per-app settings. The ones in use today:
 
-- `miroir` `upgrade.timeout: 20m`: the agent DaemonSet rolls one pod at a time, and seven
-  nodes do not finish inside Helm's default 5m.
+- `miroir` `upgrade.timeout: 20m` and `rollback.timeout: 20m`: the agent DaemonSet rolls one pod
+  at a time, and seven nodes do not finish inside Helm's default 5m. A rollback does not use the
+  upgrade timeout, so it needs its own.
 - Frostlink `gatus-sidecar` `upgrade.force: true`: its `Recreate` strategy needs a forced
   upgrade (#25).
 
 To list them, run `rg -l '^\s{2}(install|upgrade|rollback):' kube --glob helmrelease.yaml`.
 Do not restate a default in an app: it changes nothing and misleads the reader. An app that
-needs a different value for a default field needs a change to the defaults for everyone, or a
-per-app patch in its `app/kustomization.yaml`.
+needs a different value for a default field needs a change to the defaults for everyone, or its own
+entry in the defaults. Add the entry to the nested `spec.patches` list in both files above, after
+the shared entry, with the HelmRelease name in `target.name`. The later entry wins. It matches
+every HelmRelease with that name, on both clusters.
 
 ## kopiur CRs stall `wait: true` health checks
 

@@ -17,6 +17,8 @@ spec:
   interval: 1h
   upgrade:
     timeout: 20m
+  rollback:
+    timeout: 20m
   values:
     agent:
       loopfileBaseDirs:
