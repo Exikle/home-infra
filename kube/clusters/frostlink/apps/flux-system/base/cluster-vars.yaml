@@ -8,3 +8,4 @@ metadata:
 data:
   CLUSTER: frostlink
   CLUSTER_DOMAIN: frostlink.dev
+  CLUSTER_POD_CIDR: 10.244.0.0/24

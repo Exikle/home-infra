@@ -129,7 +129,7 @@ kube/base/kube-system/
 kube/base/kustomization.yaml   lists every kube/base/<ns>/ menu
 kube/clusters/<cluster>/apps/
   flux-system/base/ks.yaml     the Flux Kustomization `base`: path ./kube/base
-  flux-system/base/cluster-vars.yaml   the variables of this cluster: CLUSTER and CLUSTER_DOMAIN
+  flux-system/base/cluster-vars.yaml   the variables of this cluster, such as CLUSTER_DOMAIN
   kube-system/k8tz/app/        the differences of this cluster, no ks.yaml
   kube-system/descheduler/     an app that only this cluster runs, with its ks.yaml
 ```
@@ -141,12 +141,12 @@ The Flux Kustomization `base` in `apps/flux-system/base/ks.yaml` is the only lin
 The global variables are in the ConfigMap `cluster-vars`
 (`apps/flux-system/base/cluster-vars.yaml`), one file per cluster. `base` reads it with
 `postBuild.substituteFrom`, and the patch in `kube/base/kustomization.yaml` hands every variable to
-every shared Kustomization. So a file of a shared app can use `${CLUSTER}` and `${CLUSTER_DOMAIN}`,
-unless the file or its Kustomization opts out as below. An app that only one cluster runs does not
-get them. A per-cluster patch in `base/ks.yaml` must merge into `postBuild.substitute`, because
-replacing `/spec/postBuild` drops them. To add a variable, put it in both `cluster-vars.yaml` files
-and in the patch. `check-kube-menus.py` fails when they differ. Land it before the first file that
-uses it, or an app can briefly apply an empty value.
+every shared Kustomization. So a file of a shared app can use `${CLUSTER}`, `${CLUSTER_DOMAIN}` and
+`${CLUSTER_POD_CIDR}`, unless the file or its Kustomization opts out as below. An app that only one
+cluster runs does not get them. A per-cluster patch in `base/ks.yaml` must merge into
+`postBuild.substitute`, because replacing `/spec/postBuild` drops them. To add a variable, put it
+in both `cluster-vars.yaml` files and in the patch. `check-kube-menus.py` fails when they differ.
+Land it before the first file that uses it, or an app can briefly apply an empty value.
 
 Flux therefore fills in variables in every shared app, and an unknown `${NAME}` becomes empty.
 An expression that Flux cannot parse, such as `${{ x }}` or `${a.b}`, fails the build. A file that

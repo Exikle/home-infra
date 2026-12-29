@@ -42,6 +42,7 @@ patches:
           substitute:
             CLUSTER: ${CLUSTER}
             CLUSTER_DOMAIN: ${CLUSTER_DOMAIN}
+            CLUSTER_POD_CIDR: ${CLUSTER_POD_CIDR}
     target:
       group: kustomize.toolkit.fluxcd.io
       kind: Kustomization
