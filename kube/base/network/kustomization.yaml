@@ -6,4 +6,5 @@ namespace: network
 
 resources:
   - ./namespace.yaml
+  - ./certificates/ks.yaml
   - ./cloudflare-dns/ks.yaml

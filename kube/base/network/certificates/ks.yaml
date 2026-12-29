@@ -11,7 +11,7 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/artemis/apps/network/certificates/import
+  path: ./kube/clusters/${CLUSTER}/apps/network/certificates/import
   prune: true
   sourceRef:
     kind: ExternalArtifact
@@ -31,7 +31,7 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kube/clusters/artemis/apps/network/certificates/export
+  path: ./kube/base/network/certificates/export
   prune: true
   sourceRef:
     kind: ExternalArtifact

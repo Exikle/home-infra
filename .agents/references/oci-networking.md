@@ -74,11 +74,12 @@ cert-manager issues the `*.frostlink.dev` wildcard cert through Cloudflare DNS-0
 `frostlink-dev-tls` there. A PushSecret backs that secret up to the 1Password item
 `frostlink-dev-tls`. On a rebuild, the `certificates-import` ExternalSecret (`CreatedOnce`,
 `Orphan`) restores it from 1Password before `certificates-export` runs. So cert-manager adopts the
-existing cert and does not request a new one. Manifests: `kube/clusters/frostlink/apps/network/certificates/`.
+existing cert and does not request a new one. Each cluster does this for its own domain, from
+`kube/base/network/certificates/`.
 
-Frostlink does not issue the `dcunha.io` cert. Artemis issues it (`Certificate/dcunha-io` in
-`kube/clusters/artemis/apps/network/certificates/export/`), and an Artemis PushSecret writes it to
-the 1Password item `dcunha-io-tls`. On Frostlink, the `dcunha-io-tls` ExternalSecret in
+Frostlink does not issue the `dcunha.io` cert. Artemis issues it (`Certificate/dcunha-io`), and an
+Artemis PushSecret writes it to the 1Password item `dcunha-io-tls`. On Frostlink, the
+`dcunha-io-tls` ExternalSecret in
 `kube/clusters/frostlink/apps/network/certificates/import/externalsecret.yaml` reads that item. So
 every public `*.dcunha.io` TLS handshake on Frostlink depends on Artemis renewing the cert. If
 Artemis stops renewing it, the Frostlink copy expires.
