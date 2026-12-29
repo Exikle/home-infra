@@ -16,4 +16,7 @@ spec:
     name: flux-webhook
   interval: 1h
   timeout: 5m
+  postBuild:
+    substitute:
+      CLUSTER_DOMAIN: ${CLUSTER_DOMAIN}
   wait: false

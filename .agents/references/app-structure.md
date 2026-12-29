@@ -128,19 +128,24 @@ kube/base/kube-system/
     app/
 kube/base/kustomization.yaml   lists every kube/base/<ns>/ menu
 kube/clusters/<cluster>/apps/
-  flux-system/base/ks.yaml     the Flux Kustomization `base`: path ./kube/base, CLUSTER=<cluster>
+  flux-system/base/ks.yaml     the Flux Kustomization `base`: path ./kube/base, CLUSTER and CLUSTER_DOMAIN
   kube-system/k8tz/app/        the differences of this cluster, no ks.yaml
   kube-system/descheduler/     an app that only this cluster runs, with its ks.yaml
 ```
 
-The Flux Kustomization `base` in `apps/flux-system/base/ks.yaml` is the only link from a cluster
-to `kube/base/`. The `flux-system` menu of the cluster lists it, and `base` then applies all of
-`kube/base/`. It fills in `${CLUSTER}` with `postBuild.substitute`. The root cannot do that job,
-because about 47 cluster `ks.yaml` files carry variables such as `${APP}` for their own
-Kustomization. No file in `kube/base/` may use any `${...}` variable other than `${CLUSTER}`. A
-cluster menu never lists `kube/base/`. The namespace menus of the cluster keep the alerts
-component, the other namespace components, and the apps that only that cluster runs. They do not
-list the folders of shared apps, because those folders have no `ks.yaml`.
+The Flux Kustomization `base` in `apps/flux-system/base/ks.yaml` is the only link from a cluster to
+`kube/base/`. The `flux-system` menu of the cluster lists it, and `base` then applies all of
+`kube/base/`. It fills in `${CLUSTER}` and `${CLUSTER_DOMAIN}` with `postBuild.substitute`. The root
+cannot do that job, because about 47 cluster `ks.yaml` files carry variables such as `${APP}` for
+their own Kustomization. These two are the only global variables. `base` fills them in only in the
+files it applies itself, such as a shared `ks.yaml`. An app that needs one in its own files passes
+it on in its `ks.yaml` (`CLUSTER_DOMAIN: ${CLUSTER_DOMAIN}`). Land a new variable and its pass-on
+lines before the first file that uses it, or an app can briefly apply an empty value. Don't use them
+in the values of any app that bootstrap installs (`kube/clusters/<cluster>/bootstrap/`), such as
+`flux-operator` or `cloudflare-dns`: bootstrap reads those files without Flux. A cluster menu never
+lists `kube/base/`. The namespace menus of the cluster keep the alerts component, the other
+namespace components, and the apps that only that cluster runs. They do not list the folders of
+shared apps, because those folders have no `ks.yaml`.
 
 The FluxInstance gives the root Kustomization a patch that sets the Flux defaults on every
 Kustomization that the root applies: `deletionPolicy`, `retryInterval`, and the HelmRelease
@@ -292,11 +297,11 @@ repairs it within an hour.
 flate runs the generator offline from version 0.8.1. Earlier versions did not read
 `artifacts[].namespace` or `copy[].optional`.
 
-The layout has one home per app, not one artifact per namespace or per path prefix. Every path is
-a real folder in git, as in the upstream `flux2-kustomize-helm-example`. The only cluster name in
-`kube/base/` is the `${CLUSTER}` variable, and the artifact names stay plain. Components that one
-cluster uses stay in that cluster. #3460 reviews which of them both clusters could share. This
-layout supersedes #3459 (flatten `extras/`).
+The layout has one home per app, not one artifact per namespace or per path prefix. Every path is a
+real folder in git, as in the upstream `flux2-kustomize-helm-example`. The only cluster names in
+`kube/base/` are the `${CLUSTER}` and `${CLUSTER_DOMAIN}` variables, and the artifact names stay
+plain. Components that one cluster uses stay in that cluster. #3460 reviews which of them both
+clusters could share. This layout supersedes #3459 (flatten `extras/`).
 
 ### Non-standard resource types
 

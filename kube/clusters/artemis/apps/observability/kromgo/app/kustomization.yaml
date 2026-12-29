@@ -10,6 +10,8 @@ configMapGenerator:
       - config.yaml=./resources/config.yaml
     options:
       disableNameSuffixHash: true
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
   - name: kromgo-values
     files:
       - values.yaml=./values.yaml

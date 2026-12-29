@@ -15,4 +15,7 @@ spec:
     kind: ExternalArtifact
     name: kromgo
   interval: 1h
+  postBuild:
+    substitute:
+      CLUSTER_DOMAIN: ${CLUSTER_DOMAIN}
   wait: true
