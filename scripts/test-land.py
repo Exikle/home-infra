@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test the signature check and the post-push resume block offline with `python3 scripts/test-land.py`."""
+"""Test the moved-main check, the signature check and the post-push resume block offline with `python3 scripts/test-land.py`."""
 
 from pathlib import Path
 import os
@@ -12,6 +12,7 @@ LAND = (Path(__file__).resolve().parents[1] / ".mise/tasks/land.sh").read_text()
 KC = next(line for line in LAND.splitlines() if line.startswith("kc()"))
 CARRIES = LAND[LAND.index("is_target() {"):LAND.index('\nclusters="$(')]
 PRECHECK = LAND[LAND.index("# A paused parent"):LAND.index("\ngit_main fetch origin\n")]
+MOVED = LAND[LAND.index('base="$(git_main merge-base'):LAND.index("\n# The rebase above")]
 SIGNED = LAND[LAND.index("# The rebase above"):LAND.index('\nsha="$(git_main')]
 RESUME_START = "# Resume the tested Kustomizations."
 RESUME = LAND[LAND.index(RESUME_START):LAND.index('\ncd "$main"')]
@@ -318,6 +319,91 @@ class LandSignatureTests(unittest.TestCase):
             result = check("fix/missing")
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("pushed", result.stdout)
+
+
+class LandMovedMainTests(unittest.TestCase):
+    KS = {
+        "kube/clusters/artemis/apps/media/own/ks.yaml": ("own", "./kube/clusters/artemis/apps/media/own/app"),
+        "kube/clusters/artemis/apps/flux-system/base/ks.yaml": ("base", "./kube/base"),
+        "kube/base/media/shared/ks.yaml": ("shared", "./kube/clusters/${CLUSTER}/apps/media/shared/app"),
+    }
+
+    def land(self, target, moved, *, force="", moved_from=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+
+            def run(*args):
+                subprocess.run(args, cwd=tmp, env=env, check=True, capture_output=True, timeout=10)
+
+            def commit(path, text):
+                Path(tmp, path).parent.mkdir(parents=True, exist_ok=True)
+                Path(tmp, path).write_text(text)
+                run("git", "add", path)
+                run("git", "-c", "user.name=Me", "-c", "user.email=me@example.com", "commit", "-q", "-m", "change")
+
+            run("git", "init", "-q", "-b", "main")
+            commit("kube/clusters/artemis/apps/media/own/app/a.yaml", "moved: true\n")
+            for path, (name, spec_path) in self.KS.items():
+                commit(path, f"kind: Kustomization\nmetadata:\n  name: {name}\nspec:\n  path: {spec_path}\n")
+            run("git", "branch", "fix/tested")
+            if moved_from:
+                Path(tmp, moved_from).unlink()
+                run("git", "add", moved_from)
+            commit(moved, "moved: true\n# changed on main\n" if not moved_from else "moved: true\n")
+            run("git", "update-ref", "refs/remotes/origin/main", "main")
+            run("git", "checkout", "-q", "fix/tested")
+            script = "\n".join((
+                f"main={tmp} dir={tmp} usage_branch=fix/tested usage_force={force}", f"targets=({target})",
+                'git_main() { git -C "$main" "$@"; }',
+                'mise() { printf "%s\\n" "$*" >&2; [[ "$3" != fatal ]]; }', MOVED,
+                'git -C "$dir" merge-base --is-ancestor origin/main HEAD'))
+            return subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env,
+                                  capture_output=True, text=True, timeout=10)
+
+    def test_stops_only_when_main_changed_what_was_tested(self):
+        root, shared, own = "flux-system/flux-system", "media/shared", "media/own"
+        for target, moved, stops in (
+            (f"artemis:{own}", "kube/clusters/artemis/apps/media/own/app/a.yaml", True),
+            (f"artemis:{own}", "kube/clusters/artemis/apps/media/other/app/a.yaml", False),
+            (f"artemis:{shared}", "kube/clusters/artemis/apps/media/shared/app/values.yaml", True),
+            (f"artemis:{shared}", "kube/clusters/frostlink/apps/media/shared/app/values.yaml", False),
+            (f"frostlink:{shared}", "kube/clusters/frostlink/apps/media/shared/app/values.yaml", True),
+            (f"artemis:{root}", "kube/clusters/artemis/apps/media/kustomization.yaml", True),
+            (f"artemis:{root}", "kube/clusters/frostlink/apps/media/kustomization.yaml", False),
+            (f"artemis:{root}", "README.md", False),
+            (f"artemis:{root}", "kube/clusters/artemis/talos/a.yaml", False),
+            ("artemis:flux-system/base", "kube/clusters/artemis/apps/flux-system/base/cluster-vars.yaml", True),
+            (f"artemis:{shared}", "kube/clusters/artemis/apps/flux-system/base/cluster-vars.yaml", True),
+            (f"artemis:{shared}", "kube/clusters/frostlink/apps/flux-system/base/cluster-vars.yaml", False),
+            (f"artemis:{own}", "kube/clusters/artemis/apps/media/own/app2/a.yaml", False),
+            (f"artemis:{own}", "kube/clusters/artemis/apps/media/own/ks.yaml", True),
+            (f"artemis:{own}", "kube/clusters/artemis/components/oidc/app/a.yaml", True),
+            (f"artemis:{own}", "kube/clusters/frostlink/components/envoy/a.yaml", False),
+            (f"artemis:{own}", "kube/base/media/other/app/a.yaml", True),
+            (f"artemis:{own}", "kube/components/alerts/a.yaml", True),
+            (f"artemis:{root}", "kube/clusters/artemis/components/oidc/clients/a.yaml", True),
+            ("artemis:flux-system/base", "kube/clusters/artemis/apps/media/own/app/a.yaml", False),
+            (f"artemis:{root} frostlink:{shared}", "kube/clusters/frostlink/apps/media/shared/app/values.yaml", True),
+            (f"artemis:{own} frostlink:{shared}", "kube/clusters/artemis/apps/media/own/app/a.yaml", True),
+        ):
+            with self.subTest(target=target, moved=moved):
+                result = self.land(target, moved)
+                self.assertEqual(result.returncode, 1 if stops else 0, result.stderr)
+                self.assertEqual("main moved under your test" in result.stderr, stops)
+                self.assertEqual("Rebasing onto origin/main" in result.stderr, not stops)
+
+    def test_stops_when_main_moved_a_file_out_of_what_was_tested(self):
+        result = self.land("artemis:media/own", "kube/clusters/artemis/apps/media/other/a.yaml",
+                           moved_from="kube/clusters/artemis/apps/media/own/app/a.yaml")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("main moved under your test", result.stderr)
+
+    def test_force_lands_anyway_and_an_unknown_target_stops(self):
+        moved = "kube/clusters/artemis/apps/media/kustomization.yaml"
+        self.assertEqual(self.land("artemis:flux-system/flux-system", moved, force="true").returncode, 0)
+        result = self.land("artemis:media/missing", moved)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Cannot find the path of the Kustomization", result.stderr)
 
 
 if __name__ == "__main__":

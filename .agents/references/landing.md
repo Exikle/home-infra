@@ -8,15 +8,17 @@ stops halfway. The examples use Artemis. For Frostlink, use the same tasks under
 ## What `land` checks and does
 
 `land` refuses to start unless the branch has commits that `main` does not have, the worktree is
-clean, and the main checkout is on `main` and clean. If `origin/main` moved, it rebases the
-branch. It stops with "main moved under your test, re-test" when the new commits touch
-`kube/base/`, `kube/components/` or the path of a tested Kustomization. `--force` skips that
-stop. It also stops before the push when the root or `base` is suspended and is not one of the
-targets, because another session owns that pause. It waits up to 15 minutes for the artifact of each cluster. If the OCIRepository goes
-`Ready=False`, or the `Push OCI Artifact` run fails, it stops and leaves the Kustomizations
-suspended. Otherwise it waits until the root and then `base` applied the current artifact.
-It resumes either one only if it is a target. Then it resumes each target, and removes the
-worktree and the remote branch. A later commit on `main` that contains yours also counts.
+clean, and the main checkout is on `main` and clean. If `origin/main` moved, it rebases the branch.
+It stops with "main moved under your test, re-test" when the new commits touch `kube/base/`,
+`kube/components/`, `components/` or `apps/flux-system/base/` of a target's cluster, or the
+`ks.yaml` or path of a tested Kustomization. For the root, that path is all of
+`kube/clusters/<cluster>/apps/`. `--force` skips that stop. It also stops before the push when the
+root or `base` is suspended and is not one of the targets, because another session owns that pause.
+It waits up to 15 minutes for the artifact of each cluster. If the OCIRepository goes `Ready=False`,
+or the `Push OCI Artifact` run fails, it stops and leaves the Kustomizations suspended. Otherwise it
+waits until the root and then `base` applied the current artifact. It resumes either one only if it
+is a target. Then it resumes each target, and removes the worktree and the remote branch. A later
+commit on `main` that contains yours also counts.
 
 For each target that uses an `ExternalArtifact`, `land` waits for that artifact to carry the
 commit before it resumes the target. If the wait times out after about 3 minutes, `land` leaves

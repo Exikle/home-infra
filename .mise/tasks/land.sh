@@ -49,15 +49,22 @@ done
 git_main fetch origin
 base="$(git_main merge-base "$usage_branch" origin/main)"
 if [[ "$base" != "$(git_main rev-parse origin/main)" ]]; then
-    changed="$(git_main diff --name-only "$base" origin/main)"
+    changed="$(git_main diff --no-renames --name-only "$base" origin/main)"
     patterns=(kube/base/ kube/components/)
     for t in "${targets[@]}"; do
         c="${t%%:*}"; nsks="${t#*:}"
-        kpath="$(find "$dir/kube/clusters/$c/apps/${nsks%/*}" "$dir/kube/base/${nsks%/*}" -name ks.yaml -print0 2>/dev/null \
-            | xargs -0 -r yq -r "select(.kind == \"Kustomization\" and .metadata.name == \"${nsks#*/}\") | .spec.path" \
-            | grep -v -e '^$' -e '^null$' | head -1 || true)"
-        [[ -n "$kpath" ]] || mise run //:log fatal "Cannot find the path of the Kustomization" target "$t"
-        patterns+=("${kpath#./}/")
+        patterns+=("kube/clusters/$c/components/" "kube/clusters/$c/apps/flux-system/base/")
+        if [[ "$nsks" == flux-system/flux-system ]]; then
+            patterns+=("kube/clusters/$c/apps/")
+            continue
+        fi
+        found="$(find "$dir/kube/clusters/$c/apps/${nsks%/*}" "$dir/kube/base/${nsks%/*}" -name ks.yaml -print0 2>/dev/null \
+            | xargs -0 -r yq -r "select(.kind == \"Kustomization\" and .metadata.name == \"${nsks#*/}\" and .spec.path) | filename + \" \" + .spec.path" \
+            | head -1 || true)"
+        [[ -n "$found" ]] || mise run //:log fatal "Cannot find the path of the Kustomization" target "$t"
+        ksfile="${found% *}"; kpath="${found##* }"
+        kpath="${kpath//\$\{CLUSTER\}/$c}"
+        patterns+=("${ksfile#"$dir"/}" "${kpath#./}/")
     done
     overlap="$(printf '%s\n' "$changed" | while read -r f; do for p in "${patterns[@]}"; do [[ "$f" == "$p"* ]] && echo "$f"; done; done || true)"
     if [[ -n "$overlap" && "${usage_force:-}" != "true" ]]; then
