@@ -22,12 +22,12 @@ spec:
       rules:
         - alert: CertManagerCertExpirySoon
           expr: |-
-            certmanager_certificate_expiration_timestamp_seconds - time() < 21 * 24 * 3600
+            time() - certmanager_certificate_renewal_timestamp_seconds > 7 * 24 * 3600
           for: 1h
           annotations:
             description: >-
-              Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in {{ $value | humanizeDuration }}. cert-manager renews 30 days out, so this means renewal has been failing for over a week.
-            summary: Certificate is close to expiry.
+              Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} should have been renewed {{ $value | humanizeDuration }} ago, so renewal has been failing for over a week.
+            summary: Certificate renewal is overdue.
           labels:
             severity: warning
 
