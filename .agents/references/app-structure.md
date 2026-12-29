@@ -333,4 +333,5 @@ A deployment that is not app-template has no `values.route` to write into. It ge
 
 Non-YAML configuration payloads go in a `resources/` (or `config/`) sub-directory of the leaf
 directory. A `configMapGenerator` mounts them, with `disableNameSuffixHash: true` and the
-`kustomize.toolkit.fluxcd.io/substitute: disabled` annotation.
+`kustomize.toolkit.fluxcd.io/substitute: disabled` annotation. Leave the annotation out only when
+the payload uses the cluster variables, as `apoci-config` does.

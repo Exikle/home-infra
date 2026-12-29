@@ -1,5 +1,5 @@
-endpoint: "https://registry.frostlink.dev"
-accountDomain: "frostlink.dev"
+endpoint: "https://registry.${CLUSTER_DOMAIN}"
+accountDomain: "${CLUSTER_DOMAIN}"
 listen: ":5000"
 dataDir: "/data"
 logFormat: json
@@ -16,7 +16,7 @@ limits:
 
 rateLimits:
   trustedProxies:
-    - "10.244.0.0/24"
+    - "${CLUSTER_POD_CIDR}"
 
 gc:
   orphanBatchSize: 10000
@@ -29,7 +29,7 @@ gc:
       - "latest"
       - "main"
     perRepo:
-      - repo: "frostlink.dev/exikle/frostlink"
+      - repo: "${CLUSTER_DOMAIN}/exikle/${CLUSTER}"
         keepLastN: 7
         maxAge: 24h
 

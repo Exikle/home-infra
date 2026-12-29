@@ -103,11 +103,12 @@ to run with a passphrase shorter than 16 characters.
 
 Vault placement: the reference points at `op://infrastructure/tofu-state/password`.
 `infrastructure` is in the read set of the in-cluster Connect token. The vault order is in
-`clustersecretstore.yaml`. So a cluster compromise reaches the passphrase. That passphrase
-decrypts the state that describes the hypervisor that the cluster runs on. The move of the
-passphrase out of every vault that a cluster can read is still owed
-([#3384](https://git.dcunha.io/Exikle/home-infra/issues/3384)).
-The change is one line here, because the reference is a variable and not a hardcoded path.
+`clustersecretstore.yaml` and in the patch of each cluster
+(`apps/external-secrets/onepassword-connect/app/kustomization.yaml`). So a cluster compromise
+reaches the passphrase. That passphrase decrypts the state that describes the hypervisor that the
+cluster runs on. The move of the passphrase out of every vault that a cluster can read is still
+owed ([#3384](https://git.dcunha.io/Exikle/home-infra/issues/3384)). The change is one line here,
+because the reference is a variable and not a hardcoded path.
 
 The vaults are split by blast radius (who can read them), not by tool. A split into `ansible` and
 `terraform` vaults duplicates credentials such as the Proxmox token, and duplicates drift.

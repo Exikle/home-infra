@@ -5,13 +5,6 @@ kind: Kustomization
 resources:
   - ../../../../../../base/fediverse/apoci/app
 configMapGenerator:
-  - name: apoci-config
-    files:
-      - apoci.yaml=./resources/config.yaml
-    options:
-      disableNameSuffixHash: true
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
   - name: apoci-values
     files:
       - values.yaml=./values.yaml
