@@ -64,8 +64,6 @@ persistence:
 
 route:
   app:
-    hostnames:
-      - registry.frostlink.dev
     parentRefs:
       - name: external-gateway
         namespace: network

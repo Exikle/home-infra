@@ -64,8 +64,6 @@ persistence:
 
 route:
   app:
-    hostnames:
-      - registry.dcunha.io
     parentRefs:
       - name: edge-gateway
         namespace: network

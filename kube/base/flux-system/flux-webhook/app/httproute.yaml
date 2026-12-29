@@ -6,16 +6,15 @@ metadata:
   name: flux-webhook
   annotations:
     gatus.home-operations.com/endpoint: |-
-      conditions:
-        - "[STATUS] == 400"
+      conditions: ["[STATUS] == 404"]
 spec:
   parentRefs:
-    - name: external-gateway
+    - name: internal-gateway
       namespace: network
       sectionName: https
   hostnames:
-    - flux-webhook.frostlink.dev
+    - flux-webhook.${CLUSTER_DOMAIN}
   rules:
     - backendRefs:
-        - name: notification-controller
+        - name: webhook-receiver
           port: 80

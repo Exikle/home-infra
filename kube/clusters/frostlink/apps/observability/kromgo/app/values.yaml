@@ -5,8 +5,6 @@ httpRoute:
       conditions: ["[STATUS] == 200"]
       client:
         dns-resolver: ""
-  hostnames:
-    - kromgo.frostlink.dev
   parentRefs:
     - name: external-gateway
       namespace: network

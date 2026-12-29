@@ -5,7 +5,6 @@ kind: Kustomization
 namespace: flux-system
 resources:
   - ../../../../../../base/flux-system/flux-webhook/app
-  - ./httproute.yaml
 patches:
   - target:
       kind: Receiver

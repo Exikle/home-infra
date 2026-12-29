@@ -108,6 +108,8 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |-
             name: apoci
+        hostnames:
+          - registry.${CLUSTER_DOMAIN}
         rules:
           - backendRefs:
               - identifier: app

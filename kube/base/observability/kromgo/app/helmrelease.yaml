@@ -25,6 +25,8 @@ spec:
     existingConfigMap: kromgo-configmap
     httpRoute:
       enabled: true
+      hostnames:
+        - kromgo.${CLUSTER_DOMAIN}
     image:
       digest: ""
       repository: ghcr.io/home-operations/kromgo
