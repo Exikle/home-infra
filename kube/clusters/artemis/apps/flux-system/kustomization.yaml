@@ -9,5 +9,6 @@ components:
   - ../../components/oidc/clients
 
 resources:
+  - ./base/cluster-vars.yaml
   - ./base/ks.yaml
   - ./flux-operator-oidc/ks.yaml

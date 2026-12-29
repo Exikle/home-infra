@@ -21,6 +21,10 @@ reads the whole flux-system OCIRepository.
 - No kube/clusters/<c>/overlays/ (merged into apps/ on 2026-11-23).
 - Every namespace lives in kube/base/<ns>/namespace.yaml, listed by its base menu. No cluster
   folder holds a namespace.yaml, and every cluster namespace folder has a base namespace.
+- kube/clusters/<c>/apps/flux-system/base/cluster-vars.yaml sets exactly the variables that the
+  patch in kube/base/kustomization.yaml hands to the shared apps (Flux fills a missing one in as
+  an empty value), with CLUSTER equal to the folder name. The flux-system menu lists it, `base`
+  reads it, and no per-cluster patch replaces the whole postBuild of an app.
 - No commented-out entries in a menu (delete the line instead).
 """
 import re
@@ -32,6 +36,11 @@ from ruamel.yaml import YAML  # type: ignore[import-untyped]
 ROOT = Path(__file__).resolve().parent.parent
 KUBE = ROOT / "kube"
 BASE = KUBE / "base"
+VARS_TARGET = {
+    "group": "kustomize.toolkit.fluxcd.io",
+    "kind": "Kustomization",
+    "labelSelector": "home-infra/cluster-vars!=disabled",
+}
 
 
 def entries(menu: Path, errors: list) -> list:
@@ -66,6 +75,13 @@ def shared_paths() -> dict:
 
 def main() -> int:
     errors: list = []
+    yaml = YAML(typ="safe")
+    handed_on: set = set()
+    for patch in yaml.load((BASE / "kustomization.yaml").read_text()).get("patches", []):
+        if patch.get("target") == VARS_TARGET:
+            handed_on = {k for k, v in yaml.load(patch["patch"])["spec"]["postBuild"]["substitute"].items() if v == f"${{{k}}}"}
+    if not handed_on:
+        errors.append(f"kube/base/kustomization.yaml: no patch with the target {VARS_TARGET} hands on the cluster variables")
     shared = {p.relative_to(BASE) for p in BASE.glob("*/*") if p.is_dir()}
     paths = shared_paths()
 
@@ -87,6 +103,21 @@ def main() -> int:
         link = apps / "flux-system" / "base" / "ks.yaml"
         if not link.is_file() or "  path: ./kube/base\n" not in link.read_text():
             errors.append(f"{link.relative_to(ROOT)}: the base Kustomization must exist with path ./kube/base")
+
+        vars_file = link.parent / "cluster-vars.yaml"
+        doc = yaml.load(vars_file.read_text()) if vars_file.is_file() else {}
+        data = doc.get("data") or {}
+        cluster_vars = {k for k, v in data.items() if v}
+        if data.get("CLUSTER") != cluster.name or doc["metadata"]["name"] != "cluster-vars":
+            errors.append(f"{vars_file.relative_to(ROOT)}: must be the ConfigMap cluster-vars with CLUSTER: {cluster.name}")
+        if cluster_vars != handed_on:
+            errors.append(f"{vars_file.relative_to(ROOT)}: sets {sorted(cluster_vars)}, but kube/base/kustomization.yaml hands on {sorted(handed_on)}")
+        require_listed(apps / "flux-system" / "kustomization.yaml", [vars_file], errors)
+        spec = yaml.load(link.read_text())["spec"] if link.is_file() else {}
+        if spec.get("postBuild") != {"substituteFrom": [{"kind": "ConfigMap", "name": "cluster-vars"}]}:
+            errors.append(f"{link.relative_to(ROOT)}: postBuild must be only substituteFrom the ConfigMap cluster-vars")
+        if any(re.search(r"path: /spec/postBuild(/substitute)?$", p["patch"], re.M) for p in spec.get("patches", [])):
+            errors.append(f"{link.relative_to(ROOT)}: a patch replaces a whole postBuild and drops the cluster variables; use a merge patch")
 
         for ns_dir in sorted(p for p in apps.iterdir() if p.is_dir()):
             menu = ns_dir / "kustomization.yaml"

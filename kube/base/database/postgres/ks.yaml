@@ -21,7 +21,4 @@ spec:
       namespace: cnpg-system
     - name: plugin-barman-cloud
       namespace: cnpg-system
-  postBuild:
-    substitute:
-      CLUSTER: ${CLUSTER}
   wait: true

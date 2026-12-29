@@ -334,7 +334,8 @@ if [[ "$usage_ns/$usage_ks" == "flux-system/flux-system" ]]; then
 fi
 if [[ "$usage_ns/$usage_ks" == "flux-system/base" ]]; then
     flux build kustomization base -n flux-system --path "$MISE_MONOREPO_ROOT/kube/base" \
-        --kustomization-file "$MISE_CONFIG_ROOT/apps/flux-system/base/ks.yaml" --dry-run
+        --kustomization-file <(cd "$MISE_CONFIG_ROOT/apps/flux-system/base" \
+            && yq 'select(load("cluster-vars.yaml").data.CLUSTER) | .spec.postBuild.substitute = load("cluster-vars.yaml").data | del(.spec.postBuild.substituteFrom)' ks.yaml) --dry-run
     exit 0
 fi
 app="$MISE_CONFIG_ROOT/apps/agentgateway-system/agentgateway"

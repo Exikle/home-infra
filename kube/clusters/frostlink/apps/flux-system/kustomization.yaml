@@ -8,4 +8,5 @@ components:
   - ../../../../components/alerts
 
 resources:
+  - ./base/cluster-vars.yaml
   - ./base/ks.yaml

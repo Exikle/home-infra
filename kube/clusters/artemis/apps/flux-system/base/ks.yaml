@@ -17,9 +17,9 @@ spec:
   interval: 1h
   timeout: 5m
   postBuild:
-    substitute:
-      CLUSTER: artemis
-      CLUSTER_DOMAIN: dcunha.io
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
   wait: false
   patches:
     - patch: |-

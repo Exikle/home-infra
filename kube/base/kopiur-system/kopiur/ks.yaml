@@ -35,7 +35,4 @@ spec:
   interval: 1h
   dependsOn:
     - name: kopiur
-  postBuild:
-    substitute:
-      CLUSTER: ${CLUSTER}
   wait: true

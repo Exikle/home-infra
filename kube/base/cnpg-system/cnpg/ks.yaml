@@ -60,6 +60,8 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: cnpg-catalog-signed
+  labels:
+    home-infra/cluster-vars: disabled
 spec:
   targetNamespace: cnpg-system
   commonMetadata:

@@ -21,7 +21,6 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      CLUSTER_DOMAIN: ${CLUSTER_DOMAIN}
       KOPIUR_CLAIM: data
   wait: false
   healthChecks:

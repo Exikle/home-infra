@@ -78,7 +78,7 @@ local linters = new Mapping<String, Step> {
   // Namespace menus under kube/ (#3333): every base app is listed, every app folder is listed,
   // every entry exists, base apps with extras list them, no commented-out entries.
   ["kube-menus"] {
-    glob = List("kube/**/kustomization.yaml", "kube/**/ks.yaml")
+    glob = List("kube/**/kustomization.yaml", "kube/**/ks.yaml", "kube/**/cluster-vars.yaml")
     check = "hooks/python scripts/check-kube-menus.py"
   }
 

@@ -128,24 +128,39 @@ kube/base/kube-system/
     app/
 kube/base/kustomization.yaml   lists every kube/base/<ns>/ menu
 kube/clusters/<cluster>/apps/
-  flux-system/base/ks.yaml     the Flux Kustomization `base`: path ./kube/base, CLUSTER and CLUSTER_DOMAIN
+  flux-system/base/ks.yaml     the Flux Kustomization `base`: path ./kube/base
+  flux-system/base/cluster-vars.yaml   the variables of this cluster: CLUSTER and CLUSTER_DOMAIN
   kube-system/k8tz/app/        the differences of this cluster, no ks.yaml
   kube-system/descheduler/     an app that only this cluster runs, with its ks.yaml
 ```
 
 The Flux Kustomization `base` in `apps/flux-system/base/ks.yaml` is the only link from a cluster to
 `kube/base/`. The `flux-system` menu of the cluster lists it, and `base` then applies all of
-`kube/base/`. It fills in `${CLUSTER}` and `${CLUSTER_DOMAIN}` with `postBuild.substitute`. The root
-cannot do that job, because about 47 cluster `ks.yaml` files carry variables such as `${APP}` for
-their own Kustomization. These two are the only global variables. `base` fills them in only in the
-files it applies itself, such as a shared `ks.yaml`. An app that needs one in its own files passes
-it on in its `ks.yaml` (`CLUSTER_DOMAIN: ${CLUSTER_DOMAIN}`). Land a new variable and its pass-on
-lines before the first file that uses it, or an app can briefly apply an empty value. Don't use them
-in the values of any app that bootstrap installs (`kube/clusters/<cluster>/bootstrap/`), such as
-`flux-operator` or `cloudflare-dns`: bootstrap reads those files without Flux. A cluster menu never
-lists `kube/base/`. The namespace menus of the cluster keep the alerts component, the other
-namespace components, and the apps that only that cluster runs. They do not list the folders of
-shared apps, because those folders have no `ks.yaml`.
+`kube/base/`.
+
+The global variables are in the ConfigMap `cluster-vars`
+(`apps/flux-system/base/cluster-vars.yaml`), one file per cluster. `base` reads it with
+`postBuild.substituteFrom`, and the patch in `kube/base/kustomization.yaml` hands every variable to
+every shared Kustomization. So a file of a shared app can use `${CLUSTER}` and `${CLUSTER_DOMAIN}`,
+unless the file or its Kustomization opts out as below. An app that only one cluster runs does not
+get them. A per-cluster patch in `base/ks.yaml` must merge into `postBuild.substitute`, because
+replacing `/spec/postBuild` drops them. To add a variable, put it in both `cluster-vars.yaml` files
+and in the patch. `check-kube-menus.py` fails when they differ. Land it before the first file that
+uses it, or an app can briefly apply an empty value.
+
+Flux therefore fills in variables in every shared app, and an unknown `${NAME}` becomes empty.
+An expression that Flux cannot parse, such as `${{ x }}` or `${a.b}`, fails the build. A file that
+needs a literal `${NAME}` carries `kustomize.toolkit.fluxcd.io/substitute: disabled`. If
+you cannot annotate it, because it comes from another repo, put the label
+`home-infra/cluster-vars: disabled` on its Kustomization, as `cnpg-catalog-signed` does.
+
+Don't use the variables in the values of any app that bootstrap installs
+(`kube/clusters/<cluster>/bootstrap/`), such as `flux-operator` or `cloudflare-dns`: bootstrap reads
+those files without Flux.
+
+A cluster menu never lists `kube/base/`. The namespace menus of the cluster keep the alerts
+component, the other namespace components, and the apps that only that cluster runs. They do not
+list the folders of shared apps, because those folders have no `ks.yaml`.
 
 The FluxInstance gives the root Kustomization a patch that sets the Flux defaults on every
 Kustomization that the root applies: `deletionPolicy`, `retryInterval`, and the HelmRelease
@@ -185,6 +200,8 @@ Every `spec.path` of a shared app points at a real folder in git:
 - Every namespace folder in a cluster's `apps/` has a `kustomization.yaml`. Without one, the
   root would walk into the folder and apply the files of a shared app directly.
 - Every `spec.path` of a shared app exists for every cluster, with `${CLUSTER}` filled in.
+- Both `cluster-vars.yaml` files set exactly the variables that the patch in
+  `kube/base/kustomization.yaml` hands on.
 - A cluster folder named like a shared app has no `ks.yaml`. A cluster folder without a `ks.yaml`
   belongs to a shared app whose `ks.yaml` points into the cluster's `apps/`.
 - No cluster has an `overlays/` folder.
