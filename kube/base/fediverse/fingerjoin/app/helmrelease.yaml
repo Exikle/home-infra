@@ -15,6 +15,10 @@ spec:
         tag: 0.4.2
       url: oci://ghcr.io/m00nwtchr/charts/fingerjoin
   interval: 1h
+  valuesFrom:
+    - kind: ConfigMap
+      name: fingerjoin-values
+      optional: true
   values:
     controllers:
       main:
@@ -26,23 +30,11 @@ spec:
               tag: 0.4.6@sha256:6f7379c4462a1de7f1e67c842e8be09991ebcba94d4ca6d3fe36c91c1fcca766
             env:
               RUST_LOG: fingerjoin=info,tower_http=info
-              SERVED_DOMAINS: frostlink.dev
+              SERVED_DOMAINS: ${CLUSTER_DOMAIN}
     route:
       app:
         annotations:
           gatus.home-operations.com/endpoint: |-
             conditions: ["[STATUS] == 400"]
         hostnames:
-          - frostlink.dev
-        parentRefs:
-          - name: external-gateway
-            namespace: network
-            sectionName: https
-        rules:
-          - matches:
-              - path:
-                  type: Exact
-                  value: /.well-known/webfinger
-            backendRefs:
-              - identifier: main
-                port: 80
+          - ${CLUSTER_DOMAIN}

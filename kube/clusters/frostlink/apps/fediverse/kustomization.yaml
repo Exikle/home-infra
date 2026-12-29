@@ -9,6 +9,5 @@ components:
   - ../../../../components/postgres/roles
 
 resources:
-  - ./fingerjoin/ks.yaml
   - ./gotosocial/ks.yaml
   - ./phanpy/ks.yaml
