@@ -145,7 +145,7 @@ login. Read it before you wire sonarr or radarr.
 ## Step 3: Test
 
 1. Apply the change as `.agents/skills/modules/test-and-commit.md` describes, up to the
-   confirmation of the user.
+   live check.
 2. Make sure that the client exists and the Secret exists:
 
     ```bash
@@ -153,7 +153,7 @@ login. Read it before you wire sonarr or radarr.
     ```
 
 3. Go to `https://<app-hostname>`. It must redirect to the Zitadel login.
-4. Commit only after the user confirms that the login works.
+4. Ask the user to log in once. Land only after they confirm that the login works.
 
 ## Gotchas
 

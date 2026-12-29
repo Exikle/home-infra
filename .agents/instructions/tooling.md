@@ -31,7 +31,7 @@ These tasks carry a rule that their name does not show. The same names exist und
 
 ```bash
 mise run //kube/clusters/artemis:test-ks <ns> <ks>...        # suspend each ks, then apply-ks each; the root keeps running; refuses in the main checkout
-mise run --yes //:land <type>/<slug> <cluster>:<ns>/<ks>...  # after the checks pass (commit-style.md § Go-ahead): rebase, ff-merge, push, wait for artifact, root and base, resume, remove worktree
+mise run --yes //:land <type>/<slug> <cluster>:<ns>/<ks>...  # after the checks pass (commit-style.md § Go-ahead): rebase, ff-merge, push, wait for artifact, root and base, resume, remove worktree; --pr <number> squash-merges the PR instead
 mise run //kube/clusters/artemis:suspend-ks <ns> <ks>        # suspends ONE ks; the root and base do not undo it
 mise run //kube/clusters/artemis:apply-ks <ns> <ks>          # render and apply live; suspends nothing
 mise run //kube/clusters/artemis:resume-ks <ns> <ks>         # resume ONE ks; refuses while the root or its owner is suspended
@@ -43,7 +43,7 @@ mise run //kube/clusters/artemis:prune-pods                  # deletes every pod
 mise run //kube/clusters/frostlink/talos:upgrade <version>   # Frostlink: upgrades the one node, a full outage
 mise run //ai:lint-agents                                    # audit this repo's own agent config
 mise run //:wt:setup                                         # copy .worktreeinclude files into a new worktree (AGENTS.md rule 7)
-mise run //:wt:rm <type>/<slug>                              # refuses unless the branch is an ancestor of main
+mise run //:wt:rm <type>/<slug>                              # refuses unless the branch is an ancestor of main; --pr <number> checks the squash-merged PR instead
 mise run //nix:install <ip>                                  # hestia: nixos-anywhere ERASES the disk in disk-config.nix
 ```
 

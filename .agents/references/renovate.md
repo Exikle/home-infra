@@ -559,10 +559,10 @@ with "confidence not scored". If a PR still shows that error, comment `@dusk-bot
 
 kritika does not approve. The gate is the `Kritika / Review` status:
 
-1. A second model scores each PR that a bot opens, from 0 to 5 (`confidence.gate` with `pr.bot` in
-   the HelmRelease). `dawn-bot` (Renovate) and `dusk-bot` count as bots, because the Forgejo
-   connection lists them under `bots`. A new bot that opens PRs must be added there too, or its PRs
-   are never scored.
+1. A second model scores each PR from 0 to 5. The score decides the status only on a PR that a bot
+   opens (`confidence.gate` with `pr.bot` in the HelmRelease). `dawn-bot` (Renovate) and `dusk-bot`
+   count as bots, because the Forgejo connection lists them under `bots`. A new bot that opens PRs must be added there too, or its PRs
+   pass at any score.
 2. If the score is below 4, the status fails. If kritika cannot score the PR, the status is an
    error.
 3. Patch, minor and digest rules set `ignoreTests: false`. So Renovate merges those PRs only when

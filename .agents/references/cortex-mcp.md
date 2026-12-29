@@ -128,9 +128,8 @@ these tools:
   signs. That goes around the two-identity signing model in `commit-style.md`.
 
 The list keeps `merge_pull_request` and `update_pr_branch`. Both also make server-side commits that
-the instance key signs. That fits the signing model only for Renovate PRs, which are
-instance-signed by design. Never use them on your own work (`commit-style.md` § Two-identity
-signing model wins).
+the instance key signs, like every squash-merged PR. Do not merge your own PR with them. Use `land`
+or `fjo`, which merge only the commit that you checked (`commit-style.md` § The sequence).
 
 The rule filters `tools/list` and applies when a client calls a tool. A connected client can
 keep a cached list. To make sure that the filter works, start a new session and list its tools.

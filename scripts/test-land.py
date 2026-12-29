@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""Test the moved-main check, the signature check and the post-push resume block offline with `python3 scripts/test-land.py`."""
+"""Test the PR mode, the moved-main check, the signature check and the post-push resume block offline with `python3 scripts/test-land.py`."""
 
 from pathlib import Path
+import json
 import os
+import shlex
 import subprocess
 import tempfile
+import tomllib
 import unittest
 
 
-LAND = (Path(__file__).resolve().parents[1] / ".mise/tasks/land.sh").read_text()
+MISE = Path(__file__).resolve().parents[1] / ".mise"
+LAND = (MISE / "tasks/land.sh").read_text()
+TASKS = tomllib.loads((MISE / "config.toml").read_text())["tasks"]
+PR_ARG = next(line for line in LAND.splitlines() if "usage_pr+set" in line)
 KC = next(line for line in LAND.splitlines() if line.startswith("kc()"))
 CARRIES = LAND[LAND.index("is_target() {"):LAND.index('\nclusters="$(')]
 PRECHECK = LAND[LAND.index("# A paused parent"):LAND.index("\ngit_main fetch origin\n")]
-MOVED = LAND[LAND.index('base="$(git_main merge-base'):LAND.index("\n# The rebase above")]
-SIGNED = LAND[LAND.index("# The rebase above"):LAND.index('\nsha="$(git_main')]
+MOVED = LAND[LAND.index("# Set overlap"):LAND.index('\nif [[ -n "${usage_pr:-}" ]]; then\n    fjo pr merge')]
+SIGNED = LAND[LAND.index("    # The rebase above"):LAND.index('\n    sha="$(git_main rev-parse HEAD)"')]
+TO_MAIN = LAND[LAND.index("git_main fetch origin\n"):LAND.index('\nmise run //:log info "On main"')]
+CLEANUP = LAND[LAND.index('cd "$main"\n'):]
 RESUME_START = "# Resume the tested Kustomizations."
 RESUME = LAND[LAND.index(RESUME_START):LAND.index('\ncd "$main"')]
 
@@ -199,7 +207,7 @@ class LandResumeTests(unittest.TestCase):
                 self.assertEqual(result.stdout.count("externalartifact"), 36)
                 self.assertEqual(self.resumes(result), [])
                 self.assertNotIn("apps/other", result.stdout)
-                self.assertIn("Left frostlink:apps/demo-config suspended.", result.stderr)
+                self.assertIn("Did not resume frostlink:apps/demo-config.", result.stderr)
                 self.assertIn(
                     "mise run //kube/clusters/frostlink:resume-ks apps demo-config",
                     result.stderr,
@@ -236,7 +244,7 @@ class LandResumeTests(unittest.TestCase):
                 )
                 self.assertIn(
                     "Before resuming a target that uses an ExternalArtifact, wait until "
-                    "its artifact carries 0123456789abcdef0123456789abcdef01234567.",
+                    "its artifact carries 0123456789abcdef0123456789abcdef01234567 or a later commit that contains it.",
                     result.stderr,
                 )
                 self.assertNotIn("resume frostlink", result.stdout)
@@ -377,6 +385,9 @@ class LandMovedMainTests(unittest.TestCase):
             (f"artemis:{shared}", "kube/clusters/frostlink/apps/flux-system/base/cluster-vars.yaml", False),
             (f"artemis:{own}", "kube/clusters/artemis/apps/media/own/app2/a.yaml", False),
             (f"artemis:{own}", "kube/clusters/artemis/apps/media/own/ks.yaml", True),
+            (f"artemis:{own}", "kube/clusters/artemis/apps/media/kustomization.yaml", True),
+            (f"artemis:{own}", "kube/clusters/artemis/apps/other/kustomization.yaml", False),
+            (f"artemis:{own}", "kube/clusters/frostlink/apps/media/kustomization.yaml", False),
             (f"artemis:{own}", "kube/clusters/artemis/components/oidc/app/a.yaml", True),
             (f"artemis:{own}", "kube/clusters/frostlink/components/envoy/a.yaml", False),
             (f"artemis:{own}", "kube/base/media/other/app/a.yaml", True),
@@ -404,6 +415,338 @@ class LandMovedMainTests(unittest.TestCase):
         result = self.land("artemis:media/missing", moved)
         self.assertEqual(result.returncode, 1)
         self.assertIn("Cannot find the path of the Kustomization", result.stderr)
+
+
+# Stand in for Forgejo. It squashes in its own repo, so the main checkout sees nothing until it fetches.
+PR_STUBS = r"""
+export main root scenario
+git_main() {
+    [[ "$scenario $1" != "log_fails log" ]] || return 1
+    git -C "$main" "$@"
+}
+server() { git -C "$root/origin" "$@"; }
+kc() {
+    [[ "$*" == "artemis get kustomization -n media $6 --ignore-not-found --request-timeout=5s -o jsonpath={.metadata.name}/{.spec.suspend}" ]] || return 99
+    case "$scenario:$6" in
+        unreadable:*) return 1 ;;
+        running:own|second_running:second) printf '%s/' "$6" ;;
+        new_app:*) ;;
+        *:own|*:second) printf '%s/true' "$6" ;;
+        *:typo) ;;
+        *) return 99 ;;
+    esac
+}
+push_main() {
+    git -C "$root/other" pull -q
+    mkdir -p "$root/other/$(dirname "$1")"
+    echo "raced: true" > "$root/other/$1"
+    git -C "$root/other" add "$1"
+    git -C "$root/other" commit -q -m race
+    git -C "$root/other" push -q origin main
+}
+fjo() {
+    printf 'fjo %s\n' "$*" >> "$root/calls"
+    case "$1 $2" in
+        "api repos/Exikle/home-infra/pulls/7")
+            if [[ ! -e "$root/merged" ]]; then
+                [[ "$scenario" != api_empty ]] || return 0
+                cat "$root/pr.json"
+                return
+            fi
+            case "$scenario" in
+                after_api_down) return 1 ;;
+                after_api_empty) return 0 ;;
+                after_api_unmerged) printf '{"merged": false, "merge_commit_sha": "%s"}' "$(cat "$root/merged")" ;;
+                *) printf '{"merged": true, "merge_commit_sha": "%s"}' "$(cat "$root/merged")" ;;
+            esac ;;
+        "api repos/Exikle/home-infra/pulls?state=open&limit=50")
+            [[ "$*" == *" --paginate --slurp" ]] || return 99
+            case "$scenario" in
+                list_down) return 1 ;;
+                list_empty) return 0 ;;
+                child_pr) printf '[[{"head": {"ref": "feat/other"}, "base": {"ref": "main"}}], [{"head": {"ref": "feat/child"}, "base": {"ref": "feat/tested"}}]]' ;;
+                twin_pr) printf '[[{"head": {"ref": "feat/tested"}, "base": {"ref": "release"}}]]' ;;
+                *) printf '[[{"head": {"ref": "feat/other"}, "base": {"ref": "main"}}]]' ;;
+            esac ;;
+        "pr checks")
+            [[ -z "$race_checks" ]] || push_main "$race_checks"
+            return "$checks" ;;
+        "pr merge")
+            [[ "$scenario" != refused ]] || return 1
+            [[ -z "$race_merge" ]] || push_main "$race_merge"
+            local squash
+            squash="$(server commit-tree -p main -m "feat: squashed (#7)" "$(server merge-tree --write-tree main feat/tested)")"
+            [[ "$scenario" == lost ]] || server update-ref refs/heads/main "$squash"
+            printf '%s' "$squash" > "$root/merged"
+            [[ -z "$race_after" ]] || push_main "$race_after"
+            [[ "$scenario" != diverged ]] || git -C "$main" commit -q --allow-empty -m local ;;
+        *) return 99 ;;
+    esac
+}
+mise() {
+    case "$*" in
+        "run //:log "*) printf '%s\n' "$*" >&2; [[ "$3" != fatal ]] ;;
+        "exec -- hk util check-conventional-commit "*) grep -qE '^(feat|fix)[(:]|^fixup!|^Merge branch' "$6" ;;
+        "exec -- gitleaks git --redact --no-banner --ignore-gitleaks-allow --log-opts="*" .")
+            local opts
+            read -ra opts <<<"${8#--log-opts=}"
+            printf 'gitleaks %s %s\n' "$PWD" "$(git log --format=%H "${opts[@]}" -s | paste -sd ' ')" >> "$root/calls"
+            ! git log -p "${opts[@]}" | grep '^ *+.*SECRET' >/dev/null ;;
+        "exec -- hk check --from-ref "*" --to-ref "*)
+            printf 'hk %s %s\n' "$PWD" "$(git diff --name-only "$6" "$8" | paste -sd ' ')" >> "$root/calls"
+            [[ "$scenario" != unformatted ]] ;;
+        "run -q //:wt:dir feat/tested") (cd "$main" && usage_branch=feat/tested bash -euo pipefail -c "$WT_DIR") ;;
+        "run //:wt:rm feat/tested"|"run //:wt:rm feat/tested --pr 7")
+            (cd "$main" && usage_branch=feat/tested usage_pr="${5:-}" bash -euo pipefail -c "$WT_RM") ;;
+        *) return 99 ;;
+    esac
+}
+export -f mise fjo
+"""
+
+
+class LandPullRequestTests(unittest.TestCase):
+    OWN = "kube/clusters/artemis/apps/media/own"
+
+    def land(self, *, pr_number="7", checks=0, scenario="", moved="README.md", dirty=False, force="", late="",
+             target="media/own", race_checks="", race_merge="", race_after="", head_ref="feat/tested",
+             head_sha="", repo_id=3, ahead=False, secret_in="", git_config=(), **changes):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        main, tree = root / "main", root / "tree"
+        env = {"PATH": os.environ["PATH"], "HOME": str(root), "GIT_CONFIG_NOSYSTEM": "1",
+               "GIT_AUTHOR_NAME": "Me", "GIT_AUTHOR_EMAIL": "me@example.com",
+               "GIT_COMMITTER_NAME": "Me", "GIT_COMMITTER_EMAIL": "me@example.com",
+               "WT_DIR": TASKS["wt:dir"]["run"], "WT_RM": TASKS["wt:rm"]["run"]}
+
+        def git(*args, cwd=main):
+            return subprocess.run(("git", *args), cwd=cwd, env=env, check=True, capture_output=True,
+                                  text=True, timeout=10).stdout.strip()
+
+        def commit(cwd, path, text):
+            Path(cwd, path).parent.mkdir(parents=True, exist_ok=True)
+            Path(cwd, path).write_text(text)
+            git("add", path, cwd=cwd)
+            git("commit", "-q", "-m", "change", cwd=cwd)
+
+        git("init", "-q", "--bare", "-b", "main", str(root / "origin"), cwd=root)
+        git("clone", "-q", str(root / "origin"), str(main), cwd=root)
+        git("checkout", "-q", "-B", "main")
+        commit(main, f"{self.OWN}/ks.yaml",
+               f"kind: Kustomization\nmetadata:\n  name: own\nspec:\n  path: ./{self.OWN}/app\n"
+               f"---\nkind: Kustomization\nmetadata:\n  name: second\nspec:\n  path: ./{self.OWN}/second\n")
+        commit(main, ".gitattributes", "*.lock binary\n")
+        git("push", "-q", "-u", "origin", "main")
+        git("clone", "-q", str(root / "origin"), str(root / "other"), cwd=root)
+        git("worktree", "add", "-q", "-b", "feat/tested", str(tree))
+        commit(tree, f"{self.OWN}/app/a.yaml", "a: 1\n")
+        commit(tree, f"{self.OWN}/app/b.yaml", "b: 1\n")
+        git("push", "-q", "origin", "feat/tested", "feat/tested:refs/pull/7/head")
+        head = git("rev-parse", "feat/tested")
+        if moved:
+            commit(root / "other", moved, "moved: true\n")
+            git("push", "-q", "origin", "main", cwd=root / "other")
+        if secret_in:
+            git("fetch", "-q", "origin")
+            if secret_in == "merge":
+                git("merge", "-q", "--no-commit", "origin/main", cwd=tree)
+            commit(tree, f"{self.OWN}/app/b.{'lock' if secret_in == 'lock' else 'yaml'}", "b: SECRET\n")
+            if secret_in == "octopus":
+                side = git("commit-tree", "-p", "origin/main", "-m", "side", "origin/main^{tree}")
+                merge = git("commit-tree", "-p", "feat/tested~1", "-p", "origin/main", "-p", side, "-m", "merge",
+                            "feat/tested^{tree}")
+                git("reset", "-q", "--hard", merge, cwd=tree)
+            git("push", "-q", "origin", "feat/tested", "feat/tested:refs/pull/7/head")
+            head = git("rev-parse", "feat/tested")
+        if ahead:
+            git("commit", "-q", "--allow-empty", "-m", "local")
+        if git_config:
+            git("config", *git_config)
+        if dirty:
+            Path(tree, "late.txt").write_text("late\n")
+        pr = {"state": "open", "draft": False, "title": "feat(media): own", "body": "What and why", "merged": False,
+              "base": {"ref": "main", "repo_id": 3}, "head": {"ref": head_ref, "sha": head_sha or head, "repo_id": repo_id},
+              } | changes
+        (root / "pr.json").write_text(json.dumps(pr))
+        (root / "calls").touch()
+        settings = {"main": main, "dir": tree, "root": root, "usage_branch": "feat/tested", "usage_force": force,
+                    "checks": checks, "scenario": scenario, "race_checks": race_checks, "race_merge": race_merge,
+                    "race_after": race_after}
+        if pr_number is not None:
+            settings["usage_pr"] = pr_number
+        script = "\n".join((
+            " ".join(f"{name}={shlex.quote(str(value))}" for name, value in settings.items()),
+            f"targets=(artemis:{target})", PR_STUBS, PR_ARG,
+            # The commits here are unsigned; LandSignatureTests covers the signature check.
+            TO_MAIN.replace('unsigned="$(', 'unsigned="$(: || '),
+            'printf "%s %s\\n" "$before" "$sha" > "$root/range"', late, CLEANUP))
+        result = subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env,
+                                capture_output=True, text=True, timeout=20)
+        calls = (root / "calls").read_text().splitlines()
+        return result, calls, git, head, root
+
+    def merges(self, calls):
+        return [call for call in calls if call.startswith("fjo pr merge")]
+
+    def assert_kept(self, git, root):
+        self.assertTrue((root / "tree").exists())
+        self.assertNotEqual(git("branch", "--list", "feat/tested"), "")
+        self.assertNotEqual(git("ls-remote", "--heads", "origin", "feat/tested"), "")
+
+    def assert_landed(self, result, git, root):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        before, sha = (root / "range").read_text().split()
+        self.assertEqual(git("diff", "--name-only", before, sha).splitlines(),
+                         [f"{self.OWN}/app/a.yaml", f"{self.OWN}/app/b.yaml"])
+        git("merge-base", "--is-ancestor", sha, "origin/main")
+        self.assertFalse((root / "tree").exists())
+        self.assertEqual(git("branch", "--list", "feat/tested"), "")
+        return sha
+
+    def test_merges_the_tested_commit_and_cleans_up(self):
+        for case in ({"moved": None}, {}, {"scenario": "new_app"}, {"race_checks": "docs/a.md"}, {"race_merge": "docs/a.md"},
+                     {"race_after": "docs/a.md"}):
+            with self.subTest(case=case):
+                result, calls, git, head, root = self.land(**case)
+                sha = self.assert_landed(result, git, root)
+                self.assertEqual(sha, (root / "merged").read_text())
+                self.assertIn(f"fjo pr checks 7 --required --match-head-commit {head} -R Exikle/home-infra", calls)
+                self.assertEqual(self.merges(calls),
+                                 [f"fjo pr merge 7 --squash --subject feat(media): own (#7) --match-head-commit {head} "
+                                  "-R Exikle/home-infra"])
+                self.assertIn(f"gitleaks {root}/main {head} {git('rev-parse', f'{head}~1')}", calls)
+                self.assertIn(f"hk {root}/tree {self.OWN}/app/a.yaml {self.OWN}/app/b.yaml", calls)
+                self.assertNotIn("Rebasing", result.stderr)
+                self.assertEqual(git("ls-remote", "--heads", "origin", "feat/tested"), "")
+
+    def test_passes_the_title_on_unchanged(self):
+        title = """feat(media): "own" 'app' `id` $HOME \\n"""
+        result, calls, git, _, root = self.land(title=title)
+        self.assert_landed(result, git, root)
+        self.assertIn(f"--subject {title} (#7) --match-head-commit", self.merges(calls)[0])
+
+    def test_without_a_pr_pushes_the_commits(self):
+        result, calls, git, _, root = self.land(pr_number=None)
+        self.assert_landed(result, git, root)
+        self.assertEqual(calls, [])
+        self.assertIn("Rebasing onto origin/main", result.stderr)
+        self.assertEqual(git("log", "--format=%s", "-3", "origin/main").splitlines(), ["change"] * 3)
+
+    def test_refuses_before_the_merge(self):
+        own, checks = f"{self.OWN}/app/c.yaml", "The required checks are not green"
+        moved, checkout = "main moved under your test, re-test", "The main checkout does not match"
+        title = "not a conventional commit subject"
+        for case, message in (({"state": "closed", "force": "true"}, "not open"),
+                              ({"draft": True, "force": "true"}, "a draft"),
+                              ({"base": {"ref": "other", "repo_id": 3}}, "does not target main"),
+                              ({"repo_id": 4, "force": "true"}, "from a fork"), ({"repo_id": None}, "from a fork"),
+                              ({"head_ref": "feat/other"}, "another branch"),
+                              ({"head_sha": "0" * 40}, "not the local commit"),
+                              ({"body": "⛔ Do not automerge: wait", "force": "true"}, "a hold note"),
+                              ({"title": "fixup! nope"}, title), ({"title": "Merge branch 'x'"}, title),
+                              ({"title": "own: the media app", "force": "true"}, title),
+                              ({"scenario": "running", "force": "true"}, "The target is not suspended"),
+                              ({"scenario": "second_running", "target": "media/own artemis:media/second"},
+                               "The target is not suspended"),
+                              ({"scenario": "unreadable", "force": "true"}, "Could not read the Kustomization"),
+                              ({"secret_in": "commit", "force": "true"}, "The secret scan failed"),
+                              ({"secret_in": "merge"}, "The secret scan failed"),
+                              ({"secret_in": "lock"}, "The secret scan failed"),
+                              ({"secret_in": "octopus", "force": "true"}, "more than two parents"),
+                              ({"git_config": ("diff.orderFile", "/missing"), "force": "true"}, "git cannot read every change"),
+                              ({"git_config": ("core.attributesFile", "/dev/null/x" + "/y" * 3000)}, "git cannot read every change"),
+                              ({"scenario": "log_fails"}, "git cannot read every change"),
+                              ({"scenario": "unformatted", "force": "true"}, "format and lint checks failed"),
+                              ({"target": "media/typo", "moved": None}, "Cannot find the path"),
+                              ({"checks": 1}, checks), ({"checks": 8}, checks),
+                              ({"checks": 1, "force": "true"}, checks), ({"checks": 8, "force": "true"}, checks),
+                              ({"moved": own}, moved), ({"race_checks": own}, moved),
+                              ({"ahead": True, "moved": None}, checkout), ({"ahead": True, "force": "true"}, checkout),
+                              ({"scenario": "api_empty"}, "Could not read the PR"),
+                              ({"pr_number": ""}, "needs a PR number"), ({"pr_number": "7x"}, "needs a PR number")):
+            with self.subTest(case=case):
+                result, calls, git, _, root = self.land(**case)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(message, result.stderr)
+                self.assertEqual(self.merges(calls), [])
+                self.assertFalse((root / "range").exists())
+                self.assert_kept(git, root)
+
+    def test_force_skips_only_the_moved_main_stop(self):
+        own = f"{self.OWN}/app/c.yaml"
+        for case in ({"moved": own}, {"race_checks": own}, {"race_merge": own}):
+            with self.subTest(case=case):
+                result, _, git, _, root = self.land(force="true", **case)
+                self.assert_landed(result, git, root)
+
+    def test_stops_before_the_resume_when_the_merge_is_in_doubt(self):
+        for case, message in (({"scenario": "refused"}, "The merge failed"),
+                              ({"scenario": "lost"}, "The merge commit is not on main"),
+                              ({"scenario": "after_api_down"}, "does not show the PR as merged"),
+                              ({"scenario": "after_api_empty"}, "does not show the PR as merged"),
+                              ({"scenario": "after_api_unmerged"}, "does not show the PR as merged"),
+                              ({"scenario": "diverged"}, "the main checkout did not update"),
+                              ({"race_merge": f"{self.OWN}/app/c.yaml"}, "main moved under your test just before")):
+            with self.subTest(case=case):
+                result, _, git, _, root = self.land(**case)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(message, result.stderr)
+                self.assertFalse((root / "range").exists())
+                self.assert_kept(git, root)
+
+    def test_keeps_work_that_the_pr_did_not_merge(self):
+        commit = 'git -C "$dir" commit -q --allow-empty -m late'
+        for case in ({"dirty": True}, {"late": commit}, {"late": f'{commit}; git -C "$dir" push -q origin feat/tested'}):
+            with self.subTest(case=case):
+                result, _, git, _, root = self.land(**case)
+                self.assertNotEqual(result.returncode, 0)
+                self.assert_kept(git, root)
+
+    def test_keeps_a_remote_branch_with_new_commits(self):
+        late = ('git -C "$root/other" fetch -q; git -C "$root/other" checkout -q feat/tested; '
+                'git -C "$root/other" commit -q --allow-empty -m late; git -C "$root/other" push -q origin feat/tested')
+        result, _, git, _, root = self.land(late=late)
+        self.assert_landed(result, git, root)
+        self.assertIn("Kept the remote branch", result.stderr)
+        self.assertNotEqual(git("ls-remote", "--heads", "origin", "feat/tested"), "")
+
+    def test_keeps_a_remote_branch_that_another_open_pr_uses(self):
+        for scenario in ("child_pr", "twin_pr", "list_down", "list_empty"):
+            with self.subTest(scenario=scenario):
+                result, _, git, _, root = self.land(scenario=scenario)
+                self.assert_landed(result, git, root)
+                self.assertIn("Kept the remote branch", result.stderr)
+                self.assertNotEqual(git("ls-remote", "--heads", "origin", "feat/tested"), "")
+
+    def test_warns_about_a_target_that_cannot_be_suspended(self):
+        for scenario, warns in (("new_app", True), ("", False)):
+            with self.subTest(scenario=scenario):
+                result, *_ = self.land(scenario=scenario)
+                self.assertEqual("Not in the cluster yet" in result.stderr, warns)
+
+    def test_the_pr_flag_has_the_name_that_the_scripts_read(self):
+        self.assertIn('#USAGE flag "--pr <number>"', LAND)
+        self.assertIn('flag "--pr <number>"', TASKS["wt:rm"]["usage"])
+
+    def test_removing_the_worktree_fetches_the_merge_first(self):
+        late = 'fjo pr merge 7; cd "$main"; mise run //:wt:rm feat/tested --pr 7; exit'
+        result, _, git, _, root = self.land(late=late, pr_number=None, moved=None)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((root / "tree").exists())
+        self.assertEqual(git("branch", "--list", "feat/tested"), "")
+
+    def test_removing_the_worktree_needs_the_merged_pr(self):
+        rm = 'cd "$main"; mise run //:wt:rm feat/tested'
+        lost = 'server commit-tree -p main -m lost main^{tree} > "$root/merged"; '
+        for case, message in (({"late": rm}, "add --pr"),
+                              ({"late": f"{rm} --pr 7", "pr_number": None, "moved": None}, "The PR is not merged"),
+                              ({"late": f"{lost}{rm} --pr 7"}, "its merge commit is not on main")):
+            with self.subTest(case=case):
+                result, _, git, _, root = self.land(**case)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assert_kept(git, root)
 
 
 if __name__ == "__main__":

@@ -41,20 +41,20 @@ Before you write any files, read these files:
 > skill writes the files, and the other checks them against the same spec. A duplicate lets
 > the two drift apart. A partial read gives a partial spec.
 
-Goal: scaffold one new app and prove that it renders. Then hand it to the user to confirm live.
+Goal: scaffold one new app, and prove that it renders and works live.
 
 Success has three parts:
 
 1. `mise run //kube/clusters/<cluster>:render-ks <ns> <ks-name>` succeeds.
 2. `mise run //kube/clusters/<cluster>:test-ks <ns> <ks-name>` suspends the target and
    applies cleanly.
-3. The user confirmed that the app works.
+3. The live checks show that the app works.
 
 Edit in a worktree. Work in a T3 worktree thread (`AGENTS.md` rule 7).
 
-Stop when the app is applied and you asked for confirmation. Do not commit before the user
-confirms. This repo reconciles `main` straight to production, with no staging. The sequence,
-including when it is safe to resume, is in `.agents/instructions/commit-style.md` § The sequence.
+This repo reconciles `main` straight to production, with no staging. The sequence, including when to
+wait for the user and when it is safe to resume, is in `.agents/instructions/commit-style.md`
+§ The sequence and § Go-ahead.
 
 ## Step 1: Gather Requirements
 

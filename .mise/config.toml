@@ -78,14 +78,28 @@ git -C "$main" worktree list --porcelain \
 
 [tasks."wt:rm"]
 description = "Remove a worktree and its branch; refuses if it has uncommitted work or unmerged commits"
-usage = 'arg "<branch>" help="Branch name, <type>/<slug>"'
+usage = '''
+arg "<branch>" help="Branch name, <type>/<slug>"
+flag "--pr <number>" help="The squash-merged PR of the branch, whose own commits never reach main"
+'''
 run = '''
 main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-git -C "$main" merge-base --is-ancestor "$usage_branch" main || mise run //:log fatal "Branch is not merged into main" branch "$usage_branch"
+tip="$(git -C "$main" rev-parse "refs/heads/$usage_branch")"
+delete=-d
+if [[ -n "${usage_pr:-}" ]]; then
+    delete=-D
+    sha="$(fjo api "repos/Exikle/home-infra/pulls/$usage_pr" | jq -r 'select(.merged) | .merge_commit_sha')"
+    git -C "$main" fetch -q origin
+    [[ -n "$sha" ]] && git -C "$main" merge-base --is-ancestor "$sha" origin/main || mise run //:log fatal "The PR is not merged, or its merge commit is not on main" pr "$usage_pr"
+    head="$(git -C "$main" ls-remote origin "refs/pull/$usage_pr/head" | cut -f1)"
+    [[ "$head" == "$tip" ]] || mise run //:log fatal "The branch has commits that the PR did not merge" pr "$usage_pr" branch "$usage_branch"
+else
+    git -C "$main" merge-base --is-ancestor "$usage_branch" main || mise run //:log fatal "Branch is not merged into main. For a squash-merged PR, add --pr <number>" branch "$usage_branch"
+fi
 dir="$(mise run -q //:wt:dir "$usage_branch")"
 [[ -n "$dir" ]] || mise run //:log fatal "No worktree for the branch" branch "$usage_branch"
 git -C "$main" worktree remove "$dir"
-git -C "$main" branch -d "$usage_branch"
+git -C "$main" branch "$delete" "$usage_branch"
 '''
 
 [tasks."wt:ls"]
@@ -94,6 +108,7 @@ run = "git worktree list"
 
 [tools]
 actionlint = "1.7.12"
+"aqua:gitleaks/gitleaks" = "8.30.1"
 talos = "1.15.0"
 "github:home-operations/kopiur" = "0.11.7"
 opentofu = "1.13.14"

@@ -1,8 +1,8 @@
 # Module: Test and Commit
 
-The sequence is defined once, in `.agents/instructions/commit-style.md` § The sequence. The default
-path is `test-ks`, the user's confirmation, a commit, then `land`. The manual steps there are the
-fallback. Follow that file. This module does not restate it. This module adds only what is
+The sequence is defined once, in `.agents/instructions/commit-style.md` § The sequence. It has
+the order for a PR and for a direct push, and it says when to wait for the user. Follow that file.
+This module does not restate it. This module adds only what is
 specific to a session that a skill drives.
 
 Edit in a T3 worktree thread (`AGENTS.md` rule 7).
@@ -44,8 +44,8 @@ kubectl get pods -n <namespace> -l app.kubernetes.io/name=<app>
 kubectl describe helmrelease <app> -n <namespace>
 ```
 
-Wait for the explicit confirmation of the user before you commit. A running pod is not
-confirmation. Only the word of the user is.
+A running pod alone is not proof. `commit-style.md` § Go-ahead says when you land on your own and
+when you wait for the user.
 
 ## Staging and message
 
@@ -59,8 +59,10 @@ git add <each file that find listed> kube/clusters/<cluster>/apps/<namespace>/ku
 - New app: `feat(<namespace>): deploy <app>`
 - Convention fix: `fix(<namespace>): bring <app> manifests to convention`
 
-After the commit, run `land` (`commit-style.md` § The sequence). It pushes, waits for the
-artifact, the root and `base`, and then resumes the app. If you use the manual fallback, finish
+`land` puts the change on `main`, waits for the artifact, the root and `base`, and then resumes the
+app. If you use the manual fallback, finish
 step 5 of `landing.md`. If a session stops before the resume, the app stays suspended.
+A new app is the exception: Flux starts it as soon as it is on `main`.
 
-Pull requests are for Renovate only (`commit-style.md` § Two-identity signing model).
+A new app is a feature, so it goes through a PR. Use the PR order in
+`commit-style.md` § The sequence: commit and push first, then test that commit live.

@@ -2,8 +2,8 @@
 
 ## Core Workflow
 
-Test live before you commit, because `main` goes directly to production. The sequence, and the
-`suspend-ks`, `resume-ks`, `test-ks` and `land` tasks that run it, are in
+Test live before a change reaches `main`, because `main` goes directly to production. The sequence,
+and the `suspend-ks`, `resume-ks`, `test-ks` and `land` tasks that run it, are in
 `.agents/instructions/commit-style.md` § The sequence and `tooling.md` § mise tasks. This file
 does not restate them. Those files win.
 

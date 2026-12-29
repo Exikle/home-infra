@@ -23,10 +23,11 @@ Before you edit, read these files:
 Goal: land one change, and prove that it is the change you meant.
 
 The skill succeeds when three things are true. `mise run //kube/clusters/artemis:diff-ks` shows
-only your intended difference. The app is applied live. The user confirmed that it still works.
+only your intended difference. The app is applied live. The live checks show that it still works.
 
-Stop when you applied the change and asked for confirmation. Never commit before the user confirms.
-`main` reconciles straight to production, and there is no staging cluster.
+`main` reconciles straight to production, and there is no staging cluster. The order of the commit,
+the live test and the landing, and when to wait for the user, are in
+`.agents/instructions/commit-style.md` § The sequence and § Go-ahead.
 
 > This skill does not cover these cases: a Renovate image bump (use `triage-renovate`), a stuck
 > reconcile (`fix-flux`), a PVC that you must reprovision onto new StorageClass parameters

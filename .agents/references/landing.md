@@ -1,9 +1,9 @@
 # Landing a change by hand — home-infra
 
-`commit-style.md` § The sequence is the default path (`test-ks`, the user's confirmation, then
-`land`), and it wins. This file is the manual fallback. Use it when a task fails, or when `land`
-stops halfway. The examples use Artemis. For Frostlink, use the same tasks under
-`//kube/clusters/frostlink:` and `--context frostlink`.
+`commit-style.md` § The sequence is the default path, and it wins. This file is the manual fallback.
+Use it when a task fails, or when `land` stops halfway. Step 4 is for direct pushes only, never for a
+PR. The examples use Artemis. For Frostlink, use the same tasks under `//kube/clusters/frostlink:` and
+`--context frostlink`.
 
 ## What `land` checks and does
 
@@ -11,14 +11,33 @@ stops halfway. The examples use Artemis. For Frostlink, use the same tasks under
 clean, and the main checkout is on `main` and clean. If `origin/main` moved, it rebases the branch.
 It stops with "main moved under your test, re-test" when the new commits touch `kube/base/`,
 `kube/components/`, `components/` or `apps/flux-system/base/` of a target's cluster, or the
-`ks.yaml` or path of a tested Kustomization. For the root, that path is all of
-`kube/clusters/<cluster>/apps/`. `--force` skips that stop. It also stops before the push when the
+`ks.yaml`, path or namespace `kustomization.yaml` of a tested Kustomization. For the root, that path
+is all of `kube/clusters/<cluster>/apps/`. `--force` skips that stop. It also stops before the push when the
 root or `base` is suspended and is not one of the targets, because another session owns that pause.
 It waits up to 15 minutes for the artifact of each cluster. If the OCIRepository goes `Ready=False`,
 or the `Push OCI Artifact` run fails, it stops and leaves the Kustomizations suspended. Otherwise it
 waits until the root and then `base` applied the current artifact. It resumes either one only if it
 is a target. Then it resumes each target, and removes the worktree and the remote branch. A later
 commit on `main` that contains yours also counts.
+
+With `--pr <number>`, `land` does not rebase or push. It stops when the PR is not open, is a draft,
+comes from a fork, has a hold note (⛔), or has another head than your local branch. It also stops
+when a target is not suspended, when the title is not a conventional commit subject, when `hk check`
+or `gitleaks` fails on the PR, or when a required check is not green. `gitleaks` uses the config and
+ignore file of the main checkout and disregards `gitleaks:allow` comments, so a PR cannot loosen its
+own scan. The commit hooks also fix `$schema` lines and refuse large files. `hk check` cannot do that,
+so never skip the hooks. The "main moved" stop still applies. Then it squash-merges that exact commit, makes sure that the merge commit
+is on `main`, and waits and resumes as above.
+
+Forgejo cannot pin `main` for a merge, so a push can still land between the last check and the merge.
+`land` looks for that right after the merge. If the push touched what you tested, it stops and leaves
+the targets suspended. A new app cannot be suspended before it is on `main`, so Flux can already run
+it with that push. `land` warns about each new target before the merge. If it then stops, check the
+new app at once. If the merge worked but a later step fails, do not run `land` again: follow
+§ Finish a merged PR by hand.
+
+A push that lands after yours does not stop `land`, with or without `--pr`. Whoever pushed it tests
+it on top of your commit.
 
 For each target that uses an `ExternalArtifact`, `land` waits for that artifact to carry the
 commit before it resumes the target. If the wait times out after about 3 minutes, `land` leaves
@@ -57,9 +76,9 @@ Run `mise run //kube/clusters/artemis:apply-ks <ns> <ks-name>` with the worktree
 directory, so that mise uses the task files of the worktree. From the main checkout, it builds
 the manifests of `main` and silently re-applies the old version.
 
-## Step 3. Wait for the user
+## Step 3. Check that it works
 
-Wait until the user tells you that it works. A running pod is not confirmation.
+Do step 2 of `commit-style.md` § The sequence. It also says when to wait for the user.
 
 ## Step 4. Commit and push through the main checkout
 
@@ -78,6 +97,24 @@ git -C <main> push origin main
 
 After step 5, run `mise run //:wt:rm <type>/<slug>`.
 
+## Finish a merged PR by hand
+
+1. Get the merge commit, and make sure that it is on `main`:
+
+    ```bash
+    fjo api repos/Exikle/home-infra/pulls/<number> | jq -r 'select(.merged) | .merge_commit_sha'
+    git -C <main> pull --ff-only
+    git -C <main> merge-base --is-ancestor <merge_commit_sha> main && echo LANDED
+    ```
+
+2. If `land` said that `main` moved just before the merge, run `test-ks` from a new worktree on the
+   current `origin/main`, and check that the live deployment works. Note the commit that you tested.
+3. Do Step 5. Your commit is the one that you tested in step 2, or else the merge commit. If that
+   commit changed nothing that the artifact of the cluster contains, no artifact carries it. Then use
+   the newest commit before it that did.
+4. Run `mise run //:wt:rm <type>/<slug> --pr <number>`. It refuses if the branch has work that the PR
+   did not merge.
+
 ## Step 5. Wait for the artifact, then resume
 
 Wait for the `Push OCI Artifact` run on your commit to go green. It is one workflow with an
@@ -89,8 +126,12 @@ artifact carries your commit:
 ```bash
 kubectl get ocirepository -n flux-system flux-system --context artemis \
   -o jsonpath='{.status.artifact.metadata.org\.opencontainers\.image\.revision}'
-# main@sha1:<git sha> — compare against `git rev-parse HEAD`
+# main@sha1:<git sha> — compare against your commit on main
 ```
+
+A later commit also counts when it contains yours:
+`git -C <main> fetch origin && git -C <main> merge-base --is-ancestor <your commit> <artifact commit> && echo CARRIES`.
+The same is true for an `ExternalArtifact`.
 
 Use that metadata field, not `.status.artifact.revision`, which is `main@sha256:<OCI digest>`
 and never matches a git sha. Do not watch for a change in the digest either: if an earlier sync

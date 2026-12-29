@@ -350,6 +350,6 @@ The test does not change the boot default. If you lose access, the timer reboots
 bootable configuration. If the checks pass, stop `hestia-safety-reboot.timer` and confirm that
 `systemctl list-units --all 'hestia-safety*'` shows no units.
 
-Land `nix/` changes with signed direct pushes to `main`. See the signing rules in
-[Commit Style](../instructions/commit-style.md#two-identity-signing-model). Comin pulls and deploys
-from `main`.
+Land `nix/` changes on `main` by PR or direct push, as
+[Commit Style](../instructions/commit-style.md#pr-or-direct-push) describes. `land` does not cover
+them. Test them as above before you merge or push. Comin pulls and deploys from `main`.

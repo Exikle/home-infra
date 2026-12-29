@@ -49,9 +49,9 @@ Outside a task, pass the context on both clusters: `--context artemis` or
 ## The rules that apply to every turn
 
 1. `main` is production. There is no staging cluster, and every push to `main` reaches the
-   cluster when CI publishes its artifact. Test a change live before you commit it:
+   cluster when CI publishes its artifact. Test a change live before it reaches `main`:
    `mise run //kube/clusters/<cluster>:test-ks <ns> <ks>...` from your worktree. Then check that
-   the live deployment works, and commit and land it (`commit-style.md` § Go-ahead says when you
+   the live deployment works, and land it (`commit-style.md` § Go-ahead says when you
    land on your own and when you wait for the user). If you test by hand, suspend the target
    Kustomization first. `apply-ks` suspends nothing, and a Kustomization that reconciles on its
    own interval silently reverts your edits. The root keeps running.
@@ -73,8 +73,8 @@ Outside a task, pass the context on both clusters: `--context artemis` or
    type (`feat`, `fix`, `chore`, …), and runs `mise run //:wt:setup` to copy in the gitignored
    files from `.worktreeinclude`. If you start in the main checkout, stop and ask for a T3
    worktree thread. Use one agent per worktree. When the branch is merged, run
-   `mise run //:wt:rm <type>/<slug>`. The hk step `agent-main-checkout` refuses agent commits in
-   the main checkout.
+   `mise run //:wt:rm <type>/<slug>`, with `--pr <number>` for a squash-merged PR. The hk step
+   `agent-main-checkout` refuses agent commits in the main checkout.
 8. Frostlink is one node, so a reboot is a full outage. Upgrade it only with
    `mise run //kube/clusters/frostlink/talos:upgrade <version>`, with the user watching. Do not
    run `talosctl upgrade`, `reboot` or `shutdown` against it by hand. Do not type or hand-edit
