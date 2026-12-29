@@ -30,12 +30,15 @@ releases:
           - postsync
         showlogs: true
       - # Apply ClusterSecretStore
-        command: kubectl
+        command: bash
         args:
-          - apply
-          - --server-side
-          - --field-manager=kustomize-controller
-          - --filename=../../apps/external-secrets/onepassword-connect/app/clustersecretstore.yaml
+          - -o
+          - pipefail
+          - -c
+          - >-
+            kubectl kustomize ../../apps/external-secrets/onepassword-connect/app
+            | yq -e 'select(.kind == "ClusterSecretStore")'
+            | kubectl apply --server-side --field-manager=kustomize-controller --filename=-
         events:
           - postsync
         showlogs: true

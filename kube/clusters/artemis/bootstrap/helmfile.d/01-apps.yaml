@@ -87,13 +87,15 @@ releases:
           - postsync
         showlogs: true
       - # Apply ExternalSecret Resources
-        command: kubectl
+        command: bash
         args:
-          - apply
-          - --context={{ env "KUBE_CONTEXT" | default "artemis" }}
-          - --server-side
-          - --field-manager=kustomize-controller
-          - --filename=../../apps/external-secrets/onepassword-connect/app/clustersecretstore.yaml
+          - -o
+          - pipefail
+          - -c
+          - >-
+            kubectl kustomize ../../apps/external-secrets/onepassword-connect/app
+            | yq -e 'select(.kind == "ClusterSecretStore")'
+            | kubectl --context={{ env "KUBE_CONTEXT" | default "artemis" }} apply --server-side --field-manager=kustomize-controller --filename=-
         events:
           - postsync
         showlogs: true
