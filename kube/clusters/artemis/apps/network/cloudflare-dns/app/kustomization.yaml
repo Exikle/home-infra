@@ -5,7 +5,6 @@ kind: Kustomization
 resources:
   - ../../../../../../base/network/cloudflare-dns/app
   - ./dnsendpoint.yaml
-  - ./externalsecret.yaml
 configMapGenerator:
   - name: cloudflare-dns-values
     files:

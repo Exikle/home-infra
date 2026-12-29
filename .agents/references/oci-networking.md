@@ -26,14 +26,16 @@ Where a route is defined: `frostlink.md` § Apps, which wins.
 
 ### external-dns-cloudflare
 
-The app directory is `kube/clusters/frostlink/apps/network/cloudflare-dns/`. The Deployment is
-named `external-dns-cloudflare`. Search for that name when you inspect the cluster. The flags are in
-`cloudflare-dns/app/helmrelease.yaml`. These flags cause trouble:
+The app is shared: `kube/base/network/cloudflare-dns/`. What differs on Frostlink is in
+`kube/clusters/frostlink/apps/network/cloudflare-dns/`. The Deployment is named
+`external-dns-cloudflare`. Search for that name when you inspect the cluster. These flags cause
+trouble:
 
 - `--policy sync`. It deletes records that it believes it owns.
 - `--gateway-name external-gateway`. It ignores routes on any other gateway.
 
-There is no `--cloudflare-proxied`. So every record is grey (DNS-only) and points at the node.
+Frostlink does not set `--cloudflare-proxied`, so its records are grey (DNS-only) by default and point
+at the node.
 
 The DNS target annotation on the gateway is `external-dns.kubernetes.io/target: external.frostlink.dev`.
 `DNSEndpoint/front-door` (`envoy-gateway/app/dnsendpoint.yaml`) makes `external.frostlink.dev` a
