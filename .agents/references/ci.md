@@ -185,9 +185,9 @@ on that.
    image that only the head has, in any field, argument or env value. An image that the registry says
    does not exist fails the job. The 1Password Connect chart 2.4.4 merged twice (#3845, #3857) with
    images that were never on ghcr.io, and the render passed both times. These are only warnings, so a
-   registry problem does not block every merge: an outage, a rate limit, an image that needs a login,
-   a merge base that does not render, and images left after two minutes of lookups. Do not use
-   `flate diff images` here: it listed nothing for 36 of 40 real updates.
+   registry problem does not block every merge: an outage, a rate limit that lasts three tries, an
+   image that needs a login, a merge base that does not render, and images left after two minutes of
+   lookups. Do not use `flate diff images` here: it listed nothing for 36 of 40 real updates.
 
 The job does not use `mise-action` or `actions/checkout`. Even on a cache hit, `mise-action`
 restored a 113 MB cache and fetched mise-config twice, which took as long as the render. The flate

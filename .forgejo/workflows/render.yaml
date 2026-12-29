@@ -260,7 +260,13 @@ jobs:
             if [[ $image =~ ^(.+):[^:/@]+(@sha256:[0-9a-f]+)$ ]]; then ref="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"; fi
             # Without --debug, docker reports some login refusals as "no such manifest". It also ignores
             # the first stop signal, so -k is needed.
-            if err=$(timeout -k 5 30 docker --debug manifest inspect "$ref" 2>&1 >/dev/null); then
+            for _ in 1 2 3; do
+              rc=0
+              err=$(timeout -k 5 30 docker --debug manifest inspect "$ref" 2>&1 >/dev/null) || rc=$?
+              if [ "$rc" = 0 ] || ! grep -q toomanyrequests <<< "$err"; then break; fi
+              sleep 1
+            done
+            if [ "$rc" = 0 ]; then
               echo "found $image"
             elif grep -qiE 'manifest unknown|name unknown' <<< "$err" && ! grep -q 'is a manifest list' <<< "$err"; then
               echo "::error::$image does not exist"
