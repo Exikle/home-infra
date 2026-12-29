@@ -178,8 +178,16 @@ on that.
    live) and `FLATE_DISABLE_CHART_DIGEST_TRACKING=true` (an exact chart version stays cached). If
    the binary was not in the cache, it downloads the release and checks its sigstore bundle with
    `cosign verify-blob` against the flate release workflow identity, the same trust that mise
-   gets from GitHub attestations. It ends with
+   gets from GitHub attestations. About one render in 200 finds no objects, prints nothing and still
+   exits 0 (flate 0.8.3). So an empty render is tried three times, then fails the job. It ends with
    `flate cache gc --max-age 168h`, so the cache does not grow without end.
+5. On a pull request, the merge base is rendered too, and `docker manifest inspect` looks up each
+   image that only the head has, in any field, argument or env value. An image that the registry says
+   does not exist fails the job. The 1Password Connect chart 2.4.4 merged twice (#3845, #3857) with
+   images that were never on ghcr.io, and the render passed both times. These are only warnings, so a
+   registry problem does not block every merge: an outage, a rate limit, an image that needs a login,
+   a merge base that does not render, and images left after two minutes of lookups. Do not use
+   `flate diff images` here: it listed nothing for 36 of 40 real updates.
 
 The job does not use `mise-action` or `actions/checkout`. Even on a cache hit, `mise-action`
 restored a 113 MB cache and fetched mise-config twice, which took as long as the render. The flate

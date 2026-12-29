@@ -193,7 +193,80 @@ jobs:
           fail=0
           for c in $CLUSTERS; do
             echo "Rendering $c"
-            "$bin" build all --no-progress --path "kube/clusters/$c" > /dev/null || fail=1
+            # Now and then flate finds no objects, prints nothing and still exits 0. A retry works.
+            for _ in 1 2 3; do
+              "$bin" build all --no-progress --path "kube/clusters/$c" > "/tmp/head-$c.yaml" || { fail=1; break; }
+              [ ! -s "/tmp/head-$c.yaml" ] || break
+            done
+            [ -s "/tmp/head-$c.yaml" ] || { echo "::error::$c rendered nothing"; fail=1; }
           done
           "$bin" cache gc --max-age 168h > /dev/null || true
+          exit "$fail"
+
+      # A chart can render cleanly and still name an image that was never published. Only a registry
+      # that answers "no such tag" fails the job; an outage, a rate limit or a login is a warning.
+      # `flate diff images` is not used: it misses most image changes.
+      - name: Check that changed images exist
+        if: forgejo.event_name == 'pull_request' && steps.prepare.outputs.clusters != ''
+        shell: bash
+        env:
+          API_URL: ${{ forgejo.server_url }}/api/v1/repos/${{ forgejo.repository }}
+          CLONE_URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}.git
+          GIT_TOKEN: ${{ forgejo.token }}
+          PR_NUMBER: ${{ forgejo.event.pull_request.number }}
+          CLUSTERS: ${{ steps.prepare.outputs.clusters }}
+          FLATE_VERSION: ${{ steps.prepare.outputs.flate }}
+        run: |-
+          set -euo pipefail
+          bin="/tmp/flate-bin/${FLATE_VERSION}/flate"
+          auth="Authorization: token ${GIT_TOKEN}"
+          # Full names anywhere, args and env included. Short Docker Hub names only in image fields.
+          # A tag that ends in a template is skipped, and a full stop after a tag is cut off.
+          images() {
+            {
+              sed -nE "s#^[[:space:]]*(- )?(image|imageName|reference): *[\"']?([^\"' {}:]+[:@][^\"' {}/]+)[\"']?\$#\3#p" "$1"
+              sed -E "s#oci://##g; s#[a-z0-9+]+://[^\"' ]*##g" "$1" |
+                grep -oE '([a-z0-9-]+\.)+[a-z]+(:[0-9]+)?/[A-Za-z0-9._/-]+(:[A-Za-z0-9_][A-Za-z0-9._-]*[{$%<]?)?(@sha256:[0-9a-f]{64})?' |
+                sed -E '/[{$%<]$/d; s#[.-]+$##' | grep -E '/[^/]*[:@]' || true
+            } | LC_ALL=C sort -u
+          }
+          if ! base=$(curl -fsS --retry 3 -H "$auth" "${API_URL}/pulls/${PR_NUMBER}" | jq -er .merge_base) ||
+            ! git -c "http.extraHeader=${auth}" fetch -q --depth 1 "$CLONE_URL" "$base" ||
+            ! git worktree add -q --detach /tmp/base "$base"; then
+            echo "::warning::Images not checked: could not read the merge base"
+            exit 0
+          fi
+          new=""
+          for c in $CLUSTERS; do
+            if ! (cd /tmp/base && timeout 60 "$bin" build all --no-progress --path "kube/clusters/$c") > "/tmp/base-$c.yaml"; then
+              echo "::warning::Images not checked for $c: $base does not render"
+              continue
+            fi
+            if [ -z "$(images "/tmp/base-$c.yaml")" ]; then
+              echo "::warning::Images not checked for $c: $base rendered no images"
+              continue
+            fi
+            new+=$(LC_ALL=C comm -13 <(images "/tmp/base-$c.yaml") <(images "/tmp/head-$c.yaml"))$'\n'
+          done
+          fail=0 SECONDS=0
+          while IFS= read -r image; do
+            [ -n "$image" ] || continue
+            if [ "$SECONDS" -gt 120 ]; then
+              echo "::warning::Stopped after two minutes; images from $image on were not checked"
+              break
+            fi
+            # With both a tag and a digest, docker reports a missing digest as a failed verification.
+            ref=$image
+            if [[ $image =~ ^(.+):[^:/@]+(@sha256:[0-9a-f]+)$ ]]; then ref="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"; fi
+            # Without --debug, docker reports some login refusals as "no such manifest". It also ignores
+            # the first stop signal, so -k is needed.
+            if err=$(timeout -k 5 30 docker --debug manifest inspect "$ref" 2>&1 >/dev/null); then
+              echo "found $image"
+            elif grep -qiE 'manifest unknown|name unknown' <<< "$err" && ! grep -q 'is a manifest list' <<< "$err"; then
+              echo "::error::$image does not exist"
+              fail=1
+            else
+              echo "::warning::Could not check $image: $(tail -n 1 <<< "$err")"
+            fi
+          done < <(LC_ALL=C sort -u <<< "$new")
           exit "$fail"
