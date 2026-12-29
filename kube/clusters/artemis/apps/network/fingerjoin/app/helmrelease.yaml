@@ -27,11 +27,17 @@ spec:
             env:
               RUST_LOG: fingerjoin=info,tower_http=info
               SERVED_DOMAINS: dcunha.io
+    rbac:
+      bindings:
+        fingerjoin:
+          forceRename: fingerjoin-network
+      roles:
+        fingerjoin:
+          forceRename: fingerjoin-network
     route:
       app:
         annotations:
-          gatus.home-operations.com/endpoint: |-
-            conditions: ["[STATUS] == 400"]
+          gatus.home-operations.com/enabled: "false"
         hostnames:
           - dcunha.io
         parentRefs:
