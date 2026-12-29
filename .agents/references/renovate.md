@@ -630,18 +630,21 @@ status event, and they race on the update of the `main` ref. The losers of that 
 reachable from `main`. The bump silently does not land, and the API reports no error. A batch of
 nine once lost three PRs this way. The team had to recover them by cherry-pick.
 
-This flag has two more traps:
+This flag has three more traps:
 
 - It never fires if the checks already passed. No new status event arrives to trigger it, so the
   PR only sits there and looks queued.
 - `merged=true` is not proof that the change reached `main`.
+- Forgejo 17.0.5 does not keep the commit you checked (`head_commit_id`) for a queued merge. A newer
+  push can merge unchecked.
 
-Merge one PR after the other with `fjo`, and make sure that each one landed.
+Merge one PR after the other with `fjo`, and make sure that each one landed. Give the full SHA of
+the commit you checked, so that a newer push cannot merge.
 `FORGEJO_HOST` and `FORGEJO_TOKEN` come from the mise env of the repo, so there is no `--login` to
 pass:
 
 ```bash
-fjo pr merge <PR_NUMBER> --squash --delete-branch -R Exikle/home-infra
+fjo pr merge <PR_NUMBER> --squash --delete-branch --match-head-commit <CHECKED_SHA> -R Exikle/home-infra
 git fetch origin main && git branch -r --contains <merge_commit_sha> | grep -q origin/main \
   && echo LANDED || echo LOST
 ```
