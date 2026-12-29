@@ -202,7 +202,7 @@ kube/clusters/artemis/apps/cert-manager/cert-manager/app/
                          plus the files below. configMapGenerator cert-manager-values
                          from values.yaml, label reconcile.fluxcd.io/watch: Enabled
   values.yaml            only the values that differ on Artemis
-  grafanadashboard.yaml, prometheusrule.yaml   objects only Artemis runs
+  grafanadashboard.yaml  object only Artemis runs
 ```
 
 The artifact keeps every folder at its repo path, so the `../../../../../../base` path works both
