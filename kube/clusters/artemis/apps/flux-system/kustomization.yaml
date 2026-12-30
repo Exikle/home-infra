@@ -11,4 +11,4 @@ components:
 resources:
   - ./base/cluster-vars.yaml
   - ./base/ks.yaml
-  - ./flux-operator-oidc/ks.yaml
+  - ./flux-operator/ks.yaml

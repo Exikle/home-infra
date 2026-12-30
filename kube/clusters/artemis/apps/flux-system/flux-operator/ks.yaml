@@ -9,11 +9,11 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: flux-operator
-  path: ./kube/clusters/artemis/apps/flux-system/flux-operator-oidc/app
+  path: ./kube/clusters/artemis/apps/flux-system/flux-operator/oidc
   prune: true
   sourceRef:
     kind: ExternalArtifact
-    name: flux-operator-oidc
+    name: flux-operator
   interval: 1h
   dependsOn:
     - name: zitadel-groups

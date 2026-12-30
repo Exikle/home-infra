@@ -22,8 +22,8 @@ and `diff-ks`, and report to the main session.
 Run these before `test-ks` (or, on the manual path, before `apply-ks`):
 
 ```bash
-# The ks name is metadata.name in ks.yaml, not always <app>
-grep "^  name:" kube/clusters/<cluster>/apps/<namespace>/<app>/ks.yaml
+# The ks name is metadata.name in ks.yaml, not always <app>. Pick the one whose path holds your files.
+rg -n "^  (name|path):" kube -g '**/<namespace>/<app>/ks.yaml'
 
 # Render offline, then see what the change would move in the live cluster
 mise run //kube/clusters/<cluster>:render-ks <namespace> <ks-name>

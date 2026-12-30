@@ -43,11 +43,15 @@ here. The commands below find both:
 ```bash
 # The Kustomization name is metadata.name in ks.yaml — it is NOT always <app>,
 # and one ks.yaml may hold several documents (one per sub-directory).
-grep -n "^  name:" kube/clusters/artemis/apps/<namespace>/<app>/ks.yaml
+rg -n "^  (name|path):" kube -g '**/<namespace>/<app>/ks.yaml'
 
 # What files exist for this app
-find kube/clusters/artemis/apps/<namespace>/<app> -type f | sort
+rg --files kube -g '**/<namespace>/<app>/**' | sort
 ```
+
+A shared app has its `ks.yaml` in `kube/base/`, and a cluster can add its own next to its
+differences. Use the Kustomization whose `path` holds the files you edit. For example,
+`flux-operator` deploys the operator, and `flux-operator-oidc` only its sign-in on Artemis.
 
 Each kind of change lives in one file:
 

@@ -509,6 +509,40 @@ class BaseFolderReadTests(unittest.TestCase):
                 self.assertEqual(f"{path}: reads kube/{other}, the base folder" in result.stdout, bool(old), result.stdout + result.stderr)
                 self.assertEqual(result.returncode, 1 if old else 0, result.stdout + result.stderr)
 
+    def test_cluster_part_of_a_shared_app(self):
+        path = "clusters/artemis/apps/flux-system/flux-operator/ks.yaml"
+        name, oidc = "  name: flux-operator-oidc\n", "flux-operator/oidc\n"
+        for change, message in (
+            (lambda text: text, ""),
+            (lambda text: text.replace(name, "  name: flux-operator\n"), "flux-operator is already a Kustomization"),
+            (lambda text: text.replace(name, "  name: flux-instance\n"), "flux-instance is already a Kustomization"),
+            (lambda text: text + text.replace(name, "  name: flux-operator\n"), "flux-operator is already a Kustomization"),
+            (lambda text: text.replace(oidc, "flux-operator/app\n"), "which kube/base/flux-system/flux-operator/ks.yaml already applies"),
+            (lambda text: text.replace(oidc, "flux-instance/app\n"), "is not a folder inside"),
+            (lambda text: text.replace("artemis/apps/flux-system/" + oidc, "frostlink/apps/flux-system/flux-operator/app\n"), "is not a folder inside"),
+            (lambda text: text.replace(oidc, "flux-operator/missing\n"), "is not a folder inside"),
+            (lambda text: "".join(line for line in text.splitlines(True) if not line.startswith("  path:")), "is not a folder inside"),
+        ):
+            with self.subTest(message=message):
+                result = self.check(path, change)
+                self.assertIn(message, result.stdout, result.stderr)
+                self.assertEqual(result.returncode, 1 if message else 0, result.stdout + result.stderr)
+
+    def test_a_quoted_shared_path_is_still_found(self):
+        path = "base/flux-system/flux-operator/ks.yaml"
+        shared = "./kube/clusters/${CLUSTER}/apps/flux-system/flux-operator/"
+        result = self.check(path, lambda text: text.replace(shared + "app\n", f'"{shared}oidc"\n'))
+        self.assertIn(f"flux-operator/oidc, which kube/{path} already applies", result.stdout, result.stderr)
+        self.assertEqual(result.returncode, 1)
+
+    def test_cluster_only_app_with_a_shared_name(self):
+        path = "clusters/artemis/apps/kube-system/multus/ks.yaml"
+        for name, message in (("reloader", "reloader is already a Kustomization in kube/base/kube-system"), ("flux-operator", "")):
+            with self.subTest(name=name):
+                result = self.check(path, lambda text: text.replace("&app multus\n", f"&app {name}\n"))
+                self.assertIn(message, result.stdout, result.stderr)
+                self.assertEqual(result.returncode, 1 if message else 0, result.stdout + result.stderr)
+
     def test_rejects_what_would_hide_a_read(self):
         reloader, base = "base/kube-system/reloader", "clusters/frostlink/apps/flux-system/base/ks.yaml"
         component = "- ../../../../../../components/kopiur\n"

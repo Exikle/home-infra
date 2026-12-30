@@ -27,8 +27,9 @@ only when no `CLAUDE.md` exists.
 
 `kube/` holds everything that Flux deploys. A shared app (both clusters run it) lives once,
 complete, in `kube/base/<ns>/<app>/` with its `ks.yaml`. A folder
-`kube/clusters/<cluster>/apps/<ns>/<app>/` with a `ks.yaml` is an app that only that cluster
-runs. Without a `ks.yaml`, it holds only that cluster's differences for a shared app. Every
+`kube/clusters/<cluster>/apps/<ns>/<app>/` with a `ks.yaml` is an app, or an extra part of a
+shared app, that only that cluster runs. Without a `ks.yaml`, it holds only that cluster's
+differences for a shared app. Every
 namespace lives once, in `kube/base/<ns>/namespace.yaml`. A change under `kube/base/` or
 `kube/components/` reaches both clusters in one push. `app-structure.md` § Shared apps has the
 file shape and the `${CLUSTER}` wiring, and it wins.
@@ -198,11 +199,11 @@ symlinks, the `@` imports and this index.
     - Cilium ClusterMesh between the clusters (removed 2026-11-14). The Cilium cluster ID and
       name are leftovers.
     - Relaxing PodSecurity on `network`. towonel has its own `privileged` namespace.
-- A per-cluster `ks.yaml` for a shared app, `extras/` folders and `<app>-extras` Kustomizations
+- A per-cluster copy of a shared app's Kustomization, `extras/` folders and `<app>-extras` Kustomizations
   (removed 2026-11-22). A cluster menu never lists `kube/base/`. Only the `base` Kustomization in
   `apps/flux-system/base/ks.yaml` links a cluster to it. hk `kube-menus`
-  (`scripts/check-kube-menus.py`) fails on a cluster folder named like a shared app that has a
-  `ks.yaml`, and on a cluster menu that lists `kube/base/`.
+  (`scripts/check-kube-menus.py`) fails on a cluster `ks.yaml` that repeats the name or path of
+  a shared Kustomization or points outside its own folder, and on a cluster menu that lists `kube/base/`.
 - The `overlays/` folder of each cluster and the `base` ArtifactGenerator (removed 2026-11-23).
   Two generators made artifacts with the same names and deleted each other's.
 - The `kube/clusters/current/` folder (removed 2026-11-23). It existed only inside the artifacts.

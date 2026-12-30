@@ -37,8 +37,9 @@ the app, and the upstream behaviour of the app.
   (`ls kube/clusters/artemis/apps/<ns>/`). Never work from a remembered app list.
 - An app that only Artemis runs has its `ks.yaml` in `kube/clusters/artemis/apps/<ns>/<app>/`.
   An app that both clusters run has its `ks.yaml` and manifests in `kube/base/<ns>/<app>/`, and
-  the differences of Artemis, if any, in `kube/clusters/artemis/apps/<ns>/<app>/` with no
-  `ks.yaml`. Find all of them with `ls -d kube/clusters/artemis/apps/*/<app> kube/base/*/<app>`.
+  the differences of Artemis, if any, in `kube/clusters/artemis/apps/<ns>/<app>/`. That folder has
+  a `ks.yaml` only for an extra part that Artemis alone runs. Find all of them with
+  `ls -d kube/clusters/artemis/apps/*/<app> kube/base/*/<app>`.
   Below, `<app-dir>` is each path that this command prints. Read all of them.
 
 ## Reading

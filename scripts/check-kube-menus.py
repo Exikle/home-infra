@@ -2,7 +2,8 @@
 """Check the namespace menus and app folders under kube/ (issue #3333).
 
 kube/clusters/<c>/apps/<ns>/<app>/ holds every app that a cluster runs with its own folder:
-- a folder WITH a ks.yaml is an app that only this cluster runs;
+- a folder WITH a ks.yaml is an app that only this cluster runs, or a shared app with an extra part
+  that only this cluster runs;
 - a folder WITHOUT a ks.yaml holds this cluster's side of a shared app, whose ks.yaml lives in
   kube/base/<ns>/<app>/.
 A shared app with no differences has no cluster folder: its ks.yaml points at ./kube/base/... and
@@ -16,8 +17,9 @@ reads the whole flux-system OCIRepository.
 - A cluster menu never lists kube/base. Only the Flux Kustomization `base` in
   kube/clusters/<c>/apps/flux-system/base/ks.yaml applies it, with path ./kube/base.
 - Every shared ks.yaml path exists for every cluster, with ${CLUSTER} filled in.
-- A cluster folder named like a shared app has no ks.yaml, and a cluster folder without a ks.yaml
-  belongs to a shared app whose ks.yaml points into the cluster's apps/.
+- A cluster ks.yaml never repeats the name or the path of a shared Kustomization. Its path is a folder
+  inside its own app folder, because the artifact of the app holds no other app. A cluster folder
+  without a ks.yaml belongs to a shared app whose ks.yaml points into the cluster's apps/.
 - No kube/clusters/<c>/overlays/ (merged into apps/ on 2026-11-23).
 - Every namespace lives in kube/base/<ns>/namespace.yaml, listed by its base menu. No cluster
   folder holds a namespace.yaml, and every cluster namespace folder has a base namespace.
@@ -73,8 +75,12 @@ def shared_paths() -> dict:
     """Map each shared app (ns/app) to the spec.path values of its ks.yaml."""
     out = {}
     for ks in sorted(BASE.glob("*/*/ks.yaml")):
-        out[ks.parent.relative_to(BASE)] = re.findall(r"^  path: (\S+)$", ks.read_text(), re.M)
+        out[ks.parent.relative_to(BASE)] = [path for _, path in kustomizations(ks)]
     return out
+
+
+def kustomizations(ks: Path) -> list:
+    return [(doc["metadata"]["name"], doc["spec"].get("path", "")) for doc in YAML(typ="safe").load_all(ks.read_text()) if doc]
 
 
 def main() -> int:
@@ -88,6 +94,7 @@ def main() -> int:
         errors.append(f"kube/base/kustomization.yaml: no patch with the target {VARS_TARGET} hands on the cluster variables")
     shared = {p.relative_to(BASE) for p in BASE.glob("*/*") if p.is_dir()}
     paths = shared_paths()
+    shared_names = {(ks.parts[-3], name) for ks in BASE.glob("*/*/ks.yaml") for name, _ in kustomizations(ks)}
 
     for app in sorted(shared):
         if not (BASE / app / "ks.yaml").is_file():
@@ -138,8 +145,15 @@ def main() -> int:
         for app_dir in sorted(p for p in apps.glob("*/*") if p.is_dir()):
             rel = app_dir.relative_to(apps)
             has_ks = (app_dir / "ks.yaml").is_file()
-            if rel in shared and has_ks:
-                errors.append(f"{app_dir.relative_to(ROOT)}: kube/base/{rel} is shared; its ks.yaml lives in base only")
+            for name, path in kustomizations(app_dir / "ks.yaml") if has_ks and rel != Path("flux-system/base") else []:
+                where = f"{app_dir.relative_to(ROOT)}/ks.yaml: {name}"
+                if (rel.parts[0], name) in shared_names:
+                    errors.append(f"{where} is already a Kustomization in kube/base/{rel.parts[0]}")
+                real = (ROOT / path).resolve()
+                if real in {(ROOT / p.replace("${CLUSTER}", cluster.name)).resolve() for p in paths.get(rel, [])}:
+                    errors.append(f"{where} applies {path}, which kube/base/{rel}/ks.yaml already applies")
+                if not real.is_dir() or not real.is_relative_to(app_dir):
+                    errors.append(f"{where}: path {path} is not a folder inside {app_dir.relative_to(ROOT)}")
             if not has_ks and rel != Path("flux-system/base"):
                 if rel not in shared:
                     errors.append(f"{app_dir.relative_to(ROOT)}: no ks.yaml and no kube/base/{rel}")

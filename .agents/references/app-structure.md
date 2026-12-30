@@ -112,7 +112,8 @@ An app that both clusters run is a shared app. It lives once, complete, in
 `kube/base/<ns>/<app>/`: its `ks.yaml` and its manifests. A folder in a cluster's `apps/` is one
 of two things:
 
-- With a `ks.yaml`, it is an app that only that cluster runs.
+- With a `ks.yaml`, it is an app that only that cluster runs, or a shared app with an extra part that
+  only that cluster runs.
 - Without a `ks.yaml`, it holds what is different on that cluster for a shared app.
 
 A shared app with no differences has no folder in any cluster.
@@ -159,8 +160,8 @@ Don't use the variables in the values of any app that bootstrap installs
 those files without Flux.
 
 A cluster menu never lists `kube/base/`. The namespace menus of the cluster keep the alerts
-component, the other namespace components, and the apps that only that cluster runs. They do not
-list the folders of shared apps, because those folders have no `ks.yaml`.
+component, the other namespace components, and every `ks.yaml` in the cluster's own app folders. They
+do not list a shared app's folder that has no `ks.yaml`.
 
 The FluxInstance gives the root Kustomization a patch that sets the Flux defaults on every
 Kustomization that the root applies: `deletionPolicy`, `retryInterval`, and the HelmRelease
@@ -205,8 +206,9 @@ Every `spec.path` of a shared app points at a real folder in git:
   `components/`, and every Kustomize file is named `kustomization.yaml`.
 - Both `cluster-vars.yaml` files set exactly the variables that the patch in
   `kube/base/kustomization.yaml` hands on.
-- A cluster folder named like a shared app has no `ks.yaml`. A cluster folder without a `ks.yaml`
-  belongs to a shared app whose `ks.yaml` points into the cluster's `apps/`.
+- A cluster `ks.yaml` never repeats the name or path of a shared Kustomization, and its path is a
+  folder inside its own app folder. A cluster folder without a `ks.yaml` belongs to a shared app
+  whose `ks.yaml` points into the cluster's `apps/`.
 - No cluster has an `overlays/` folder.
 
 A change in `kube/base/` reaches both clusters in one push, so test it on both clusters before you
@@ -215,7 +217,7 @@ commit.
 #### Per-cluster differences
 
 The differences of a cluster for a shared app go in `kube/clusters/<cluster>/apps/<ns>/<app>/`,
-with no `ks.yaml`. That folder mirrors the base app, and the shared `ks.yaml` points at it. Its
+usually in an `app/` folder that mirrors the base app. The shared `ks.yaml` points at it. Its
 `kustomization.yaml` lists the base folder as a resource and adds what differs. `cert-manager` is
 the example:
 
@@ -241,8 +243,9 @@ A Kustomization field that differs per cluster, for example an extra `dependsOn`
 shared `ks.yaml`. It goes in a `patches:` entry of the `base` Kustomization in
 `apps/flux-system/base/ks.yaml` of that cluster.
 Artemis adds `dependsOn: cert-manager` to `k8tz`. Frostlink adds `fediverse/apoci` and
-`network/envoy-gateway` to `flux-instance`. A Kustomization that only one cluster runs is its own
-cluster app, for example `apps/flux-system/flux-operator-oidc/` on Artemis.
+`network/envoy-gateway` to `flux-instance`. An extra part of a shared app that
+only one cluster runs gets its own Kustomization in a `ks.yaml` in that cluster's folder of the app.
+For example, `apps/flux-system/flux-operator/` on Artemis has `ks.yaml` and `oidc/`.
 
 Flux merges `valuesFrom` first and the inline `values` last, so the inline values win. The base
 HelmRelease must therefore hold only the values that every cluster shares. A key that differs
