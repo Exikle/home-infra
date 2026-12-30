@@ -73,9 +73,11 @@ cert-manager issues the `*.frostlink.dev` wildcard cert through Cloudflare DNS-0
 `Certificate` (`frostlink-dev`) is in `network`, next to the gateway. It writes the secret
 `frostlink-dev-tls` there. A PushSecret backs that secret up to the 1Password item
 `frostlink-dev-tls`. On a rebuild, the `certificates-import` ExternalSecret (`CreatedOnce`,
-`Orphan`) restores it from 1Password before `certificates-export` runs. So cert-manager adopts the
-existing cert and does not request a new one. Each cluster does this for its own domain, from
-`kube/base/network/certificates/`.
+`Orphan`) restores it from 1Password. If that happens before `certificates-export` creates the
+`Certificate`, cert-manager adopts the existing cert. If not, it requests a new one. Nothing sets the
+order, on purpose: a new domain has no 1Password item until its first cert exists, so with a
+`dependsOn` on the import it would never get that cert. Each cluster does this for its own domain,
+from `kube/base/network/certificates/`.
 
 Frostlink does not issue the `dcunha.io` cert. Artemis issues it (`Certificate/dcunha-io`), and an
 Artemis PushSecret writes it to the 1Password item `dcunha-io-tls`. On Frostlink, the
