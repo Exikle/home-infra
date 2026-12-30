@@ -432,7 +432,7 @@ The external-dns instances run in `network`. Each instance is pinned to one zone
   `--cloudflare-proxied`. The tunnel is retired and no routes are left on `external-gateway`. So its
   `gateway-httproute` source publishes nothing. What it still owns comes from its `crd` source: the
   grey `status.dcunha.io` (cloudflare-dns DNSEndpoint) and the grey `edge.dcunha.io` (towonel-agent
-  DNSEndpoint). Both are CNAMEs to `edge.frostlink.dev`, with `cloudflare-proxied: "false"` on each
+  DNSEndpoint). Both are CNAMEs to `edge.frostlink.dev`, with `cloudflare/proxied: "false"` on each
   endpoint.
 - `external-dns-edge` (app `network/edge-dns`) publishes grey CNAMEs → `edge.frostlink.dev` for
   every `edge-gateway` route. It reads only annotations with the `edge-dns.kubernetes.io/` prefix. So

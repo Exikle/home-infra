@@ -11,5 +11,5 @@ spec:
       targets:
         - ${FROSTLINK_PUBLIC_IP}
       providerSpecific:
-        - name: external-dns.kubernetes.io/cloudflare-proxied
+        - name: cloudflare/proxied
           value: "false"
