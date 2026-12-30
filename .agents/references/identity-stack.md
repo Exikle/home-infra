@@ -34,7 +34,7 @@ The gateway SecurityPolicy cannot hand a credential to the app. With the own `ba
 users had to log in twice: first at Zitadel, then in a browser popup. On 2026-09-29 the
 `auth.type` of bazarr was set to `null`. Users now log in once, at Zitadel. The accepted cost:
 anything inside the cluster can reach the UI with no auth, and the UI page shows the API key. This
-is possible because `media` has no NetworkPolicy.
+is possible because no NetworkPolicy selects bazarr.
 
 - `auth.type` is not in git. It lives in `config.yaml` on the PVC of bazarr. To turn auth back on,
   use the API, not the file. Send `POST /api/system/settings` with `X-API-KEY`,

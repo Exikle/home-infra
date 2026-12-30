@@ -15,6 +15,7 @@ resources:
   - ./bazarr/ks.yaml
   - ./immich/ks.yaml
   - ./komf/ks.yaml
+  - ./miru/ks.yaml
   - ./paperless/ks.yaml
   - ./prowlarr/ks.yaml
   - ./qbittorrent/ks.yaml

@@ -1,0 +1,160 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: miru
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.2
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+    controllers:
+      miru:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/hononeko/miru
+              tag: 2.12.0@sha256:9064a6544d7afbfc9223e5c1b1c4ce9daea8d70e8004fe7fadcd123e32229cac
+            env:
+              AUTH_MODE: oidc
+              DATABASE_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    key: password
+                    name: miru-postgres
+              DATABASE_URL: jdbc:postgresql://postgres-19-rw.database.svc:5432/miru?sslmode=verify-full&sslrootcert=/var/run/secrets/postgres-server-ca/ca.crt
+              DATABASE_USER:
+                valueFrom:
+                  secretKeyRef:
+                    key: username
+                    name: miru-postgres
+              DB_ENGINE: postgres
+              MEDIA_SERVER_SILO_EXTERNAL_URL: https://silo.dcunha.io
+              MEDIA_SERVER_SILO_NAME: Silo
+              MEDIA_SERVER_SILO_TYPE: silo
+              MEDIA_SERVER_SILO_URL: http://silo.media.svc.cluster.local:8080
+              MIRU_PORT: &port 8080
+              MIRU_TRUST_PROXY_HEADERS: "true"
+              OIDC_ADMIN_GROUPS: app_admin
+              OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    key: client_id
+                    name: miru-zitadel-oidc
+              OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    key: client_secret
+                    name: miru-zitadel-oidc
+              OIDC_ISSUER_URL: https://sso.dcunha.io
+              OIDC_POST_LOGOUT_REDIRECT_URI: https://miru.dcunha.io/login
+              OIDC_REDIRECT_URI: https://miru.dcunha.io/api/v1/auth/oidc/callback
+              TELEMETRY_ENABLED: "false"
+            envFrom:
+              - externalSecretRef:
+                  identifier: env
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: *port
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /readyz
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 30
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 512Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
+              readOnlyRootFilesystem: true
+    externalSecrets:
+      env:
+        dataFrom:
+          - extract:
+              key: miru
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          template:
+            data:
+              AUTH_SESSION_SECRET: "{{ .AUTH_SESSION_SECRET }}"
+              MEDIA_SERVER_SILO_TOKEN: "{{ .SILO_API_KEY }}"
+              MIRU_ENCRYPTION_KEY: "{{ .MIRU_ENCRYPTION_KEY }}"
+    networkpolicies:
+      miru:
+        policyTypes:
+          - Ingress
+        rules:
+          ingress:
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: network
+                  podSelector:
+                    matchLabels:
+                      gateway.networking.k8s.io/gateway-name: internal-gateway
+              ports:
+                - port: *port
+    persistence:
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          miru:
+            app:
+              - path: /data
+                subPath: data
+              - path: /tmp
+                subPath: tmp
+    route:
+      app:
+        annotations:
+          gatus.home-operations.com/enabled: "false"
+        hostnames:
+          - "{{ .Release.Name }}.dcunha.io"
+        parentRefs:
+          - name: internal-gateway
+            namespace: network
+    service:
+      app:
+        ports:
+          http:
+            port: *port

@@ -34,6 +34,7 @@ the tables above.
 | ------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `silo`  | Media server: `silo.dcunha.io` (native) + `jellyfin.dcunha.io` / `silo-jf.dcunha.io` (Jellyfin-compatible API). See § Silo |
 | `seerr` | Requests: `seerr.dcunha.io` and `requests.dcunha.io`                                                                       |
+| `miru`  | Playback stats for silo: `miru.dcunha.io`, LAN and admins only. Its silo key is read-only (`admin:monitor:read`)           |
 
 ### Books, comics, documents
 
@@ -165,6 +166,7 @@ other app keeps its upstream port. So the guess `:80` fails as often as the gues
 | `thelounge`           | `9000`                                   |
 | `trawl`               | `8191`                                   |
 | `dogear`              | `8080` http, `8081` metrics              |
+| `miru`                | `8080`                                   |
 
 Before you connect an app, make sure of the port. The Service is the source of truth. The
 anchor only tells you what was intended:
