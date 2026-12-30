@@ -330,6 +330,155 @@ again.
 - GPU: the Arc A380 through a DRA claim (`ResourceClaimTemplate/silo-gpu`). Silo took the claim
   over from Jellyfin when Jellyfin was retired. So silo runs on `talos-gpu-01`. See `gpu.md`.
 
+### Silo upgrades
+
+A 0.x minor can change the database, and upstream supports no downgrade. So take a dump of the `silo`
+database before you upgrade. The dump holds session tokens, so encrypt it before it reaches the disk.
+It leaves out the rows of the activity and operational logs, as Silo's own backup does. They are two
+thirds of the database, and a restore without them writes much less.
+The barman backup is only the second safety net: it holds all of `postgres-19`, so one database needs
+a temporary recovery cluster.
+
+Do not copy the database inside `postgres-19` with `CREATE DATABASE ... TEMPLATE`. On 2026-12-30 that
+kept the NVMe disk of `talos-cp-01` busy for 8 minutes. The replica kept dropping, and commits of
+other apps waited for up to 4 minutes. A dump only reads, and no commit was seen waiting for the replica.
+
+Set these first, in bash from `kube/clusters/artemis`. Run each later command only if the one before
+it passed. `postgres-19-1` must be the primary.
+
+```bash
+k() { kubectl --context artemis "$@"; }
+pg() { k exec -n database postgres-19-1 -c postgres -- psql -v ON_ERROR_STOP=1 "$@"; }
+hr() { k get helmrelease silo -n media -o jsonpath="{$1}"; }
+hrwait() { k wait helmrelease silo -n media --timeout=10m --for=jsonpath="{$1}"="$2"; }
+tag=.spec.values.controllers.silo.containers.app.image.tag
+set -o pipefail
+umask 077
+dump=~/silo-before-upgrade.dump.gpg
+key=$(op read op://artemis/silo/SECRET_KEY)
+crypt() { gpg --batch --pinentry-mode loopback --passphrase-fd 3 "$@" 3<<<"${key:?}"; }
+waits() {
+  pg -Atc "SELECT count(*) || ' waiting, longest ' || coalesce(max(now() - query_start), '0')
+    FROM pg_stat_activity WHERE state = 'active' AND backend_type = 'client backend'
+    AND datname <> 'silo_restore' AND wait_event IN
+    ('SyncRep', 'WALWrite', 'WalSync', 'WalWrite', 'WalInitSync', 'WalInitWrite')" \
+    -c "SELECT 'replica ' || coalesce(max(state), 'gone') FROM pg_stat_replication"
+}
+```
+
+The dump opens only with this `SECRET_KEY`, so do not change the key before the upgrade is settled.
+
+To upgrade:
+
+1. Read the release notes and the new files in `migrations/sql` upstream.
+2. Make sure that `$dump` does not exist, and that this prints nothing:
+   `pg -Atc "SELECT datname FROM pg_database WHERE datname ~ '^silo_'"`. Otherwise settle the earlier
+   upgrade first. Then make sure that nobody is watching. Silo is down from the next step until the
+   upgrade is done.
+3. Stop Silo and dump its database. Suspending does not stop a Helm action that is already running, so
+   the two `hrwait` lines wait until the controller has seen the suspend. The last command reads the
+   whole dump back and writes nothing, so it fails on a dump that is cut off. If either dump command
+   fails, delete `$dump` before you try again.
+
+    ```bash
+    flux --context artemis suspend kustomization silo -n media
+    flux --context artemis suspend helmrelease silo -n media
+    hrwait .spec.suspend true
+    hrwait .status.observedGeneration "$(hr .metadata.generation)"
+    k scale deployment silo -n media --replicas=0
+    k wait pod -n media -l app.kubernetes.io/name=silo --for=delete --timeout=120s
+    k exec -n database postgres-19-1 -c postgres -- pg_dump -d silo -Fc \
+      --exclude-table-data='activity_log*' --exclude-table-data='operational_logs*' |
+      crypt -c --cipher-algo AES256 --compress-algo none -o "$dump"
+    crypt -qd "$dump" | k exec -i -n database postgres-19-1 -c postgres -- pg_restore -f /dev/null
+    ```
+
+    To cancel before step 4, run these. Flux alone leaves Silo at 0, because drift detection ignores
+    replicas.
+
+    ```bash
+    flux --context artemis resume helmrelease silo -n media --wait=false
+    k scale deployment silo -n media --replicas=1
+    flux --context artemis resume kustomization silo -n media --wait=false
+    k rollout status deployment silo -n media --timeout=5m
+    ```
+
+    Then delete `$dump`, but only if you made it in this upgrade.
+
+4. Run `test-ks media silo` from the worktree. Run `hrwait $tag '<new tag>@<digest>'`, then
+   `flux --context artemis resume helmrelease silo -n media`. Helm sets the Deployment back to 1
+   replica with the new image. A new image can be over 1 GB. If the pull takes more than 5 minutes,
+   Helm rolls back and tries again, which looks like a failed upgrade. Check the pod events first.
+5. Check Silo, then land. Delete `$dump` when the upgrade is settled.
+
+If the upgrade fails, suspend the HelmRelease first. Its remediation can put the old image back on
+the migrated database by itself.
+
+To go back, try the old image on the migrated database first, and lose no data. For 0.24.0 that works:
+`build-3950` started and served on the 0.24.0 schema (rehearsed 2026-12-30). Test it again for each
+later minor. Do not use `silo --migrate-down-to`. It left one of the five 0.24.0 migrations in place.
+
+Make sure that `main` has the old tag and that its artifact is live. Then put the old image back. The
+Kustomization needs `--wait=false`, because it waits for the HelmRelease, which is still suspended.
+
+```bash
+flux --context artemis resume kustomization silo -n media --wait=false
+hrwait $tag '<old tag>@<digest>'
+flux --context artemis resume helmrelease silo -n media
+```
+
+If the Deployment has the old image but is still at 0, scale it to 1 by hand. Helm changes nothing when
+the old version is still its last release.
+
+Delete `$dump` when the old version is settled.
+
+If the data itself is damaged, go back to the dump. Everything after the dump is lost, and so are the
+activity and operational logs. A restore writes to the same disks, and nobody has measured that load
+live. `pv` slows the table data down, but not the index builds at the end.
+
+1. Stop Silo with the commands of step 3 above, up to `k wait pod`. Do not make a new dump.
+2. Check the free space on both instances. Go on only with at least 10 GB free on `data` and 4 GB on
+   `wal`. A full volume stops every app that uses `postgres-19`.
+
+    ```bash
+    for n in 1 2; do
+      k exec -n database "postgres-19-$n" -c postgres -- \
+        df -h /var/lib/postgresql/data /var/lib/postgresql/wal
+    done
+    ```
+
+3. Restore beside the live database:
+
+    ```bash
+    pg -c 'CREATE DATABASE silo_restore OWNER silo'
+    crypt -qd "$dump" | pv -L 256k |
+      k exec -i -n database postgres-19-1 -c postgres -- pg_restore -d silo_restore --exit-on-error
+    ```
+
+    Meanwhile, set the same definitions in a second shell and run `waits` every few seconds. Stop the
+    restore if the longest wait passes 5 seconds, or if the replica is not `streaming`. After a stopped
+    or failed restore, run `pg -c 'DROP DATABASE silo_restore WITH (FORCE)'` immediately, because
+    `pg_restore` can keep running in the pod. A lower `-L` helps only if the table data caused the
+    waits, not the index builds.
+
+4. Swap the databases. This needs zero connections to `silo`, and it is safe to run again if it fails:
+
+    ```bash
+    pg --single-transaction -c 'ALTER DATABASE silo RENAME TO silo_failed' \
+      -c 'ALTER DATABASE silo_restore RENAME TO silo'
+    ```
+
+5. Clear the Redis data of Silo, which is index 6 only. Never use `FLUSHALL`: other apps share it.
+
+    ```bash
+    k exec -n database "$(k get pod -n database -l app=dragonfly,role=master -o name)" \
+      -c dragonfly -- redis-cli -n 6 FLUSHDB
+    ```
+
+6. Keep Silo at 0 and put the old image back as above, with the same check for 0 replicas. If you
+   resume the HelmRelease while it has the new tag, the new version migrates the database again.
+7. Drop `silo_failed` and delete `$dump` when Silo works.
+
 ## seerr (formerly Jellyseerr)
 
 - One HTTPRoute carries both `seerr.dcunha.io` and `requests.dcunha.io`. It is attached to

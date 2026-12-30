@@ -202,14 +202,19 @@ mautrix-whatsapp publishes only the new scheme, so it has no rule.
 
 ### Silo — updates twice a week
 
-Silo ships a build almost every day. Each build costs a Kritika review and a restart of the only
-Silo pod. In the week to 2026-12-26, Silo made 8 PRs and 12 reviews, 12% of the cost of Kritika.
-One PR that stayed open was reviewed five times, because Renovate kept moving it to newer builds.
+Silo has versioned releases since 0.24.0 (2026-12-29). Until 1.0, upstream schedules a new minor
+for each Sunday, and patch releases follow on some other days. We pin a release, not a `build-N` or `dev` tag. Each
+update costs a Kritika review and a restart of the only Silo pod.
 
-The rule is `.renovate/apps/silo.json5`. Renovate opens and updates the Silo PR only on Monday and
+A patch release automerges. A 0.x minor waits for a person, with a `⛔` note on the PR: it can hold
+breaking changes, and Silo has no supported downgrade. While a newer minor waits, Renovate offers only
+that minor, and no more patches for the current one. Before you merge a minor, follow
+`media-stack.md` § Silo upgrades.
+
+The rules are in `.renovate/apps/silo.json5`. Renovate opens and updates the Silo PR only on Monday and
 Thursday, from 00:00 to 03:59. With `updateNotScheduled: false`, Renovate does not touch an open
 PR between those nights. Forgejo can still merge it when its checks pass. Renovate's own merges and
-conflict fixes wait for the next window. To get a build sooner, for example an urgent security fix,
+conflict fixes wait for the next window. To get a release sooner, for example an urgent security fix,
 tick its box on the Dependency Dashboard.
 
 ### The zer0ver guard
