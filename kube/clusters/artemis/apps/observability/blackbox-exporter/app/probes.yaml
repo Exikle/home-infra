@@ -18,6 +18,7 @@ spec:
         - 10.10.99.201
         - 10.10.99.202
         - 10.10.99.203
+        - 10.10.99.204
   metricRelabelings:
     - targetLabel: service
       replacement: blackbox-exporter
