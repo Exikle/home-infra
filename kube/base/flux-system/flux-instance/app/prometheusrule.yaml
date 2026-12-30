@@ -48,3 +48,13 @@ spec:
               Kustomization {{ $labels.name }} in {{ $labels.exported_namespace }} is not reconciling
           labels:
             severity: critical
+
+        - alert: FluxReconcileStuck
+          expr: |-
+            workqueue_longest_running_processor_seconds{namespace="flux-system", controller!~"kustomization|helmrelease"} > 600
+          for: 5m
+          annotations:
+            summary: >-
+              Flux on {{ $labels.cluster }} may be stuck, even if it says Ready: the oldest {{ $labels.controller }} reconcile in {{ $labels.pod }} has run for {{ $value | humanizeDuration }}
+          labels:
+            severity: critical

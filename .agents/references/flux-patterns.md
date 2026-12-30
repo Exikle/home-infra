@@ -46,6 +46,26 @@ source resolves the same pre-commit artifact again and reports success. The webh
 moves the artifact by itself, a few seconds after the run finishes. Look at the artifact before you
 use `sync-flux`.
 
+## A stuck controller still says Ready
+
+If a request inside a Flux controller never returns, the object keeps its last `Ready=True` and gets
+no updates. On 2026-12-29 the source-controller of Frostlink waited almost five hours on one request
+to `registry.frostlink.dev`, so no change on `main` reached the cluster. `sync-flux` does not help,
+because the worker for that object is still busy.
+
+The alert `FluxReconcileStuck` fires when `workqueue_longest_running_processor_seconds` stays above
+10 minutes. It leaves out Kustomizations and HelmReleases, because their health checks can normally
+take up to an hour. The value is the age of the oldest reconcile that still runs, so it does not name
+the object. The alert text gives the cluster, the kind of object, and the pod of the controller to
+restart. For the case above that was:
+
+```bash
+kubectl --context frostlink rollout restart -n flux-system deploy/source-controller
+```
+
+Then check that the `flux-system` OCIRepository carries the newest commit that changed the cluster,
+and that the `flux-system` and `base` Kustomizations applied that artifact (`landing.md`).
+
 ## The webhook that makes a merge reconcile — and the port that silently swallows it
 
 Flux polling does not carry a push to the cluster. After the `oci-push` workflow pushes the
