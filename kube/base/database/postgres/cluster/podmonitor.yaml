@@ -7,6 +7,8 @@ metadata:
 spec:
   podMetricsEndpoints:
     - port: metrics
+  podTargetLabels:
+    - cnpg.io/instanceRole
   selector:
     matchLabels:
       cnpg.io/cluster: postgres-19

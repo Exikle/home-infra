@@ -72,6 +72,10 @@ nothing to a running one. A rebuilt cluster restores instead of starting empty. 
 `cnpg.io/skipEmptyWalArchiveCheck` annotation lets the restored cluster archive into the folder it
 came from.
 
+Keep the empty `app` database and its owner role; a restore creates both if they are missing. CNPG
+runs its default metric queries there as `cnpg_metrics_exporter`. If `CNPGMetricsMissing` fires,
+check that `app` exists and that `cnpg_metrics_exporter` has `CONNECT` on it.
+
 A brand-new cluster with no backup yet adds the component
 `kube/base/database/postgres/initdb` to its `kustomization.yaml`. It switches to `initdb` and removes
 the annotation. Its `PostgresInitdbBootstrap` alert fires once a base backup exists. Then remove the
