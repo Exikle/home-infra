@@ -34,7 +34,7 @@ the tables above.
 | ------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `silo`  | Media server: `silo.dcunha.io` (native) + `jellyfin.dcunha.io` / `silo-jf.dcunha.io` (Jellyfin-compatible API). See § Silo |
 | `seerr` | Requests: `seerr.dcunha.io` and `requests.dcunha.io`                                                                       |
-| `miru`  | Playback stats for silo: `miru.dcunha.io`, LAN and admins only. Its silo key is read-only (`admin:monitor:read`)           |
+| `miru`  | Playback stats for silo: `miru.dcunha.io`, LAN and admins only. Its silo key is a full admin key, for approvals            |
 
 ### Books, comics, documents
 
