@@ -170,20 +170,23 @@ The cluster Home Assistant, Zigbee2MQTT, Mosquitto, Matter server and ESPHome we
 2026-12-12 in commit `79b89aebb`. The live services run on the HAOS VM. Flux removed the workloads,
 Services, routes and Secrets. It kept the volumes and the backups on purpose.
 
-The seven kept volumes are all in the `home-automation` namespace. The old files are in the commit
+The six kept volumes are all in the `home-automation` namespace. The old files are in the commit
 before the removal: `git show 79b89aebb^:<path>`.
 
-- `config-home-assistant-0` and `home-assistant-cache`
+- `config-home-assistant-0`
 - `config-zigbee-0`
 - `config-mosquitto-0`
 - `config-matter-server-0`
 - `config-esphome-0` and `esphome-buildcache`
 
-Nothing deletes these volumes. Each protection is in place:
+`home-assistant-cache` was deleted on 2026-12-30 with the user's approval. It was mounted at
+`/config/.venv` and had no backup. If you bring the old Home Assistant back, its `pvc.yaml` makes a
+new, empty volume.
+
+Nothing deletes the kept volumes. Each protection is in place:
 
 - The five `config-*` volumes belong to no Flux Kustomization and no Helm release. Their
   StatefulSets are gone. Nothing owns them.
-- `home-assistant-cache` has the annotation `kustomize.toolkit.fluxcd.io/prune: disabled`.
 - `esphome-buildcache` has the annotation `helm.sh/resource-policy: keep`.
 - The StorageClass `miroir` has reclaim policy `Delete`. This acts only if someone deletes the volume.
   Deleting a volume needs a new explicit decision. [#3811](https://git.dcunha.io/Exikle/home-infra/issues/3811)
@@ -193,15 +196,14 @@ The kopia backups of these volumes were only in `ClusterRepository/atlas`, which
 its data on 2026-12-24 (#4006). The kept volumes are now the only copy. The table records what the
 lineages were.
 
-| App            | Volume                    | Kopia identity                                                   | Newest snapshot ID at removal      |
-| -------------- | ------------------------- | ---------------------------------------------------------------- | ---------------------------------- |
-| Home Assistant | `config-home-assistant-0` | `home-assistant@home-automation:/pvc/home-assistant`             | `750c3e256cd3f73077e42a97ce1b1f78` |
-| Home Assistant | `home-assistant-cache`    | `home-assistant-cache@home-automation:/pvc/home-assistant-cache` | `479493627c5283c69c70f53efbba55d0` |
-| Zigbee2MQTT    | `config-zigbee-0`         | `zigbee@home-automation:/pvc/zigbee`                             | `e4825914f184e9fbb97f89625fdf8fba` |
-| Mosquitto      | `config-mosquitto-0`      | `mosquitto@home-automation:/pvc/mosquitto`                       | `a7fcfc1b05fef530ffd7fc96c3a0ba20` |
-| Matter server  | `config-matter-server-0`  | `matter-server@home-automation:/pvc/matter-server`               | `cf7fa5fd90c8c09ad99eac3193275965` |
-| ESPHome        | `config-esphome-0`        | `esphome@home-automation:/pvc/esphome`                           | `f9842203c43485c0e595a7243955d0dc` |
-| ESPHome        | `esphome-buildcache`      | `esphome-buildcache@home-automation:/pvc/esphome-buildcache`     | `4a5436b37cbf6cc57f5e3af62fdfe488` |
+| App            | Volume                    | Kopia identity                                               | Newest snapshot ID at removal      |
+| -------------- | ------------------------- | ------------------------------------------------------------ | ---------------------------------- |
+| Home Assistant | `config-home-assistant-0` | `home-assistant@home-automation:/pvc/home-assistant`         | `750c3e256cd3f73077e42a97ce1b1f78` |
+| Zigbee2MQTT    | `config-zigbee-0`         | `zigbee@home-automation:/pvc/zigbee`                         | `e4825914f184e9fbb97f89625fdf8fba` |
+| Mosquitto      | `config-mosquitto-0`      | `mosquitto@home-automation:/pvc/mosquitto`                   | `a7fcfc1b05fef530ffd7fc96c3a0ba20` |
+| Matter server  | `config-matter-server-0`  | `matter-server@home-automation:/pvc/matter-server`           | `cf7fa5fd90c8c09ad99eac3193275965` |
+| ESPHome        | `config-esphome-0`        | `esphome@home-automation:/pvc/esphome`                       | `f9842203c43485c0e595a7243955d0dc` |
+| ESPHome        | `esphome-buildcache`      | `esphome-buildcache@home-automation:/pvc/esphome-buildcache` | `4a5436b37cbf6cc57f5e3af62fdfe488` |
 
 The snapshot IDs are the newest ones that the cluster listed just before the removal.
 
@@ -248,9 +250,9 @@ The new `Restore` object for a bound claim completes as `TargetAlreadyBound` and
 (`kopiur.md` § Backing up an app). The new `SnapshotPolicy` has the same name, so it has the same kopia
 identity. New snapshots continue the old lineage.
 
-`home-assistant-cache` and `esphome-buildcache` are not StatefulSet claims. The old manifests name
-them, so the new Kustomization finds them by name. `esphome-buildcache` still has the Helm
-annotations for the release `esphome` in `home-automation`. Keep that release name.
+`esphome-buildcache` is not a StatefulSet claim. The old manifests name it, so the new Kustomization
+finds it by name. It still has the Helm annotations for the release `esphome` in `home-automation`.
+Keep that release name.
 
 On 2026-12-12, the users moved with their old password hashes. This was one approved, unsupported
 edit of `.storage/auth_provider.homeassistant` with Core stopped. The edit changed only the
