@@ -133,6 +133,7 @@ directory.
 - `openebs-zfs.md`: Frostlink openebs-zfs, snapshot classes, the kopiur restore path.
 - `pantheon-networking.md`: pantheon's vNIC/bridge, single-NIC blast radius, tap pps knee.
 - `pantheon-zfs.md`: pantheon's ZFS pools, HBA bays, drive intake.
+- `planned-shutdown.md`: turning Artemis and the home servers off on purpose, and starting them again.
 - `pod-security-exceptions.md`: an app must deviate from the default security context.
 - `postgres-dragonfly.md`: Artemis, an app onto shared Postgres or Dragonfly.
 - `renovate.md`: the PR queue, or a per-app update guard.
