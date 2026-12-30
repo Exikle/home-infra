@@ -20,10 +20,6 @@ spec:
       runner:
         annotations:
           reloader.stakater.com/auto: "true"
-        rollingUpdate:
-          surge: 0
-          unavailable: 1
-        strategy: RollingUpdate
         serviceAccount:
           identifier: runner
         pod:

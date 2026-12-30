@@ -77,6 +77,11 @@ The plugin has these behaviours, which the chart does not make clear:
   cache server of the runner on 8088/8089. It lives on the `forgejo-runner-cache` PVC
   (`/data/cache`), so it survives a runner restart. The `cluster-release` and `gate` runners run
   with `cache.enabled: false`, so a cache step there always misses.
+- Keep the chart's default `Recreate` strategy on the runner. Two runner pods cannot share the cache:
+  a new pod that starts while the old one still holds `bolt.db` logs `Could not start the cache
+  server` once, and runs without a cache until its next restart (2026-12-26). `Recreate` covers
+  rollouts only, so restart with `kubectl rollout restart`. A deleted or evicted pod is replaced at
+  once and can still overlap.
 - The cache is scoped to the repo, not the branch. Any run that is not from a PR (a push, a
   `workflow_dispatch` from any branch, a merged PR's `closed` event) saves into one shared space.
   A `pull_request` run saves into its own PR's space, reads that first and then the shared space,
