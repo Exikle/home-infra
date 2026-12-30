@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Hestia">
+  <rect width="128" height="128" rx="29" fill="#171412"/>
+  <path d="M38 94V62a26 26 0 0 1 52 0v32M29 94h70" fill="none" stroke="#f3e3cf" stroke-width="7.5" stroke-linecap="round"/>
+  <path d="M66 45C67 55 79 60 79 71A15 15 0 0 1 49 71C49 65 52 61 55 57C56 61 58 63 60 63C63 58 62 51 66 45Z" fill="#f26b2c"/>
+  <path d="M64 65C66 70 70.5 72 70.5 77A6.5 6.5 0 0 1 57.5 77C57.5 72 62 70 64 65Z" fill="#ffc857"/>
+</svg>
