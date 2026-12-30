@@ -47,17 +47,28 @@ The worker cannot push finished work. In its worktree, run `git add -N .`, then 
 
 A new image, chart or pod setting can restart the worker, which stops its chats and can change its databases. Work from `kube/clusters/artemis` in a worktree, on arcana.
 
-1. Before any merge under `apps/t3-artemis` in `nightport/containers`, keep the live image. The merge reuses the version tag, and the registry drops a digest with no other version tag. Save a copy with `mise exec -- crane pull --format=oci git.dcunha.io/nightport/t3-artemis@<live digest> <new empty folder>`. If you have a login that can write packages, also give the digest its own tag with `crane tag`; arcana's default login cannot.
+1. Before any merge under `apps/t3-artemis` in `nightport/containers`, keep the live image. The merge reuses the version tag, and the registry drops a digest with no other version tag. Save a copy with `mise exec -- crane pull --format=oci git.dcunha.io/nightport/t3-artemis@<live digest> <new empty folder>`. Then give the digest its own unused tag, such as `0.1.18-opencode-<version>`, with [Log in to write packages](#log-in-to-write-packages) and `crane tag <image>@<live digest> <tag>`. After the release, check that the old digest still resolves with `crane digest`.
 2. Prove the published image with `prove.sh` and pin its digest.
 3. Check that no chat is active on Artemis: `t3_thread_list` with its `environmentId`, `allProjects: true`, `includeSubagents: true` and statuses `preparing`, `queued`, `starting`, `running` and `waiting` must give `total: 0`.
 4. Take a snapshot that retention cannot remove: `mise exec -- kopiur --context artemis snapshot now -n cortex --policy t3-artemis --name <name> --pin --wait`. It must end `Succeeded`. Repeat step 3.
 5. Run `mise run //kube/clusters/artemis:test-ks cortex t3-artemis`. Add `t3-artemis-tailnet` if its files changed.
-6. Check the running digest, `opencode --version`, the environment ID, the plugins in `opencode.log`, both links, one new chat turn and one turn in an old chat.
+6. Wait until the pod is replaced: `rollout status` can answer for the old pod while Helm is still upgrading. Check the running digest, `opencode --version`, the environment ID, the plugins in `opencode.log`, both links, one new chat turn and one turn in an old chat.
 7. Commit, then run `mise run --yes //:land <branch> artemis:cortex/t3-artemis`, naming every Kustomization you tested. This resumes them. If you went back before landing, there is nothing to commit: undo every edit, then run `mise run //kube/clusters/artemis:resume-ks cortex <name>` once for each Kustomization you tested, including `t3-artemis-tailnet`.
+
+### Log in to write packages
+
+arcana's default registry login cannot write packages. The `fjo` login can. Run this in bash on arcana, and keep the login in a temporary folder:
+
+```bash
+export DOCKER_CONFIG=$(mktemp -d)
+fjo auth token --host git.dcunha.io --login Exikle | mise exec -- crane auth login git.dcunha.io -u Exikle --password-stdin
+# run the crane tag or crane push here
+rm -rf "$DOCKER_CONFIG"; unset DOCKER_CONFIG
+```
 
 ### Go back
 
-First check that the old digest still pulls: if it cannot start, Helm can put the new image back. If it is gone, push the saved copy first with `crane push <folder> <image>:<new unused tag>`, never a version tag. Check that it prints the old digest. This needs a login that can write packages.
+First check that the old digest still pulls: if it cannot start, Helm can put the new image back. If it is gone, push the saved copy first with `crane push <folder> <image>:<new unused tag>`, never a version tag. Check that it prints the old digest. This needs the [login that can write packages](#log-in-to-write-packages).
 
 If the worker is down, step 3 cannot run. Skip it, and expect any active chats to be lost.
 
