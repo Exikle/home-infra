@@ -54,6 +54,21 @@ spec:
           labels:
             severity: critical
 
+    - name: cnpg.backup
+      rules:
+        - alert: CNPGBackupTooOld
+          expr: |-
+            time() - max by (namespace, job) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="database", job="database/postgres-19"}) > 30 * 3600
+            or absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="database", job="database/postgres-19"})
+          for: 1h
+          annotations:
+            summary: >-
+              Cannot confirm a completed postgres-19 base backup from the last 30 hours — compare the
+              newest Backup in the database namespace with the status of ObjectStore garage-store,
+              then check that the postgres-19 metrics arrive
+          labels:
+            severity: warning
+
     - name: cnpg.storage
       rules:
         - alert: CNPGDataVolumeFillingUp

@@ -232,7 +232,8 @@ kubectl --context artemis get kustomization,helmrelease -A | grep -v True
 kubectl --context artemis get pods -A | grep -vE 'Running|Completed'
 ```
 
-A header line is normal. A failed pod of an old cron job can show up too.
+A header line is normal. A failed pod of an old cron job can show up too. After more than about 30
+hours off, `CNPGBackupTooOld` can warn until the next nightly backup finishes.
 
 A Kustomization that is still suspended can look healthy. This must print nothing:
 

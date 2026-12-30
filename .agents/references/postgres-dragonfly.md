@@ -305,6 +305,11 @@ Artemis (Frostlink has no grafana-operator). Garage itself, its buckets and keys
 - The server certificate lists only the `.database.svc` and `.database.svc.cluster.local`
   names. The Artemis server CA has name constraints that do not allow the short `postgres-19-rw`
   names. CNPG then refuses the certificate and stops reconciling the Cluster.
+- `CNPGBackupTooOld` warns when the newest completed base backup is more than 30 hours old, or when
+  its metric is missing. It reads the barman plugin's
+  `barman_cloud_cloudnative_pg_io_last_available_backup_timestamp`, which comes from the ObjectStore
+  status. `cnpg_collector_last_available_backup_timestamp` is always 0 with the plugin. A new
+  cluster warns until its first backup. The alert cannot tell if a backup restores.
 
 ### The `barman` 1Password item
 
