@@ -9,16 +9,25 @@ PR. The examples use Artemis. For Frostlink, use the same tasks under `//kube/cl
 
 `land` refuses to start unless the branch has commits that `main` does not have, the worktree is
 clean, and the main checkout is on `main` and clean. If `origin/main` moved, it rebases the branch.
-It stops with "main moved under your test, re-test" when the new commits touch `kube/base/`,
-`kube/components/`, `components/` or `apps/flux-system/base/` of a target's cluster, or the
-`ks.yaml`, path or namespace `kustomization.yaml` of a tested Kustomization. For the root, that path
-is all of `kube/clusters/<cluster>/apps/`. `--force` skips that stop. It also stops before the push when the
-root or `base` is suspended and is not one of the targets, because another session owns that pause.
-It waits up to 15 minutes for the artifact of each cluster. If the OCIRepository goes `Ready=False`,
-or the `Push OCI Artifact` run fails, it stops and leaves the Kustomizations suspended. Otherwise it
-waits until the root and then `base` applied the current artifact. It resumes either one only if it
-is a target. Then it resumes each target, and removes the worktree and the remote branch. A later
-commit on `main` that contains yours also counts.
+It stops with "main moved under your test, re-test" when the new commits touch:
+
+- the `ks.yaml`, path or namespace `kustomization.yaml` of a tested Kustomization, or its
+  `kube/base/<ns>/<app>/` folder if it is a shared app
+- `components/` or `apps/flux-system/base/` of a target's cluster
+- `kube/components/`, or `kube/base/flux-system/flux-instance/`, which patches every Kustomization
+- a file directly in `kube/base/`, `kube/base/flux-system/` or a target's `kube/base/<ns>/`
+- a file under `kube/` that your branch deleted or moved
+- anything in `kube/base/` when a target is the root or `base`, and anything in
+  `kube/clusters/<cluster>/apps/` when it is the root
+
+A change to another shared app, or to the menu of another namespace, does not stop it. `--force`
+skips that stop. `land` also stops before the push when the root or `base` is suspended and is not
+one of the targets, because another session owns that pause. It waits up to 15 minutes for the
+artifact of each cluster. If the OCIRepository goes `Ready=False`, or the `Push OCI Artifact` run
+fails, it stops and leaves the Kustomizations suspended. Otherwise it waits until the root and then
+`base` applied the current artifact. It resumes either one only if it is a target. Then it resumes
+each target, and removes the worktree and the remote branch. A later commit on `main` that contains
+yours also counts.
 
 With `--pr <number>`, `land` does not rebase or push. It stops when the PR is not open, is a draft,
 comes from a fork, has a hold note (⛔), or has another head than your local branch. It also stops

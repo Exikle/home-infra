@@ -200,6 +200,9 @@ Every `spec.path` of a shared app points at a real folder in git:
 - Every namespace folder in a cluster's `apps/` has a `kustomization.yaml`. Without one, the
   root would walk into the folder and apply the files of a shared app directly.
 - Every `spec.path` of a shared app exists for every cluster, with `${CLUSTER}` filled in.
+- No app reads the `kube/base/` folder of another app, and no component reads `kube/base/`. `land`
+  relies on this. A Flux patch adds only paths in `kube/components/` or the cluster's
+  `components/`, and every Kustomize file is named `kustomization.yaml`.
 - Both `cluster-vars.yaml` files set exactly the variables that the patch in
   `kube/base/kustomization.yaml` hands on.
 - A cluster folder named like a shared app has no `ks.yaml`. A cluster folder without a `ks.yaml`

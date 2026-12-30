@@ -68,7 +68,10 @@ A PR that deploys nothing (docs, scripts, CI) needs no live test and no `land`. 
 `fjo pr merge` command in `renovate.md` § Merging a batch, which names the checked commit. Leave out
 `--delete-branch`, because the branch is still open in your worktree. First run
 `mise exec -- hk check --from-ref origin/main --to-ref HEAD` in the worktree. After the merge, update
-the main checkout and run `mise run //:wt:rm <type>/<slug> --pr <number>`.
+the main checkout and run `mise run //:wt:rm <type>/<slug> --pr <number>`. That keeps the remote
+branch. If no other open PR has it as head or base, delete it with
+`git push --force-with-lease=<type>/<slug>:<MERGED_HEAD_SHA> origin --delete <type>/<slug>`, which
+refuses when the branch has later commits.
 
 Start the T3 worktree thread from `origin/main`, not the local `main`. A test from a stale tree
 reverts newer Renovate bumps live.

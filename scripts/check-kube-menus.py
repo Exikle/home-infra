@@ -25,6 +25,9 @@ reads the whole flux-system OCIRepository.
   patch in kube/base/kustomization.yaml hands to the shared apps (Flux fills a missing one in as
   an empty value), with CLUSTER equal to the folder name. The flux-system menu lists it, `base`
   reads it, and no per-cluster patch replaces the whole postBuild of an app.
+- No app reads the kube/base/ folder of another app, and no component reads kube/base/. `land` relies
+  on this: a change to another shared app does not stop a landing. So a Flux patch adds only paths
+  in kube/components/ or the cluster's components/, and every Kustomize file is named kustomization.yaml.
 - No commented-out entries in a menu (delete the line instead).
 """
 import re
@@ -36,6 +39,7 @@ from ruamel.yaml import YAML  # type: ignore[import-untyped]
 ROOT = Path(__file__).resolve().parent.parent
 KUBE = ROOT / "kube"
 BASE = KUBE / "base"
+PARENT_PATH = re.compile(r"[^\s\"',=\[\]{}]*\.\./[^\s\"',\[\]{}]*")
 VARS_TARGET = {
     "group": "kustomize.toolkit.fluxcd.io",
     "kind": "Kustomization",
@@ -147,6 +151,28 @@ def main() -> int:
                 real = ROOT / path.replace("${CLUSTER}", cluster.name)
                 if not real.is_dir():
                     errors.append(f"kube/base/{app}/ks.yaml: path {path} does not exist for {cluster.name}")
+
+    for file in sorted([*KUBE.glob("**/kustomization.yml"), *KUBE.glob("**/Kustomization")]):
+        errors.append(f"{file.relative_to(ROOT)}: name it kustomization.yaml, the only name the checks read")
+    reads = {(file, file.parent, ref) for file in KUBE.glob("**/kustomization.yaml") for ref in PARENT_PATH.findall(file.read_text())}
+    for file in sorted(KUBE.glob("**/ks.yaml")):
+        for doc in yaml.load_all(file.read_text()):
+            spec = (doc or {}).get("spec") or {}
+            for cluster in (p.parent for p in (KUBE / "clusters").glob("*/apps")):
+                path = ROOT / str(spec.get("path", ".")).replace("${CLUSTER}", cluster.name)
+                reads |= {(file, path, ref) for ref in spec.get("components") or []}
+                if path != BASE or not file.match("clusters/*/apps/flux-system/base/ks.yaml"):
+                    reads.add((file, path, "."))
+            for patch in spec.get("patches") or []:
+                for ref in PARENT_PATH.findall(patch["patch"]) + re.findall(r"\S*kube/base\S*", patch["patch"]):
+                    if not re.match(r"(\.\./)+components/", ref):
+                        errors.append(f"{file.relative_to(ROOT)}: a patch adds the path {ref}; only a shared or cluster components/ folder is allowed there")
+    for file, folder, ref in sorted(reads):
+        parts = file.relative_to(KUBE).parts
+        app = parts[1:3] if parts[0] == "base" else parts[3:5] if parts[2:3] == ("apps",) else ()
+        real = (folder / ref).resolve()
+        if real.is_relative_to(BASE) and real.relative_to(BASE).parts[:2] != app:
+            errors.append(f"{file.relative_to(ROOT)}: reads {real.relative_to(ROOT)}, the base folder of another app")
 
     for e in errors:
         print(e)

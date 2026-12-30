@@ -99,14 +99,19 @@ fi
 
 # Set overlap to the files that changed between two commits and belong to what was tested.
 find_overlap() {
-    local changed patterns t c nsks found ksfile kpath
+    local changed gone patterns shared t c nsks found ksfile kpath
     changed="$(git_main diff --no-renames --name-only "$1" "$2")"
-    patterns=(kube/base/ kube/components/)
+    # Git carries an edit on main along to the new place of a file that the branch moved.
+    gone="$(git_main diff --no-renames --diff-filter=D --name-only "$base" "$usage_branch" -- kube/)"
+    # The FluxInstance patches every Kustomization that the root applies.
+    patterns=(kube/components/ kube/base/flux-system/flux-instance/)
+    shared=flux-system
     for t in "${targets[@]}"; do
         c="${t%%:*}"; nsks="${t#*:}"
+        shared+="|${nsks%/*}"
         patterns+=("kube/clusters/$c/components/" "kube/clusters/$c/apps/flux-system/base/" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml")
         if [[ "$nsks" == flux-system/flux-system ]]; then
-            patterns+=("kube/clusters/$c/apps/")
+            patterns+=("kube/clusters/$c/apps/" kube/base/)
             continue
         fi
         found="$(find "$dir/kube/clusters/$c/apps/${nsks%/*}" "$dir/kube/base/${nsks%/*}" -name ks.yaml -print0 2>/dev/null \
@@ -115,9 +120,16 @@ find_overlap() {
         [[ -n "$found" ]] || mise run //:log fatal "Cannot find the path of the Kustomization" target "$t"
         ksfile="${found% *}"; kpath="${found##* }"
         kpath="${kpath//\$\{CLUSTER\}/$c}"
-        patterns+=("${ksfile#"$dir"/}" "${kpath#./}/")
+        ksfile="${ksfile#"$dir"/}"
+        [[ "$ksfile" != kube/base/* ]] || ksfile="${ksfile%ks.yaml}"
+        patterns+=("$ksfile" "${kpath#./}/")
     done
-    overlap="$(printf '%s\n' "$changed" | while read -r f; do for p in "${patterns[@]}"; do [[ "$f" == "$p"* ]] && echo "$f"; done; done || true)"
+    # check-kube-menus.py keeps each shared app in its own kube/base/<ns>/<app>/.
+    # Above those folders, the menu of another namespace cannot change what was tested.
+    overlap="$(printf '%s\n' "$changed" | while read -r f; do
+        if [[ "$f" =~ ^kube/base/(($shared)/)?[^/]+$ ]] || grep -qxF -- "$f" <<<"$gone"; then echo "$f"; continue; fi
+        for p in "${patterns[@]}"; do [[ "$f" == "$p"* ]] && echo "$f" && break; done
+    done || true)"
 }
 
 seen="$(git_main rev-parse origin/main)"
