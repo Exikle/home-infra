@@ -376,6 +376,19 @@ alert in a namespace, find out whether anything scrapes the namespace at all:
 kubectl get vmservicescrape,vmpodscrape -n <namespace> --context artemis
 ```
 
+### atlas and pantheon
+
+`vm-agent` on Artemis scrapes node-exporter (`:9100`) and smartctl-exporter (`:9633`) on both hosts,
+as `instance=atlas` and `instance=pantheon`. On atlas, both are custom apps in
+`terraform/stacks/truenas/apps.tf`. smartctl-exporter must run as root there. It has only `SYS_RAWIO`
+and the disk devices, but that can still allow raw SCSI commands. As `nobody` it still answers and
+counts the disks, but gives no health data, so `TargetDown` does not fire. `SmartDataMissing` catches
+that. It does not catch a disk that stops answering later, because the exporter keeps the last good
+values, or a disk that drops out of the scan.
+
+`SmartScsiDiskFailing` starts at 100 grown defects because two old disks in pantheon have a few that
+do not increase. It uses lifetime counts, so it fires until the disk is replaced.
+
 ### A chart that ships rules and scraping behind separate flags
 
 Some charts turn on their alert rules and their scraping with separate flags. The rules then

@@ -232,11 +232,11 @@ spec:
             summary: Host is running out of memory.
           expr: >-
             (
-              100 - (100 * node_memory_MemAvailable_bytes{job=~"node-exporter|prometheus-node-exporter",instance!="pantheon"}
-              / node_memory_MemTotal_bytes{job=~"node-exporter|prometheus-node-exporter",instance!="pantheon"}) > 90
+              100 - (100 * node_memory_MemAvailable_bytes{job=~"node-exporter|prometheus-node-exporter",instance!~"pantheon|atlas"}
+              / node_memory_MemTotal_bytes{job=~"node-exporter|prometheus-node-exporter",instance!~"pantheon|atlas"}) > 90
             ) or (
-              100 - (100 * node_memory_MemAvailable_bytes{job=~"node-exporter|prometheus-node-exporter",instance="pantheon"}
-              / node_memory_MemTotal_bytes{job=~"node-exporter|prometheus-node-exporter",instance="pantheon"}) > 98
+              100 - (100 * node_memory_MemAvailable_bytes{job=~"node-exporter|prometheus-node-exporter",instance=~"pantheon|atlas"}
+              / node_memory_MemTotal_bytes{job=~"node-exporter|prometheus-node-exporter",instance=~"pantheon|atlas"}) > 98
             )
           for: 15m
           labels:

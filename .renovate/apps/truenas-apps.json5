@@ -21,5 +21,11 @@
       ],
       addLabels: ["area/infra"],
     },
+    {
+      description: "smartctl-exporter 0.15.0 answers /metrics with HTTP 500 for SAS disks (prometheus-community/smartctl_exporter#417)",
+      matchFileNames: ["terraform/stacks/truenas/*.tf"],
+      matchPackageNames: ["quay.io/prometheuscommunity/smartctl-exporter"],
+      allowedVersions: "!/^v?0\\.15\\.0$/",
+    },
   ],
 }
