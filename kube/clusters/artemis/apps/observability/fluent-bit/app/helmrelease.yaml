@@ -28,6 +28,10 @@ spec:
           http_listen 0.0.0.0
           http_port {{ .Values.metricsPort }}
           health_check on
+          storage.path /var/lib/fluent-bit/storage
+          storage.max_chunks_up 16
+          storage.backlog.mem_limit 16M
+          scheduler.cap 30
 
       inputs: |-
         [INPUT]
@@ -38,6 +42,9 @@ spec:
           tag kubernetes.*
           skip_empty_lines on
           skip_long_lines on
+          db /var/lib/fluent-bit/tail.db
+          read_from_head on
+          storage.type filesystem
 
       filters: |-
         [FILTER]
@@ -97,7 +104,17 @@ spec:
           json_date_format iso8601
           compress gzip
           log_response_payload false
+          retry_limit no_limits
+          storage.total_limit_size 1G
 
+    extraVolumes:
+      - name: data
+        hostPath:
+          path: /var/lib/fluent-bit
+          type: DirectoryOrCreate
+    extraVolumeMounts:
+      - name: data
+        mountPath: /var/lib/fluent-bit
     logLevel: warn
     dashboards:
       enabled: true

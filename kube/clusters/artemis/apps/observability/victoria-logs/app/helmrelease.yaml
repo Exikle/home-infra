@@ -33,6 +33,13 @@ spec:
             ],
             "mac": "02:1a:c3:7f:9e:44"
           }]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 1Gi
+        limits:
+          memory: 3Gi
+      retentionMaxDiskUsagePercent: 80
       retentionPeriod: 14d
       route:
         enabled: true

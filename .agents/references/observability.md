@@ -81,6 +81,25 @@ either one works with no change.
 Logs are not in `kube/base`. Only Artemis runs them, as cluster-only apps in
 `kube/clusters/artemis/apps/observability/`: `victoria-logs`, `fluent-bit` and `talos-logs`.
 
+VictoriaLogs keeps logs for up to 14 days. When its log data is larger than 80% of the volume, it
+deletes the oldest days first, but never the two newest days that it has stored. It checks about every
+10 seconds, so a burst of logs can still fill the volume. If new logs stop, look at
+`vl_storage_is_read_only` and `vl_free_disk_space_bytes`. Do not wait for
+`KubePersistentVolumeFillingUp`, which needs an hour. Then find the noisy app or make the volume larger.
+
+`fluent-bit` and `talos-logs` keep unsent logs on the disk of each node while VictoriaLogs is down, up
+to 1 GB and 256 MB. After that, they drop the oldest logs, and `PodLogsDropped` or
+`TalosLogsNotShipping` fires.
+
+If a `fluent-bit` pod does not start and its log says `file is not a database`, its position file is
+damaged. Delete the file on that node, then delete the pod. The queue stays. The pod then reads all
+current log files on that node from the start, so some lines appear twice:
+
+```bash
+kubectl debug node/<node> -n observability --context artemis --image=busybox:stable -- \
+  sh -c 'rm -f /host/var/lib/fluent-bit/tail.db*'
+```
+
 ### Control-plane scrapes
 
 kube-controller-manager, kube-scheduler and etcd are static host-network pods. The scrapes
