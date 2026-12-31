@@ -6,6 +6,25 @@ metadata:
   name: frostlink
 spec:
   groups:
+    - name: vmagent.rules
+      rules:
+        - alert: VmagentQueueGrowing
+          annotations:
+            description: >-
+              vmagent on Frostlink has {{ $value | humanize1024 }}B waiting for destination {{ $labels.name }} (1 is the local store, 2 is Artemis). At 1 GB it drops the oldest data. Check that store, and the towonel tunnel for destination 2.
+            summary: Metrics from Frostlink are not reaching a store.
+          expr: vm_persistentqueue_bytes_pending{job="vmagent-vmagent"} > 1e8
+          for: 15m
+          labels:
+            severity: warning
+        - alert: VmagentDataRejected
+          annotations:
+            description: >-
+              Destination {{ $labels.url }} (1 is the local store, 2 is Artemis) rejected data from vmagent on Frostlink, and vmagent dropped it. Check the vmagent logs, and the cluster-ingest VMAuth on Artemis for destination 2.
+            summary: A store is rejecting metrics from Frostlink.
+          expr: increase(vmagent_remotewrite_packets_dropped_total{job="vmagent-vmagent"}[15m]) > 0
+          labels:
+            severity: warning
     - name: oci.rules
       rules:
         - alert: OciEgressBudgetHigh

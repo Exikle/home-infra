@@ -14,6 +14,25 @@ spec:
     access: proxy
     isDefault: true
     url: http://victoria-metrics-server.observability.svc.cluster.local:8428
+    jsonData:
+      customQueryParameters: extra_filters=%7Bcluster%3D~%22artemis%7C%22%7D
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/grafana.integreatly.org/grafanadatasource_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: prometheus-frostlink
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  datasource:
+    type: prometheus
+    name: prometheus-frostlink
+    access: proxy
+    url: http://victoria-metrics-server.observability.svc.cluster.local:8428
+    jsonData:
+      customQueryParameters: extra_filters=%7Bcluster%3D%22frostlink%22%7D
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/grafana.integreatly.org/grafanadatasource_v1beta1.json
 apiVersion: grafana.integreatly.org/v1beta1

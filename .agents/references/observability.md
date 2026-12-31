@@ -23,21 +23,19 @@
 ### `datasourceName` is the CR's `spec.datasource.name`, not the CR's own name
 
 A wrong name is the most common reason that a dashboard renders with empty panels. The repo
-defines three datasources in `observability/grafana/instance/grafanadatasource.yaml`. One of them
+defines four datasources in `observability/grafana/instance/grafanadatasource.yaml`. One of them
 has a CR name that differs from the datasource name:
 
 | CR (`grafanadatasource` in `observability`) | `datasourceName` to use in a dashboard | Type                              |
 | ------------------------------------------- | -------------------------------------- | --------------------------------- |
 | `prometheus`                                | `prometheus`                           | `prometheus`                      |
+| `prometheus-frostlink`                      | `prometheus-frostlink`                 | `prometheus`                      |
 | `alertmanager`                              | `alertmanager`                         | `alertmanager`                    |
 | `victoria-logs`                             | `VictoriaLogs`                         | `victoriametrics-logs-datasource` |
 
-`prometheus` points at `http://victoria-metrics-server.observability.svc.cluster.local:8428`. Use
-it for every metrics panel. Vendored dashboards expect that name.
-
-The live cluster also has a fourth CR, `victoriametrics` (datasource name `VictoriaMetrics`). It
-is not in the repo and not in the inventory of the `grafana-instance` Kustomization, so Flux never
-prunes it. No dashboard in the repo uses it. Do not use it in a new dashboard.
+Both Prometheus datasources point at `http://victoria-metrics-server.observability.svc.cluster.local:8428`.
+Use `prometheus` for Artemis panels, because vendored dashboards expect that name. Use
+`prometheus-frostlink` for Frostlink panels (§ One cluster per reader).
 
 Before you write a dashboard, make sure that the names are right:
 
@@ -170,12 +168,27 @@ The empty alternative keeps series with no `cluster` label, such as the `Watchdo
 that cluster, or every reader on Artemis sees it. The label names the cluster that collects the data:
 the Artemis scrape of the Frostlink Gatus stays `cluster="artemis"`, because the Artemis badges use it.
 
-Grafana has no filter yet. Its dashboards will mix the clusters, so solve this before another cluster
-sends metrics. The same filter in `customQueryParameters` of the `prometheus` datasource works for
-panels. But a label lookup with no metric name then fails over 24 hours, because it matches more
-series than `search.maxLabelsAPISeries` allows (1000000). VictoriaMetrics also ignores the filter on
-`/api/v1/metadata`, and Grafana's `/api/datasources/proxy` route does not add it. `vmsingle.dcunha.io`
-has no filter, so a query there sees every cluster.
+Grafana has one datasource per cluster, both on the same store. Each sets the filter in
+`customQueryParameters`:
+
+- `prometheus` (the default): Artemis, plus series with no `cluster` label.
+- `prometheus-frostlink`: only `cluster="frostlink"`. Pick it in a dashboard that has a datasource
+  menu. Some dashboards have panels fixed to `prometheus`, so they show only Artemis. Keep a name that
+  sorts after `prometheus`: when the saved datasource of a dashboard matches nothing, Grafana picks
+  the first one by name.
+
+If Frostlink stops sending, keep these filters until its data expires from the Artemis store. Remove
+the `artemis-ingest` ExternalSecret together with the `vm-agent` health check in the Frostlink
+`flux-system/base/ks.yaml`, or `vm-agent` fails.
+
+A filtered label lookup with no metric name has to scan every matching series, so
+`search.maxLabelsAPISeries` is raised above its default of 1000000. If Grafana label menus fail with
+"the number of matching timeseries exceeds", repeat the request with the same time range and filters.
+For an estimate of one day, pass the UTC `date` and the same filter to `/api/v1/status/tsdb`. Its
+`totalSeries` does not count a longer range.
+
+Some reads still see every cluster: `/api/v1/metadata` ignores the filter, Grafana's
+`/api/datasources/proxy` route does not add it, and `vmsingle.dcunha.io` has none.
 
 `prometheus-adapter` has no filter. It reads only `probe_success`, which only Artemis has. Add a
 filter there before another cluster sends that metric.
@@ -193,6 +206,17 @@ through the towonel tunnel (edge port 15002).
 - TLS runs from the client to `vmauth`. `internal-ca-issuer` signs the certificate. A PushSecret copies
   the CA to the 1Password item `cluster-ingest-ca`, field `ca.crt`. Clients must verify against it.
 - `vmauth` removes the login before it forwards a request to a store.
+- The Frostlink `vmagent` sends to its own store and to Artemis. The Artemis copy uses one queue
+  and at most 1 MB/s (`remoteWrite.rateLimit`), because its catch-up traffic after an outage shares
+  the tunnel with the public sites. It buffers up to 1 GB, then drops the oldest data.
+  `VmagentQueueGrowing` on Frostlink warns before that. `VmagentDataRejected` warns when a store
+  answers 400, 409 or 415, because `vmagent` then drops the data. It retries other errors, such as a
+  bad login (401), so only `VmagentQueueGrowing` catches those. Neither alert can warn while the
+  Frostlink store is down, because `vmalert` reads from it. A `vmagent` pod restart loses the buffer.
+  `forceVMProto` stays on for the Artemis copy. Without it, one request that is cut off in the tunnel
+  makes `vmagent` use a heavier format (about 2.7 times the traffic) until its pod restarts.
+  Keep `queues` set on the local target too: if only one target sets it, the operator writes `0` for
+  the other, and `vmagent` then uses one queue.
 - The Talos firewall blocks port 15002 from the internet. Frostlink pods and your own tailnet devices
   can reach it. Do not open it on the OCI security list.
 

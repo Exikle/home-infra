@@ -4,3 +4,34 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../../../../../base/observability/victoria/agent
+  - ./externalsecret.yaml
+patches:
+  - target:
+      kind: VMAgent
+      name: vmagent
+    patch: |-
+      - op: add
+        path: /spec/extraArgs/remoteWrite.rateLimit
+        value: "0,1000000"
+      - op: add
+        path: /spec/remoteWrite/0/queues
+        value: 8
+      - op: add
+        path: /spec/remoteWrite/-
+        value:
+          url: https://artemis-ingest.towonel.svc.cluster.local:8427/api/v1/write
+          basicAuth:
+            username:
+              name: artemis-ingest
+              key: username
+            password:
+              name: artemis-ingest
+              key: password
+          forceVMProto: true
+          maxDiskUsage: 1GB
+          queues: 1
+          tlsConfig:
+            ca:
+              secret:
+                name: artemis-ingest
+                key: ca.crt

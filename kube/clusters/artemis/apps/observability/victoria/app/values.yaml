@@ -1,5 +1,6 @@
 server:
   extraArgs:
+    search.maxLabelsAPISeries: "3000000"
     search.maxUniqueTimeseries: "350000"
   retentionPeriod: 14d
   persistentVolume:
