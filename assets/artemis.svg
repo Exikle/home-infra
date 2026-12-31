@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Artemis">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d4a3a"/>
+      <stop offset="1" stop-color="#0b231c"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="29" fill="url(#bg)"/>
+  <path d="M59 79C42 75 36 56 42 30M69 79C86 75 92 56 86 30" fill="none" stroke="#eef3e6" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M40 60C31 58 25 52 24 43M88 60C97 58 103 52 104 43" fill="none" stroke="#eef3e6" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M52 77Q64 71 76 77L71 96Q64 105 57 96Z" fill="#eef3e6"/>
+  <circle cx="64" cy="50" r="12" fill="#efb756"/>
+</svg>
