@@ -155,6 +155,31 @@ regex first. `apiserver_request_duration_seconds_bucket` stays, because two dash
 VictoriaMetrics does not scrape itself (`selfScrapeInterval` is not set). vmagent already scrapes it
 as `job="victoria-metrics-server"`, and the self-scraped copy has no `cluster` label.
 
+### One cluster per reader
+
+The Artemis store is meant to hold the series of more than one cluster. Most rules and badges do not
+select a cluster, so `vmalert` and `kromgo` add the filter `{cluster=~"<cluster>|"}` to their
+VictoriaMetrics URL as `extra_filters`:
+
+- `vmalert`: `datasource` and `remoteRead`. A wrong `remoteRead` filter makes alerts with a `for`
+  lose their start time on restart.
+- `kromgo`: `KROMGO_PROMETHEUS_URL`.
+
+The empty alternative keeps series with no `cluster` label, such as the `Watchdog` state and the
+`manga_watcher_*` metrics. Data that another cluster sends must always carry the `cluster` label of
+that cluster, or every reader on Artemis sees it. The label names the cluster that collects the data:
+the Artemis scrape of the Frostlink Gatus stays `cluster="artemis"`, because the Artemis badges use it.
+
+Grafana has no filter yet. Its dashboards will mix the clusters, so solve this before another cluster
+sends metrics. The same filter in `customQueryParameters` of the `prometheus` datasource works for
+panels. But a label lookup with no metric name then fails over 24 hours, because it matches more
+series than `search.maxLabelsAPISeries` allows (1000000). VictoriaMetrics also ignores the filter on
+`/api/v1/metadata`, and Grafana's `/api/datasources/proxy` route does not add it. `vmsingle.dcunha.io`
+has no filter, so a query there sees every cluster.
+
+`prometheus-adapter` has no filter. It reads only `probe_success`, which only Artemis has. Add a
+filter there before another cluster sends that metric.
+
 ### Moving a Kustomization without losing the operator
 
 `vm-operator` owns the CRDs, and every VM CR goes with them. If a Kustomization stops listing

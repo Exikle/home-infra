@@ -53,4 +53,4 @@ spec:
     server:
       extraEnv:
         - name: KROMGO_PROMETHEUS_URL
-          value: http://victoria-metrics-server.observability.svc.cluster.local:8428
+          value: http://victoria-metrics-server.observability.svc.cluster.local:8428?extra_filters=%7Bcluster%3D~%22${CLUSTER}%7C%22%7D
