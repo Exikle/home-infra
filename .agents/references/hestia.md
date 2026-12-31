@@ -10,9 +10,9 @@ Use `nixos-anywhere` to install. Follow the [install steps](../../nix/README.md#
 ## Comin access
 
 Comin fetches from Forgejo on Hestia at `ssh://git@10.10.99.24/Exikle/home-infra.git`.
-Do not use `git.dcunha.io` here. On hestia, `systemd-resolved` followed the DNS alias for the IPv6
-lookup (AAAA) to Frostlink's public address, where SSH timed out. See the LAN-side AAAA leak in
-[Networking § VLANs](networking.md#vlans).
+Do not use `git.dcunha.io` here. A public record for `edge.dcunha.io` once sent that name to
+Frostlink, where SSH timed out. The record is gone, but the fixed address does not depend on DNS. See
+the LAN-side AAAA leak in [Networking § VLANs](networking.md#vlans).
 
 Set `auth.username = "git"`. Comin defaults to `comin` even if the URL says `git@`.
 The private key at `/var/lib/comin/deploy-key` never leaves hestia. To rotate it, generate a new
