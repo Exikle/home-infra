@@ -29,7 +29,7 @@ spec:
           app:
             image:
               repository: docker.io/isokoliuk/mcp-searxng
-              tag: 2.15.1@sha256:f4e8ecc32991cc4e0dd80e064369cc25d5f0ada12eea41535eb464bab684fec0
+              tag: 2.16.0@sha256:7d7f87aee513f5a9fdd8018a5fc2e3286383a23fd613159459db1cacea940f04
             env:
               MCP_HTTP_PORT: "8080"
               MCP_HTTP_HOST: 0.0.0.0
