@@ -159,6 +159,7 @@ in
       }) {
         comin = 4243;
         node-exporter = 9100;
+        postgres-exporter = 9187;
         smartctl-exporter = 9633;
       };
     };

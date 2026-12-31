@@ -6,6 +6,20 @@ let
   names = lib.attrNames apps;
   networkEnabled = clients != { };
   postgres = config.services.postgresql;
+  exporter = config.services.prometheus.exporters.postgres;
+  exporterQueries = (pkgs.formats.yaml { }).generate "postgres-exporter-queries.yaml" {
+    pg_wal_archive = {
+      query = ''
+        SELECT count(*) AS ready_files,
+          coalesce(extract(epoch FROM now() - min(modification)), 0) AS oldest_ready_age_seconds
+        FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready'
+      '';
+      metrics = [
+        { ready_files = { usage = "GAUGE"; description = "WAL files waiting to be archived"; }; }
+        { oldest_ready_age_seconds = { usage = "GAUGE"; description = "Age of the oldest WAL file waiting to be archived, or 0"; }; }
+      ];
+    };
+  };
   barman = config.homelab.postgresql.barman;
   barmanEnv = "/var/lib/postgresql-secrets/barman.env";
   barmanTarget = [
@@ -72,7 +86,7 @@ in
       ));
     };
 
-    systemd.services = lib.mkIf networkEnabled {
+    systemd.services = lib.mkMerge [ (lib.mkIf networkEnabled {
       postgresql = {
         wants = [ "network-online.target" ];
         after = [ "network-online.target" ];
@@ -100,11 +114,42 @@ in
             -c "SET password_encryption = 'scram-sha-256'" -c '\password ${name}'
         '') networkNames;
       };
-    };
+    }) {
+      # Not ensureUsers: that changes postgresql-setup, and its restart stops PostgreSQL and Forgejo.
+      postgresql-exporter-role = {
+        description = "PostgreSQL role for the metrics exporter";
+        after = [ "postgresql.target" ];
+        wantedBy = [ "prometheus-postgres-exporter.service" ];
+        before = [ "prometheus-postgres-exporter.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          Restart = "on-failure";
+          RestartSec = "30s";
+          User = "postgres";
+        };
+        path = [ postgres.finalPackage ];
+        environment.PGPORT = toString postgres.settings.port;
+        script = ''
+          psql -X -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT 'CREATE ROLE "${exporter.user}" LOGIN'
+          WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${exporter.user}') \gexec
+          GRANT pg_monitor TO "${exporter.user}";
+          SQL
+        '';
+      };
+    } ];
 
     services.postgresqlBackup = {
       enable = true;
       compression = "zstd";
+    };
+
+    services.prometheus.exporters.postgres = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      dataSourceName = "user=${exporter.user} database=postgres host=/run/postgresql sslmode=disable";
+      extraFlags = [ "--extend.query-path=${exporterQueries}" ];
     };
   } (lib.mkIf (barman.bucket != null) {
     services.postgresql.settings = {

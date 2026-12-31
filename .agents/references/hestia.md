@@ -322,8 +322,7 @@ Then restart `postgresql.service`, so the archiver reads the file. To check it:
   (the same env vars set). The newest one must show `DONE`.
 
 Still open in [#3799](https://git.dcunha.io/Exikle/home-infra/issues/3799): a restore test into a
-scratch instance, an alert on failed WAL archiving, an off-site copy (Garage keeps one copy),
-and the `pg_upgrade` path for 19 to 20.
+scratch instance, an off-site copy (Garage keeps one copy), and the `pg_upgrade` path for 19 to 20.
 
 ### Alerts
 
@@ -341,17 +340,25 @@ Artemis also alerts on disk health, btrfs errors, late or missing backups, faile
 service or timer that stays failed for 5 minutes. That last one is a fallback for a lasting failure.
 It does not see a service that recovers or restarts sooner. Those messages use the Artemis token.
 
-No alert covers failed WAL archiving yet.
+`HestiaWalArchivingStalled` fires when a WAL file has waited more than about 35 minutes to be archived.
+It stays quiet when PostgreSQL is idle, because nothing waits. `HestiaWalArchiveFailing` fires when
+archiving fails repeatedly over about 15 minutes or more, even if some files get through.
+`HestiaPostgresMetricsMissing` fires when the waiting-file check has no data.
 
 ### Metrics
 
-`vmagent` on hestia reads node-exporter (`:9100`), smartctl-exporter (`:9633`) and comin (`:4243`) every
-30 seconds. It sends them to VictoriaMetrics on Artemis through `https://vmsingle.dcunha.io`, as
-`instance="hestia"` and `cluster="artemis"`. The firewall keeps those ports closed to other machines.
+`vmagent` on hestia reads node-exporter (`:9100`), postgres-exporter (`:9187`), smartctl-exporter
+(`:9633`) and comin (`:4243`) every 30 seconds. It sends them to VictoriaMetrics on Artemis through
+`https://vmsingle.dcunha.io`, as `instance="hestia"` and `cluster="artemis"`. The firewall keeps those
+ports closed to other machines.
 
 When Artemis is down, vmagent keeps about 1 GB of unsent metrics in `/var/cache/vmagent` and sends them
 later. When that is full, it drops the oldest first. The folder can grow a little larger, because
 vmagent deletes sent data in chunks.
+
+postgres-exporter listens only on localhost. It logs in through the local socket as the role
+`postgres-exporter`, which has no password and only `pg_monitor`. `postgresql-exporter-role.service`
+makes that role.
 
 Do not also scrape hestia from Artemis. The two copies get different labels, so sums count twice.
 

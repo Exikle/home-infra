@@ -135,6 +135,17 @@ spec:
           for: 15m
           labels:
             severity: warning
+        - alert: HestiaPostgresMetricsMissing
+          annotations:
+            description: >-
+              hestia is sending metrics, but its PostgreSQL archive metrics have been missing for 15 minutes, so the WAL archive alerts cannot fire. Check `systemctl status prometheus-postgres-exporter postgresql-exporter-role` on 10.10.99.204.
+            summary: Hestia is not sending its PostgreSQL archive metrics.
+          expr: >-
+            up{instance="hestia",job="node-exporter"}
+            unless on (instance) pg_wal_archive_oldest_ready_age_seconds{instance="hestia"}
+          for: 15m
+          labels:
+            severity: warning
         - alert: HestiaUnitFailed
           annotations:
             description: >-
@@ -157,6 +168,24 @@ spec:
               or comin_last_deployment_failed{instance="hestia"} == 1
             )
           for: 1h
+          labels:
+            severity: warning
+        - alert: HestiaWalArchiveFailing
+          annotations:
+            description: >-
+              PostgreSQL on hestia has failed repeatedly to archive WAL in the last 45 minutes. Some files may still get through. Check `journalctl -u postgresql` on 10.10.99.204, and Garage on atlas.
+            summary: PostgreSQL WAL archiving on hestia keeps failing.
+          expr: rate(pg_stat_archiver_failed_count{instance="hestia"}[15m]) > 0
+          for: 30m
+          labels:
+            severity: warning
+        - alert: HestiaWalArchivingStalled
+          annotations:
+            description: >-
+              The oldest PostgreSQL WAL file waiting on hestia is {{ $value | humanizeDuration }} old. Waiting files fill the root disk. Check `journalctl -u postgresql` on 10.10.99.204, and Garage on atlas.
+            summary: Hestia is not sending PostgreSQL WAL to its backup.
+          expr: pg_wal_archive_oldest_ready_age_seconds{instance="hestia"} > 30 * 60
+          for: 5m
           labels:
             severity: warning
     - name: volume-mount
