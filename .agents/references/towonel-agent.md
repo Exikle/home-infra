@@ -89,8 +89,8 @@ frostlink answers there. A proxied record sends the connection to Cloudflare ins
   `kubectl get deploy -n network external-dns-edge -o yaml --context artemis`.
 - status.dcunha.io: a grey CNAME to `edge.frostlink.dev`, from `cloudflare-dns/app/dnsendpoint.yaml`.
   The Envoy on frostlink serves it.
-- edge.dcunha.io: a grey CNAME to `edge.frostlink.dev`, from `towonel-agent/app/dnsendpoint.yaml`.
-  It exists for IPv6 LAN clients (`networking.md` § VLANs, the LAN-side AAAA leak).
+- edge.dcunha.io: LAN only. Never give it a public record (`networking.md` § VLANs, the LAN-side AAAA
+  leak).
 - frostlink.dev: frostlink owns its own records (`oci-networking.md` § The `frostlink.dev` zone is
   shared with Artemis, which wins). `external-dns-frostlink` (`network/frostlink-dns`) still runs
   on Artemis, with `crd` as its only source.

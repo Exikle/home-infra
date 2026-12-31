@@ -242,16 +242,15 @@ every app name as a `cname` to one of them. dnsmasq answers the A record locally
 the AAAA upstream. So a LAN client that can use IPv6 gets whatever public DNS says for the gateway
 name (`dig AAAA git.dcunha.io @10.10.99.1`).
 
-The fix (`6086a4b2e`) is a public, grey `edge.dcunha.io CNAME edge.frostlink.dev` in
-`kube/clusters/artemis/apps/network/towonel-agent/app/dnsendpoint.yaml`. external-dns-cloudflare
-reads it with its `crd` source. The forwarded AAAA then comes back NODATA, and the client uses the
-local A. `internal.dcunha.io` has no public record and the wildcard is gone. So its AAAA gets
-NXDOMAIN upstream, not a wrong address.
+So never give `edge.dcunha.io` a public record. With a public CNAME, the UCG passes that CNAME on in
+its AAAA answer. `systemd-resolved` follows it for the A lookup too, and gets the public address of
+Frostlink, where SSH does not answer. Without a public record, the AAAA has no answer and the client
+uses the local A. Public names point straight at `edge.frostlink.dev`, so nothing public needs
+`edge.dcunha.io`. A public `*.dcunha.io` wildcard would bring the leak back.
 
 UniFi has no "A only" option for one name, and dnsmasq overwrites a hand edit. So the full fix is
 still two changes: gateways with ULA IPv6 addresses, and external-dns-unifi that publishes local
-AAAA records. If `edge.frostlink.dev` gets an AAAA one day, IPv6 LAN clients will start to hairpin
-through the VPS.
+AAAA records.
 
 ### Remote access — the UCG is the subnet router
 
@@ -431,9 +430,8 @@ The external-dns instances run in `network`. Each instance is pinned to one zone
 - `external-dns-cloudflare` is filtered to `--gateway-name=external-gateway` and runs
   `--cloudflare-proxied`. The tunnel is retired and no routes are left on `external-gateway`. So its
   `gateway-httproute` source publishes nothing. What it still owns comes from its `crd` source: the
-  grey `status.dcunha.io` (cloudflare-dns DNSEndpoint) and the grey `edge.dcunha.io` (towonel-agent
-  DNSEndpoint). Both are CNAMEs to `edge.frostlink.dev`, with `cloudflare/proxied: "false"` on each
-  endpoint.
+  grey `status.dcunha.io` (cloudflare-dns DNSEndpoint), a CNAME to `edge.frostlink.dev` with
+  `cloudflare/proxied: "false"`.
 - `external-dns-edge` (app `network/edge-dns`) publishes grey CNAMEs → `edge.frostlink.dev` for
   every `edge-gateway` route. It reads only annotations with the `edge-dns.kubernetes.io/` prefix. So
   the standard `external-dns.kubernetes.io/target` of the gateway stays for `external-dns-unifi`
