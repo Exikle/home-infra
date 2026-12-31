@@ -367,6 +367,10 @@ A Forgejo webhook names its job in the URL (`?namespace=kube-system&job=<name>`)
 at `infrastructure`, and containers points at `containers`. If you rename a job, change these URLs
 too. A new RenovateJob runs once when it is created, outside its schedule.
 
+Both webhooks send only issue and pull request edits (`issues_only` and `pull_request_only` in the
+API). So a ticked box on the Dependency Dashboard starts a run at once. Don't switch them to push
+events: the operator ignores pushes unless the job opts in, and then a tick waits for the schedule.
+
 ### The cache on atlas
 
 Each run is a new pod, so without a cache Renovate forgets everything between runs. On Forgejo it
