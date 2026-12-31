@@ -208,7 +208,10 @@ lineages were.
 The snapshot IDs are the newest ones that the cluster listed just before the removal.
 
 The shared Postgres database `home-assistant` and its role `home-assistant` are also kept. They hold
-the old recorder history. The 1Password items stay as they were.
+the old recorder history. The 1Password items `zigbee`, `esphome`, `leviton`, `govee` and
+`pirate-weather` are in the vault `hestia`, which no cluster can read. `home-assistant` stays in
+`artemis`, because `mcp-ha` reads it. To bring an app back to the cluster, copy its item to `artemis`
+first.
 
 Before you bring any app back, make sure that it does not clash with the VM:
 
@@ -301,7 +304,7 @@ The nightly `pg_dump` of every database (`services.postgresqlBackup`) stays on h
 Make the bucket and key before this lands, or failed archiving keeps WAL on the root disk. Follow
 `terraform.md` § Garage on atlas: one bucket `hestia-barman` and one key `hestia-barman`, read
 and write on that bucket only (made 2026-12-24). The key is in the 1Password item `barman-hestia`
-(vault `infrastructure`), fields `GARAGE_ACCESS_KEY_ID` and `GARAGE_SECRET_ACCESS_KEY`. Hestia
+(vault `hestia`), fields `GARAGE_ACCESS_KEY_ID` and `GARAGE_SECRET_ACCESS_KEY`. Hestia
 does not read 1Password, so the key is copied by hand to `/var/lib/postgresql-secrets/barman.env`, owner root, mode `0600`:
 
 ```sh

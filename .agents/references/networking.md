@@ -669,7 +669,7 @@ Gateway replicas are not pinned. So the nodes that they land on change with ever
 ## Camera NVR
 
 The cameras record to a hardware NVR, not to a pod. It is an ENR31P8-8 (Hikvision OEM) at
-`10.10.62.10` on the CAM VLAN. The login is the 1Password item `nvr` in the `artemis` vault.
+`10.10.62.10` on the CAM VLAN. The login is the 1Password item `nvr` in the `hestia` vault.
 Home Assistant on hestia reads it with the `hikvision_next` HACS integration. The NVR pushes
 motion, intrusion and line events to the alarm server `http://10.10.99.25:8123`. HA runs a fork
 of `hikvision_next` until upstream fixes a bug that drops all but one camera on HA 2026.9 and

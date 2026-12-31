@@ -62,8 +62,9 @@ Tasks run under `op run`. So you need a service-account token or an active `op` 
 add ansible-vault or SOPS. This repo deliberately has exactly one secrets system. Put
 `no_log: true` on tasks that use secrets.
 
-Host secrets go in the `infrastructure` vault. The 1Password Connect token on each cluster can
-read `infrastructure` as well as its own vault. So today, every vault is in reach of a cluster
+Host secrets go in the `infrastructure` vault, and secrets that only hestia uses go in `hestia`. The
+1Password Connect token on each cluster can read `infrastructure` as well as its own vault, but not
+`hestia`. So today, every vault except `hestia` is in reach of a cluster
 (`.agents/references/terraform.md` § How the passphrase gets in).
 
 ## Apply by hand, not from CI
