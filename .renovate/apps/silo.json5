@@ -4,14 +4,14 @@
     {
       description: "silo: update on Monday and Thursday nights only. Upstream schedules a minor for each Sunday, with patch releases on other days, and each update costs a review and a restart",
       matchDatasources: ["docker"],
-      matchPackageNames: ["ghcr.io/silo-server/silo-server"],
+      matchPackageNames: ["ghcr.io/home-operations/silo-server"],
       schedule: ["* 0-3 * * 1,4"],
       updateNotScheduled: false,
     },
     {
       description: "silo: never automerge a 0.x minor. It can change the database, and going back needs a dump of the silo database",
       matchDatasources: ["docker"],
-      matchPackageNames: ["ghcr.io/silo-server/silo-server"],
+      matchPackageNames: ["ghcr.io/home-operations/silo-server"],
       matchUpdateTypes: ["minor"],
       matchCurrentVersion: "/^0\\./",
       automerge: false,

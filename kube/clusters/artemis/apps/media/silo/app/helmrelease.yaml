@@ -37,9 +37,8 @@ spec:
         containers:
           app:
             image:
-              repository: ghcr.io/silo-server/silo-server
-              tag: 0.24.1@sha256:21c6d5087aa5df480e1512c8681f8b4951bfd150bb76f7c4743abdf9cb5c1f86
-            command: ["silo"]
+              repository: ghcr.io/home-operations/silo-server
+              tag: 0.24.1@sha256:17f0e85edd071426707c45acc9e7c76c410c45022ae9a1956cdfa6d698675ef6
             env:
               DATABASE_URL:
                 valueFrom:

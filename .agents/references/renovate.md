@@ -206,6 +206,9 @@ Silo has versioned releases since 0.24.0 (2026-12-29). Until 1.0, upstream sched
 for each Sunday, and patch releases follow on some other days. We pin a release, not a `build-N` or `dev` tag. Each
 update costs a Kritika review and a restart of the only Silo pod.
 
+The image is `ghcr.io/home-operations/silo-server`. It repackages the upstream release without the
+bundled Postgres, Redis and Meilisearch, so a new release can reach it later than upstream.
+
 A patch release automerges. A 0.x minor waits for a person, with a `⛔` note on the PR: it can hold
 breaking changes, and Silo has no supported downgrade. While a newer minor waits, Renovate offers only
 that minor, and no more patches for the current one. Before you merge a minor, follow
