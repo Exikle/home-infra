@@ -124,6 +124,17 @@ spec:
           for: 15m
           labels:
             severity: warning
+        - alert: HestiaMetricsMissing
+          annotations:
+            description: >-
+              The node-exporter metrics from hestia have been missing for 15 minutes, but hestia answers a ping. Most other hestia alerts cannot fire. Check `journalctl -u vmagent` on 10.10.99.204.
+            summary: Hestia is not sending its metrics.
+          expr: >-
+            absent(up{instance="hestia",job="node-exporter"})
+            and on () probe_success{instance="10.10.99.204",job="blackbox-icmp"} == 1
+          for: 15m
+          labels:
+            severity: warning
         - alert: HestiaUnitFailed
           annotations:
             description: >-

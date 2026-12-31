@@ -334,17 +334,26 @@ Hestia sends its own Pushover message when a service in `homelab.pushover.failur
 no trailing newline. The hourly limit resets when hestia reboots. A send is retried, so a slow reply
 from Pushover can give a second copy.
 
-Hestia cannot report its own outage. Artemis covers that with a ping and by scraping node-exporter
-(`:9100`), smartctl-exporter (`:9633`) and comin (`:4243`) as `instance="hestia"`. The firewall opens
-those ports only to the Artemis node addresses. Artemis pods leave through those addresses, so any pod
-there can read the metrics too. They are read-only and have no password, like the exporters on atlas
-and pantheon.
+Hestia cannot report its own outage. Artemis covers that with a ping. `HestiaMetricsMissing` fires when
+hestia answers the ping but its node-exporter metrics stop. Most other hestia alerts need those metrics.
 
 Artemis also alerts on disk health, btrfs errors, late or missing backups, failed updates, and a
 service or timer that stays failed for 5 minutes. That last one is a fallback for a lasting failure.
 It does not see a service that recovers or restarts sooner. Those messages use the Artemis token.
 
 No alert covers failed WAL archiving yet.
+
+### Metrics
+
+`vmagent` on hestia reads node-exporter (`:9100`), smartctl-exporter (`:9633`) and comin (`:4243`) every
+30 seconds. It sends them to VictoriaMetrics on Artemis through `https://vmsingle.dcunha.io`, as
+`instance="hestia"` and `cluster="artemis"`. The firewall keeps those ports closed to other machines.
+
+When Artemis is down, vmagent keeps about 1 GB of unsent metrics in `/var/cache/vmagent` and sends them
+later. When that is full, it drops the oldest first. The folder can grow a little larger, because
+vmagent deletes sent data in chunks.
+
+Do not also scrape hestia from Artemis. The two copies get different labels, so sums count twice.
 
 ### Logs
 

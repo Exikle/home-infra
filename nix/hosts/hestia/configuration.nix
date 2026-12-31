@@ -65,7 +65,6 @@ in
       interfaces.${labBridge}.allowedTCPPorts = [ 8443 ];
       extraInputRules = ''
         iifname "${labBridge}" ip daddr ${forgejoAddress} ip saddr { ${artemisNodes} } tcp dport 3000 accept
-        iifname "${labBridge}" ip daddr ${adminAddress} ip saddr { ${artemisNodes} } tcp dport { 4243, 9100, 9633 } accept
         iifname "${labBridge}" ip daddr ${adminAddress} ip saddr ${haosSource} tcp dport 5432 accept
       '';
     };
@@ -137,6 +136,32 @@ in
       extraFlags = [ "--collector.systemd.unit-include=.+[.](service|timer)" ];
     };
     smartctl.enable = true;
+  };
+
+  services.vmagent = {
+    enable = true;
+    remoteWrite.url = "https://vmsingle.dcunha.io/api/v1/write";
+    extraArgs = [
+      "-httpListenAddr=127.0.0.1:8429"
+      "-remoteWrite.maxDiskUsagePerURL=1GB"
+    ];
+    prometheusConfig = {
+      global = {
+        scrape_interval = "30s";
+        external_labels.cluster = "artemis";
+      };
+      scrape_configs = lib.mapAttrsToList (job: port: {
+        job_name = job;
+        static_configs = [{
+          targets = [ "127.0.0.1:${toString port}" ];
+          labels.instance = "hestia";
+        }];
+      }) {
+        comin = 4243;
+        node-exporter = 9100;
+        smartctl-exporter = 9633;
+      };
+    };
   };
 
   services.journald.upload = {
