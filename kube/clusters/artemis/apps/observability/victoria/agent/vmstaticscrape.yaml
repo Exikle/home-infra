@@ -130,3 +130,54 @@ spec:
         - action: replace
           targetLabel: instance
           replacement: atlas
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmstaticscrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: node-exporter-hestia
+spec:
+  targetEndpoints:
+    - targets:
+        - 10.10.99.204:9100
+      relabelConfigs:
+        - action: replace
+          targetLabel: job
+          replacement: node-exporter
+        - action: replace
+          targetLabel: instance
+          replacement: hestia
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmstaticscrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: smartctl-exporter-hestia
+spec:
+  targetEndpoints:
+    - targets:
+        - 10.10.99.204:9633
+      relabelConfigs:
+        - action: replace
+          targetLabel: job
+          replacement: smartctl-exporter
+        - action: replace
+          targetLabel: instance
+          replacement: hestia
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmstaticscrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: comin-hestia
+spec:
+  targetEndpoints:
+    - targets:
+        - 10.10.99.204:4243
+      relabelConfigs:
+        - action: replace
+          targetLabel: job
+          replacement: comin
+        - action: replace
+          targetLabel: instance
+          replacement: hestia

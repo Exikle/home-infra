@@ -4,6 +4,7 @@ let
   forgejoDomain = "git.dcunha.io";
   haosSource = "10.10.99.25/32";
   labBridge = "br-lab";
+  artemisNodes = "10.10.99.101, 10.10.99.102, 10.10.99.103, 10.10.99.201, 10.10.99.202, 10.10.99.203";
 in
 { lib, pkgs, ... }:
 {
@@ -16,6 +17,7 @@ in
     ../../modules/services/forgejo
     ../../modules/services/incus.nix
     ../../modules/services/postgresql.nix
+    ../../modules/services/pushover.nix
   ];
 
   nixpkgs.hostPlatform = "x86_64-linux";
@@ -62,7 +64,8 @@ in
     firewall = {
       interfaces.${labBridge}.allowedTCPPorts = [ 8443 ];
       extraInputRules = ''
-        iifname "${labBridge}" ip daddr ${forgejoAddress} ip saddr { 10.10.99.101, 10.10.99.102, 10.10.99.103, 10.10.99.201, 10.10.99.202, 10.10.99.203 } tcp dport 3000 accept
+        iifname "${labBridge}" ip daddr ${forgejoAddress} ip saddr { ${artemisNodes} } tcp dport 3000 accept
+        iifname "${labBridge}" ip daddr ${adminAddress} ip saddr { ${artemisNodes} } tcp dport { 4243, 9100, 9633 } accept
         iifname "${labBridge}" ip daddr ${adminAddress} ip saddr ${haosSource} tcp dport 5432 accept
       '';
     };
@@ -113,6 +116,27 @@ in
     appDatabases.forgejo = "git";
     barman.bucket = "hestia-barman";
     networkClients.homeassistant = haosSource;
+  };
+
+  homelab.pushover.failureServices = [
+    "btrfs-scrub@"
+    "comin"
+    "forgejo"
+    "incus"
+    "nix-gc"
+    "postgresql"
+    "postgresql-barman-backup"
+    "postgresqlBackup"
+    "sshd-git"
+  ];
+
+  services.prometheus.exporters = {
+    node = {
+      enable = true;
+      enabledCollectors = [ "systemd" ];
+      extraFlags = [ "--collector.systemd.unit-include=.+[.](service|timer)" ];
+    };
+    smartctl.enable = true;
   };
 
   programs.ssh.knownHosts.${forgejoDomain} = {

@@ -319,8 +319,29 @@ Then restart `postgresql.service`, so the archiver reads the file. To check it:
   (the same env vars set). The newest one must show `DONE`.
 
 Still open in [#3799](https://git.dcunha.io/Exikle/home-infra/issues/3799): a restore test into a
-scratch instance, alerts on a failed backup or archive, an off-site copy (Garage keeps one copy),
+scratch instance, an alert on failed WAL archiving, an off-site copy (Garage keeps one copy),
 and the `pg_upgrade` path for 19 to 20.
+
+### Alerts
+
+Hestia sends its own Pushover message when a service in `homelab.pushover.failureServices` fails
+(`nix/modules/services/pushover.nix`), at most one an hour for each service. It uses the token in the
+1Password item `pushover` (vault `hestia`). Copy the keys by hand to `/var/lib/pushover/token`
+(`PUSHOVER_TOKEN`) and `/var/lib/pushover/user` (`PUSHOVER_USER_KEY`), owner root, mode `0600`, with
+no trailing newline. The hourly limit resets when hestia reboots. A send is retried, so a slow reply
+from Pushover can give a second copy.
+
+Hestia cannot report its own outage. Artemis covers that with a ping and by scraping node-exporter
+(`:9100`), smartctl-exporter (`:9633`) and comin (`:4243`) as `instance="hestia"`. The firewall opens
+those ports only to the Artemis node addresses. Artemis pods leave through those addresses, so any pod
+there can read the metrics too. They are read-only and have no password, like the exporters on atlas
+and pantheon.
+
+Artemis also alerts on disk health, btrfs errors, late or missing backups, failed updates, and a
+service or timer that stays failed for 5 minutes. That last one is a fallback for a lasting failure.
+It does not see a service that recovers or restarts sooner. Those messages use the Artemis token.
+
+No alert covers failed WAL archiving yet.
 
 ### Operations
 

@@ -79,6 +79,63 @@ spec:
           for: 30m
           labels:
             severity: warning
+    - name: hestia
+      rules:
+        - alert: HestiaBackupNotScheduled
+          annotations:
+            description: >-
+              {{ $labels.name }} on hestia is missing or has not run since hestia started more than 26 hours ago. Check `systemctl list-timers --all` on 10.10.99.204.
+            summary: A nightly PostgreSQL backup on hestia is not running.
+          expr: >-
+            (
+              label_replace(time() - node_boot_time_seconds{instance="hestia"} > 26 * 3600, "name", "postgresql-barman-backup.timer", "", "")
+              or label_replace(time() - node_boot_time_seconds{instance="hestia"} > 26 * 3600, "name", "postgresqlBackup.timer", "", "")
+            ) unless on (instance, name) (node_systemd_timer_last_trigger_seconds{instance="hestia"} > 0)
+          for: 15m
+          labels:
+            severity: warning
+        - alert: HestiaBackupStale
+          annotations:
+            description: >-
+              {{ $labels.name }} on hestia last ran {{ $value | humanizeDuration }} ago. It should run every night. Check `systemctl list-timers` on 10.10.99.204.
+            summary: A nightly PostgreSQL backup on hestia did not run.
+          expr: >-
+            time() - (node_systemd_timer_last_trigger_seconds{instance="hestia",name=~"postgresql-barman-backup.timer|postgresqlBackup.timer"} > 0) > 26 * 3600
+          for: 15m
+          labels:
+            severity: warning
+        - alert: HestiaBtrfsDeviceErrors
+          annotations:
+            description: >-
+              {{ $labels.device }} on hestia has {{ $value }} btrfs {{ $labels.type }} errors. Check `btrfs device stats /` on 10.10.99.204.
+            summary: The disk in hestia has btrfs errors.
+          expr: node_btrfs_device_errors_total{instance="hestia"} > 0
+          labels:
+            severity: critical
+        - alert: HestiaUnitFailed
+          annotations:
+            description: >-
+              {{ $labels.name }} on hestia has been in the failed state for 5 minutes. Check `systemctl status {{ $labels.name }}` on 10.10.99.204.
+            summary: A systemd unit on hestia has failed.
+          expr: node_systemd_unit_state{instance="hestia",state="failed"} == 1
+          for: 5m
+          labels:
+            severity: warning
+        - alert: HestiaUpdatesFailing
+          annotations:
+            description: >-
+              comin on hestia has failed to fetch, evaluate, build or deploy for an hour. Check `comin status` on 10.10.99.204.
+            summary: Hestia is not applying updates from Git.
+          expr: >-
+            max by (cluster, instance) (
+              comin_last_fetch_failed{instance="hestia"} == 1
+              or comin_last_eval_failed{instance="hestia"} == 1
+              or comin_last_build_failed{instance="hestia"} == 1
+              or comin_last_deployment_failed{instance="hestia"} == 1
+            )
+          for: 1h
+          labels:
+            severity: warning
     - name: volume-mount
       rules:
         - alert: KubePodStuckPending
