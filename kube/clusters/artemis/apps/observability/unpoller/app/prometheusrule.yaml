@@ -17,8 +17,21 @@ spec:
             summary: UniFi controller unreachable
             description: The UniFi controller at {{ $labels.source }} has been unreachable for 5 minutes.
 
+        - alert: UnifiDeviceOffline
+          expr: >-
+            max by (cluster, source, site_name, subsystem) (
+              unpoller_site_disconnected
+              and on (cluster, job, instance) ((unpoller_prometheus_cache_age_seconds >= 0) < 180)
+            ) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: UniFi device offline
+            description: "UniFi has reported at least one offline {{ $labels.subsystem }} device for 5 minutes. {{ $value }} offline now (wlan is access points, lan is switches, wan is the gateway). Check the device list at {{ $labels.source }}."
+
         - alert: UnifiDeviceRebooted
-          expr: unpoller_device_uptime_seconds < 300
+          expr: (unpoller_device_uptime_seconds > 0) < 300
           for: 0m
           labels:
             severity: warning
@@ -27,7 +40,7 @@ spec:
             description: Device {{ $labels.name }} ({{ $labels.type }}) has uptime under 5 minutes.
 
         - alert: UnifiHighInternetDrops
-          expr: increase(unpoller_site_intenet_drops_total[1h]) > 5
+          expr: increase(unpoller_site_internet_drops_total[1h]) > 5
           for: 0m
           labels:
             severity: warning
