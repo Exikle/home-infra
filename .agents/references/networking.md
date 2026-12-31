@@ -296,7 +296,7 @@ remaining VLAN interfaces, the route and the DHCP client are in OpenTofu
 (`terraform/stacks/mikrotik`). The credentials are `infrastructure/mikrotik-crs309`. The SSH key of
 arcana is on `admin`.
 
-Ports: `sfp-sfpplus1` → UCG, `sfp-sfpplus2` → 48-port UniFi switch (link down), `sfp-sfpplus7` →
+Ports: `sfp-sfpplus1` → UCG, `sfp-sfpplus2` → 48-port UniFi switch (1G), `sfp-sfpplus7` →
 atlas (1099 untagged), `sfp-sfpplus8` → pantheon. The pantheon port is a full trunk, as a hypervisor
 port must be (VLAN 1 untagged, and 1001, 1062, 1088, 1099, 1151, 1152 tagged).
 

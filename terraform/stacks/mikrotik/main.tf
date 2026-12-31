@@ -5,9 +5,12 @@
 #
 #   * `/ip dns`. The provider cannot import it and would overwrite the live settings
 #     on first apply, so it stays live-only.
-#   * The `tofu-ca` / `tofu-api` certificates. They exist only so this provider can
-#     reach api-ssl over TLS; managing them here would make the stack depend on itself.
-#   * Users and SSH keys. The login the provider uses is not something it should edit.
+#   * The `tofu-ca` / `tofu-api` certificates. This provider needs them to reach api-ssl
+#     over TLS; managing them here would make the stack depend on itself. The mktxp exporter
+#     pins `tofu-api`, so replace `crs309-certificate.txt` there when you rotate it.
+#   * The `admin` user and SSH keys. The login the provider uses is not something it should edit.
+#   * `/snmp`, which stays off. RouterOS from 7.20 and before 7.23.3 has a buffer overflow in it
+#     (CVE-2026-88464), so metrics use the API login in `exporter.tf`.
 #   * `/system clock`. Its resource carries the literal date and time, so every plan
 #     would drift and an apply would wind the clock back. NTP sets it instead.
 #   * `/interface ethernet` (the SFP ports). The resource needs `factory_name`, which

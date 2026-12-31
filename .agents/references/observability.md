@@ -389,6 +389,25 @@ values, or a disk that drops out of the scan.
 `SmartScsiDiskFailing` starts at 100 grown defects because two old disks in pantheon have a few that
 do not increase. It uses lifetime counts, so it fires until the disk is replaced.
 
+### CRS309 switch
+
+`observability/mktxp` on Artemis reads the CRS309 over its encrypted API (`api-ssl`, port 8729), as
+`instance=crs309`. The read-only login is in `terraform/stacks/mikrotik/exporter.tf` and works only
+from the Artemis node addresses, so add a new node there. Keep SNMP off: RouterOS from 7.20 and before
+7.23.3 has a buffer overflow in it (CVE-2026-88464).
+
+mktxp pins the API certificate of the switch (`tofu-api`) in `crs309-certificate.txt`. The
+certificate names the old address of the switch, so only the hostname check is off. If the
+certificate changes, replace the file, or `MikrotikUnreachable` fires. `/health` does not check the
+switch.
+
+`MikrotikPortDown` covers the four ports in use (1, 2, 7 and 8). When you start or stop using a port,
+change the port list in the rule. mktxp adds the comment of a port to its name in brackets.
+`MikrotikPortSlow` compares with the last 7 days, so it clears after 7 days at the lower speed.
+
+The port alerts that count use `increase_prometheus`. Plain `increase` can count the starting value of
+a new series as new drops.
+
 ### A chart that ships rules and scraping behind separate flags
 
 Some charts turn on their alert rules and their scraping with separate flags. The rules then

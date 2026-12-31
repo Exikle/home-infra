@@ -15,6 +15,7 @@ resources:
   - ./fluent-bit/ks.yaml
   - ./gatus-sidecar/ks.yaml
   - ./grafana/ks.yaml
+  - ./mktxp/ks.yaml
   - ./prometheus-adapter/ks.yaml
   - ./pve-exporter/ks.yaml
   - ./siren/ks.yaml
