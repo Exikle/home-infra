@@ -68,6 +68,7 @@ cat kube/clusters/<cluster>/apps/<namespace>/<app>/app/kustomization.yaml
 cat kube/clusters/<cluster>/apps/<namespace>/<app>/app/helmrelease.yaml
 ```
 
+A shared app has its `ks.yaml` and manifests in `kube/base/<namespace>/<app>/`. Read those too.
 Read the files before you evaluate them. Do not guess their contents.
 
 Read every file that `find` listed, not only the four named above. Non-standard kinds live flat in
