@@ -33,7 +33,6 @@ spec:
         runAsNonRoot: true
       extraArgs:
         http.shutdownDelay: 15s
-        selfScrapeInterval: 10s
       persistentVolume:
         enabled: true
       serviceMonitor:

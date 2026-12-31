@@ -42,6 +42,8 @@ spec:
   datasources:
     - datasourceName: prometheus
       inputName: DS_PROMETHEUS
+    - datasourceName: prometheus
+      inputName: DS_UNIFI_POLLER
   url: https://grafana.com/api/dashboards/11314/revisions/10/download
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/grafana.integreatly.org/grafanadashboard_v1beta1.json
@@ -57,4 +59,6 @@ spec:
   datasources:
     - datasourceName: prometheus
       inputName: DS_PROMETHEUS
+    - datasourceName: prometheus
+      inputName: DS_UNIFI_POLLER
   url: https://grafana.com/api/dashboards/11312/revisions/9/download

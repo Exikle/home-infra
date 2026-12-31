@@ -1,4 +1,6 @@
 server:
+  extraArgs:
+    search.maxUniqueTimeseries: "350000"
   retentionPeriod: 14d
   persistentVolume:
     size: 50Gi
@@ -6,9 +8,9 @@ server:
   resources:
     requests:
       cpu: 100m
-      memory: 512Mi
-    limits:
       memory: 2Gi
+    limits:
+      memory: 4Gi
   route:
     enabled: true
     hostnames:

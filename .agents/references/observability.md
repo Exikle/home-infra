@@ -100,6 +100,42 @@ because `EtcdHighFsyncDurations` uses `job="kube-etcd"`. Each one, kube-apiserve
 on Artemis. The apiserver goes through `vm-apiserver` (selecting the static pods), not the
 `default/kubernetes` Service, because the endpoints of that Service carry no node name.
 
+### Memory and the dropped apiserver histograms
+
+VictoriaMetrics memory follows the number of active series, and one broad query adds a lot on top.
+On 2026-12-31 the Artemis store was OOM killed at 2Gi during a run of broad queries. Do not run an
+all-series query such as `{cluster!=""}`, or a regex on `__name__`, against it.
+
+VictoriaMetrics works out how many series one query may read from its memory limit, so more memory
+also lets in bigger queries. Artemis sets `search.maxUniqueTimeseries` by hand, close to the value it
+had at 2Gi, to keep the extra memory free. The value in force is `vm_search_max_unique_timeseries`.
+
+vmagent keeps unsent samples in an `emptyDir`, so a new vmagent pod loses them. When a change, or its
+revert, restarts both vmagent and VictoriaMetrics, do this on each cluster:
+
+1. Suspend `vm-agent` and `vm-single` before the change reaches the cluster.
+2. Check that the running vmagent pod delivers its samples. Read `/metrics` on port 8429 of the pod
+   itself, twice, a minute apart. `vmagent_remotewrite_pending_data_bytes` must be 0 both times,
+   `vmagent_remotewrite_blocks_sent_total` must rise, and `vmagent_remotewrite_retries_count_total`
+   and `vmagent_remotewrite_packets_dropped_total` must not. A queue of 0 is not enough, because a
+   block that vmagent is still trying to send has already left the queue. If a check fails, leave
+   VictoriaMetrics running, fix the cause and check again.
+3. Run `test-ks` for `vm-agent` alone. Given both names, it applies them with no wait between. The
+   operator updates the Deployment after the task returns, so wait until a new pod with the new
+   settings is Ready and the old pod is gone. Then repeat the check in step 2 on the new pod.
+4. Run `test-ks` for `vm-single` alone.
+5. Resume both only when the `victoria` artifact holds the change or the revert. An earlier resume
+   applies the old revision and restarts both again. `land` waits for this. By hand, follow
+   `landing.md` § Step 5.
+
+The `kube-apiserver` scrape drops the histogram buckets that no rule, dashboard, badge or autoscaler
+reads (the `drop` regex in `kube/base/observability/victoria/agent/vmservicescrape.yaml`). Their
+`_sum` and `_count` stay. If a new dashboard needs one of those buckets, take its name out of the
+regex first. `apiserver_request_duration_seconds_bucket` stays, because two dashboards use it.
+
+VictoriaMetrics does not scrape itself (`selfScrapeInterval` is not set). vmagent already scrapes it
+as `job="victoria-metrics-server"`, and the self-scraped copy has no `cluster` label.
+
 ### Moving a Kustomization without losing the operator
 
 `vm-operator` owns the CRDs, and every VM CR goes with them. If a Kustomization stops listing
@@ -225,8 +261,8 @@ blackbox-exporter → vmagent → victoria-metrics-server → prometheus-adapter
 
 `prometheus-adapter` reads `http://victoria-metrics-server.observability.svc.cluster.local` on port
 8428 (`prometheus.port` in its HelmRelease). Nothing else shows it. It has no route and no
-dashboard, and nothing alerts when the APIService goes `False`. To diagnose a cluster-wide
-"everything in media is down", run:
+dashboard. The alert `KubeExternalMetricsAPIUnavailable` fires when the APIService goes `False`. To
+diagnose a cluster-wide "everything in media is down", run:
 
 ```bash
 kubectl get apiservice v1beta1.external.metrics.k8s.io --context artemis
@@ -351,8 +387,7 @@ alert that a chart ships, look at both flags.
 
 The job label is the Service name. vmagent names service-scrape jobs after the Service. If a
 `jobLabel:` names a label that the Service does not carry, vmagent ignores it with no warning, and
-the job falls back to the Service name. For that reason, `grafana` in this cluster is job
-`grafana-service`.
+the job falls back to the Service name. To see the real job names, run `count by (job) (up)`.
 
 ### Finding the next dead alert
 

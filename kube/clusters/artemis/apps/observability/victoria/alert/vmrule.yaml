@@ -73,8 +73,8 @@ spec:
         - alert: ForgejoCpuSaturated
           annotations:
             description: >-
-              The Forgejo process has used {{ $value | humanize }} CPU cores on average for 30 minutes. CT 105 has 2 cores, and normal use is under 0.5. Look for a crawler or a runaway job in the request log.
-            summary: Forgejo is using most of its container's CPU.
+              The Forgejo process has used {{ $value | humanize }} CPU cores on average for 30 minutes. Forgejo runs on hestia, and normal use is under 0.5. Look for a crawler or a runaway job in the request log.
+            summary: Forgejo is using far more CPU than normal.
           expr: rate(process_cpu_seconds_total{job="forgejo"}[30m]) > 1.2
           for: 30m
           labels:
@@ -84,7 +84,7 @@ spec:
         - alert: KubePodStuckPending
           annotations:
             description: >-
-              Pod {{ $labels.namespace }}/{{ $labels.pod }} has been scheduled to {{ $labels.node }} but is still Pending after 10 minutes. Check for RBD stale watcher — run `kubectl describe pod` for FailedMount or FailedAttachVolume events. Recovery runbook in .agents/skills/rbd-csi-recovery/SKILL.md.
+              Pod {{ $labels.namespace }}/{{ $labels.pod }} has been scheduled to {{ $labels.node }} but is still Pending after 10 minutes. Run `kubectl describe pod` and look for FailedMount or FailedAttachVolume events.
             summary: Pod {{ $labels.namespace }}/{{ $labels.pod }} stuck Pending on {{ $labels.node }}.
           expr: >-
             sum by (namespace, pod, node) (
