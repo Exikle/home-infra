@@ -146,8 +146,10 @@ A fresh volume means a new hub with no agents. After the towonel pod is Running:
    `mise run --yes //kube/clusters/frostlink:towonel-invite artemis --tcp-ports 15001`.
 2. Put the token in the Artemis 1Password item (`towonel-agent.md` § Getting an invite token) and
    force-sync the agent's ExternalSecret on Artemis.
-3. Check `agent session registered` and `tcp listeners reconciled ... bound=1` in the towonel logs.
-   Until then, Garage and every `dcunha.io` name are unreachable from Frostlink.
+3. Check `agent session registered` and `tcp listeners reconciled` with `listeners: 2` in the towonel
+   logs. The count does not prove that either path works, so also check that Garage and a public `dcunha.io` site answer. Until then, Garage and every `dcunha.io`
+   name are unreachable from Frostlink.
+4. Separately, check that port 15002 works: new Frostlink data arrives in Artemis.
 
 ## DNS must be grey-cloud, and the annotation does not work
 
@@ -182,13 +184,15 @@ The UDP 51820 rule on OCI: `oci-networking.md` § Oracle Cloud VCN, which wins.
 
 The edge binds one port for each agent TCP or UDP service while a session exists. No UDP service
 is published today. `TOWONEL_EDGE_MAX_UDP_SESSIONS_PER_LISTENER` caps the sessions of each UDP
-port, because a flood can use up the memory of the shared Artemis agent. `15001/tcp` serves `artemis-backhaul`. This port is
-_not_ open on the OCI security list. Only the
-Frostlink pod reaches it, in-cluster (the `towonel` Service, `home-backhaul`). These listeners are
-not in `kubectl get ds -n towonel towonel -o yaml --context frostlink`. The edge logs them:
+port, because a flood can use up the memory of the shared Artemis agent. `15001/tcp` serves `artemis-backhaul`, and `15002/tcp` serves
+`cluster-ingest` (`observability.md` § Private write path from Frostlink). These ports are
+_not_ open on the OCI security list. Frostlink pods reach them in-cluster, through the Services in
+`home-backhaul`. These listeners are
+not in `kubectl get ds -n towonel towonel -o yaml --context frostlink`. The edge logs
+only how many there are:
 
 ```text
-edge tcp listener bound   port=15001 service=artemis-backhaul
+"message":"tcp listeners reconciled","bound":2,"unbound":0,"listeners":2
 ```
 
 The listeners exist only while the agent session exists. So if the agent is down, a probe of the

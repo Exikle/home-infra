@@ -164,7 +164,9 @@ one agent. So an OOM now drops every public Artemis connection.
 
 ## Other TCP and UDP services
 
-`TOWONEL_AGENT_TCP_SERVICES` holds only `artemis-backhaul`. `minecraft` (25565/tcp), `eco`
+`TOWONEL_AGENT_TCP_SERVICES` holds `artemis-backhaul` and `cluster-ingest`. `cluster-ingest` (edge
+port 15002) is the private write path for Frostlink metrics and logs (`observability.md` § Private
+write path from Frostlink). `minecraft` (25565/tcp), `eco`
 (3000/udp) and `abiotic` (7777/udp and 27015/udp) were removed with their apps. To add a service,
 use this entry shape:
 
@@ -176,8 +178,8 @@ UDP entries also take `idle_timeout_secs`, and they go in `TOWONEL_AGENT_UDP_SER
   directly.
 - The edge binds the host port only while an agent session exists. So if the agent is down, a port
   test proves nothing.
-- The invite does not grant ports (`towonel.md` § Operating). The OCI security list on frostlink
-  must allow the port.
+- The invite does not grant ports (`towonel.md` § Operating). For a public service, the OCI
+  security list on frostlink must allow the port. Keep the private ports 15001 and 15002 closed there.
 
 ## Jellyfin — the video path
 

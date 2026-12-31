@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: cluster-ingest-tls
+spec:
+  commonName: artemis-ingest.towonel.svc.cluster.local
+  dnsNames:
+    - artemis-ingest.towonel.svc.cluster.local
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca-issuer
+  secretName: cluster-ingest-tls
+  usages:
+    - digital signature
+    - key encipherment
+    - server auth

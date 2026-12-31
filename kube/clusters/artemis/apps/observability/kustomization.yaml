@@ -11,6 +11,7 @@ components:
 
 resources:
   - ./blackbox-exporter/ks.yaml
+  - ./cluster-ingest/ks.yaml
   - ./drm-exporter/ks.yaml
   - ./fluent-bit/ks.yaml
   - ./gatus-sidecar/ks.yaml

@@ -1,0 +1,37 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: [
+        "kube/clusters/artemis/apps/observability/cluster-ingest/app/vmauth.yaml",
+      ],
+      matchStrings: [
+        "repository: (?<depName>\\S+)\\n\\s+tag: (?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
+      ],
+      datasourceTemplate: "docker",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: [
+        "kube/clusters/artemis/apps/observability/cluster-ingest/app/vmauth.yaml",
+      ],
+      matchStrings: [
+        "configReloaderImage: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
+      ],
+      datasourceTemplate: "docker",
+      versioningTemplate: "regex:^config-reloader-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
+    },
+  ],
+  packageRules: [
+    {
+      description: "cluster-ingest: never automerge the config-reloader. It must match the VictoriaMetrics operator version",
+      matchFileNames: ["kube/clusters/artemis/apps/observability/cluster-ingest/app/vmauth.yaml"],
+      matchPackageNames: ["docker.io/victoriametrics/operator"],
+      automerge: false,
+      prBodyNotes: [
+        "> ⛔ **Do not automerge.** Merge this together with the matching `victoria-metrics-operator` update.",
+      ],
+    },
+  ],
+}

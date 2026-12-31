@@ -47,7 +47,8 @@ spec:
               TOWONEL_AGENT_HEALTH_LISTEN_ADDR: 0.0.0.0:9090
               TOWONEL_AGENT_TCP_SERVICES: |
                 [
-                  {"name":"artemis-backhaul","origin":"edge-gateway.network.svc.cluster.local:443","listen_port":15001}
+                  {"name":"artemis-backhaul","origin":"edge-gateway.network.svc.cluster.local:443","listen_port":15001},
+                  {"name":"cluster-ingest","origin":"vmauth-cluster-ingest.observability.svc.cluster.local:8427","listen_port":15002}
                 ]
               TOWONEL_INVITE_TOKEN:
                 valueFrom:

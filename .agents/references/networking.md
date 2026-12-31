@@ -50,7 +50,7 @@ Details of `edge-gateway`:
   `10.42.0.0/16` (the agent pod). LAN clients send no XFF, so the gateway uses their own address.
 - Raw TCP goes through a ListenerSet. `spec.allowedListeners` admits the `external-endpoints`
   namespace. This is how Forgejo SSH gets port 22 (§ Raw TCP ports on a shared gateway).
-- The one towonel TCP service, `artemis-backhaul`, targets this gateway. Any other TCP or UDP
+- Only the towonel TCP service `artemis-backhaul` targets this gateway. Any other TCP or UDP
   service goes from the agent straight to the app Service (`towonel-agent.md` § Other TCP and UDP
   services).
 

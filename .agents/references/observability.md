@@ -180,6 +180,22 @@ has no filter, so a query there sees every cluster.
 `prometheus-adapter` has no filter. It reads only `probe_success`, which only Artemis has. Add a
 filter there before another cluster sends that metric.
 
+### Private write path from Frostlink
+
+`observability/cluster-ingest` on Artemis is a `VMAuth` that lets Frostlink write to the Artemis
+stores. Frostlink sends to `https://artemis-ingest.towonel.svc.cluster.local:8427`, which goes
+through the towonel tunnel (edge port 15002).
+
+- The login can only write: `/api/v1/write` for metrics and `/insert/jsonline` for logs.
+- `vmauth` sets `cluster="frostlink"` on everything, and replaces any other value.
+- The password is generated on Artemis. A PushSecret copies it to the 1Password item
+  `cluster-ingest`, field `FROSTLINK_PASSWORD`.
+- TLS runs from the client to `vmauth`. `internal-ca-issuer` signs the certificate. A PushSecret copies
+  the CA to the 1Password item `cluster-ingest-ca`, field `ca.crt`. Clients must verify against it.
+- `vmauth` removes the login before it forwards a request to a store.
+- The Talos firewall blocks port 15002 from the internet. Frostlink pods and your own tailnet devices
+  can reach it. Do not open it on the OCI security list.
+
 ### Moving a Kustomization without losing the operator
 
 `vm-operator` owns the CRDs, and every VM CR goes with them. If a Kustomization stops listing
@@ -192,8 +208,8 @@ adopt them, and only then delete the old one.
 The names suggest a wrong shape. Keep these two facts in mind:
 
 - There is no `VMSingle` or `VMAlertmanager` CR. The metrics store is an ordinary chart workload.
-  `kubectl get vmsingle -A --context artemis` returns nothing, and that is correct. `VMAgent` and
-  `VMAlert` are the only VM operator instance CRs in the cluster.
+  `kubectl get vmsingle -A --context artemis` returns nothing, and that is correct. `VMAgent`,
+  `VMAlert` and `VMAuth` are the only VM operator instance CRs in the cluster.
 - Alertmanager is its own app-template HelmRelease (`observability/alertmanager`, StatefulSet
   `alertmanager`). No VM chart bundles it.
 

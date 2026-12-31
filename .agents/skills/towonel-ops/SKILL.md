@@ -1,13 +1,14 @@
 ---
 name: towonel-ops
 description: Operate the towonel tunnel on Frostlink — check hub and edge health, issue or revoke an agent invite token, onboard a new agent or backhaul port, rotate the node's key material, or debug an agent that will not connect. Use for "towonel is down", "create a towonel invite", "add an agent", "agent won't connect", "tunnel not routing", or "check the edge". Scoped to the Frostlink cluster.
-compatibility: Requires the towonel hub and edge running in the `towonel` namespace, and 1Password access for key material. The edge carries the agent tunnels on 51820/udp and the Artemis backhaul on 15001/tcp. Public web traffic goes through Envoy, not the edge. Breaking the edge cuts every public site that Artemis serves (full port list in oci-networking.md § Oracle Cloud VCN).
+compatibility: Requires the towonel hub and edge running in the `towonel` namespace, and 1Password access for key material. The edge carries the agent tunnels on 51820/udp the Artemis backhaul on 15001/tcp, and the private Frostlink metrics and logs path on 15002/tcp. Public web traffic goes through Envoy, not the edge. Breaking the edge cuts every public site that Artemis serves (full port list in oci-networking.md § Oracle Cloud VCN).
 ---
 
 # Skill: towonel Operations
 
 This skill covers day-two operations for the towonel hub and edge that run on Frostlink. The edge
-carries the Artemis agent tunnel (UDP 51820) and the TCP backhaul to Artemis (port 15001). Public
+carries the Artemis agent tunnel (UDP 51820), the TCP backhaul to Artemis (port 15001) and the
+private path for Frostlink metrics and logs (port 15002). Public
 web traffic goes through Envoy, not through the edge.
 
 Read `.agents/references/towonel.md` first. It holds the design decisions that most of these
