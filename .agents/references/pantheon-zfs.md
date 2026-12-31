@@ -111,10 +111,16 @@ errors follow the drive, the drive is bad. If the errors stay, the bay is bad.
 
 ZED posts to Alertmanager through `/etc/zfs/zed.d/statechange-alertmanager.sh`. That script is
 symlinked for `data`/`io`/`checksum`/`scrub_finish`/`resilver_finish`. The posts go to
-`https://alertmanager.dcunha.io/api/v2/alerts` over the internal gateway. Alerts carry
+`https://alertmanager.dcunha.io/api/v2/alerts` over the internal gateway. ZED alerts carry
 `job=zed, instance=pantheon`. Alertmanager routes by `severity` only. So an alert reaches
 `chaski-critical` only if the zedlet also sets `severity=critical`. The zedlet is managed by hand
 on the host and is not in git.
+
+PVE notifications and `/usr/local/sbin/alertmanager-notify` (backup failures) post to the same
+address. The `alertmanager` route sends only that POST and the health check to Alertmanager.
+Everything else goes to Siren, which rejects POST. The senders do not show a failed post. So after
+a route change, send a test alert from pantheon and check for HTTP 200. Leave out `severity`, so
+that the alert goes to `blackhole` and notifies nobody.
 
 Outbound mail from pantheon is broken. Do not set anything to notify through `root` mail. That
 mail goes nowhere. This is why nobody saw a faulted drive before the bridge existed.

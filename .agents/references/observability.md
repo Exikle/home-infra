@@ -291,7 +291,7 @@ These workloads are easy to mistake for something else:
 
 | App                 | What it is                                                                                                                                                          |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `siren`             | Alertmanager web UI at `siren.dcunha.io` (internal). Reads the shared Alertmanager. Holds no state of its own                                                       |
+| `siren`             | Alertmanager web UI at `alertmanager.dcunha.io` (internal). Reads the shared Alertmanager. Holds no state of its own                                                |
 | `gatus-sidecar`     | Gatus with no page of its own. It checks the home apps and pushes the results to Frostlink, which serves `status.dcunha.io`. See `status-page.md` § Home reports in |
 | `blackbox-exporter` | Probe target for `VMProbe` `https`/`icmp`/`tcp`. Also the wake signal for every zeroscaler app                                                                      |
 

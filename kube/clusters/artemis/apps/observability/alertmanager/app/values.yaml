@@ -48,6 +48,10 @@ route:
             path:
               type: Exact
               value: /-/healthy
+          - method: POST
+            path:
+              type: Exact
+              value: /api/v2/alerts
       - backendRefs:
           - name: siren
             port: 3000
