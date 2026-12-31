@@ -427,8 +427,9 @@ come from vendored rule sets.
 ## chaski Notification Templates
 
 `kube/base/observability/chaski/app/helmrelease.yaml` renders every Pushover
-notification. Four payload shapes reach it. `route-title`, `route-message` and `route-url` send
-each shape to its templates in this order:
+notification. Four payload shapes share the `critical`, `warning` and `info` routes. `route-title`,
+`route-message` and `route-url` send each shape to its templates in this order. TrueNAS has its own
+route (see TrueNAS alerts below):
 
 | Discriminator       | Sender                       | Templates   |
 | ------------------- | ---------------------------- | ----------- |
@@ -438,8 +439,16 @@ each shape to its templates in this order:
 | (none)              | ad-hoc `{title,message,url}` | passthrough |
 
 The order is load-bearing. The dispatch checks `skill` third. So an Alertmanager or arr payload
-that also carries a `skill` key still takes its own branch. To add a fifth sender, add a branch at
-the end. Never reorder the existing ones.
+that also carries a `skill` key still takes its own branch. To add a sender to these routes, add a
+branch at the end. Never reorder the existing ones.
+
+### TrueNAS alerts
+
+TrueNAS has no generic webhook, so `terraform/stacks/truenas/alerts.tf` uses its Slack service. That
+posts `{"text": ...}` to `https://alertmanager.dcunha.io/hooks/truenas`. The Alertmanager HTTPRoute
+sends only that exact path to chaski, where the `truenas` route has its own message template. The
+Slack service cannot send a token, so the path is open on the LAN, like the Alertmanager POST.
+TrueNAS does not retry, so an alert that starts while Artemis is down is not sent.
 
 ### Why the hermes branch is shaped the way it is
 

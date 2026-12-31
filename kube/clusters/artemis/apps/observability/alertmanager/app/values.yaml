@@ -53,5 +53,13 @@ route:
               type: Exact
               value: /api/v2/alerts
       - backendRefs:
+          - name: chaski
+            port: 8080
+        matches:
+          - method: POST
+            path:
+              type: Exact
+              value: /hooks/truenas
+      - backendRefs:
           - name: siren
             port: 3000

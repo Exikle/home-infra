@@ -134,3 +134,11 @@ spec:
             sound: pushover
             url: '{{ template "route-url" . }}'
             url_title: View-Details
+        truenas:
+          target: pushover
+          title: TrueNAS
+          message: "{{ .payload.text | ellipsis 1000 }}"
+          params:
+            format: html
+            priority: normal
+            sound: gamelan
