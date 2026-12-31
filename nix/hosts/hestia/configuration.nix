@@ -139,6 +139,31 @@ in
     smartctl.enable = true;
   };
 
+  services.journald.upload = {
+    enable = true;
+    settings.Upload = {
+      URL = "https://logs.dcunha.io:443/insert/journald";
+      Header = "VL-Stream-Fields:_HOSTNAME,SYSLOG_IDENTIFIER";
+      ServerKeyFile = "-";
+      ServerCertificateFile = "-";
+      TrustedCertificateFile = "/etc/ssl/certs/ca-certificates.crt";
+    };
+  };
+  # Without a saved position, the uploader sends the whole journal and can overload VictoriaLogs.
+  systemd.services.systemd-journal-upload.preStart = ''
+    state="$STATE_DIRECTORY/state"
+    initialized="$STATE_DIRECTORY/initialized"
+    if ! grep -qs '^LAST_CURSOR=.' "$state"; then
+      if [ -e "$initialized" ]; then
+        echo "The saved position is lost. See .agents/references/hestia.md, section Logs." >&2
+        exit 1
+      fi
+      cursor="$(journalctl --quiet --lines=1 --output=json --output-fields=__CURSOR | ${lib.getExe pkgs.jq} -er .__CURSOR)"
+      echo "LAST_CURSOR=$cursor" > "$state"
+    fi
+    touch "$initialized"
+  '';
+
   programs.ssh.knownHosts.${forgejoDomain} = {
     hostNames = [ forgejoDomain forgejoAddress ];
     publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIENsylRvLHensFKSdMwiVL5JcyerrLMy/ifvd1J2VHgE";

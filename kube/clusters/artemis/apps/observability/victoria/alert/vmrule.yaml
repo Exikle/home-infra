@@ -112,6 +112,18 @@ spec:
           expr: node_btrfs_device_errors_total{instance="hestia"} > 0
           labels:
             severity: critical
+        - alert: HestiaLogsNotShipping
+          annotations:
+            description: >-
+              VictoriaLogs has completed no log upload from hestia for about 45 minutes, but hestia is up. Check `journalctl -u systemd-journal-upload` on 10.10.99.204.
+            summary: Hestia is not sending its logs.
+          expr: >-
+            (sum(increase(vl_http_request_duration_seconds_count{path="/insert/journald/upload"}[30m])) or vector(0)) == 0
+            and on () up{instance="hestia",job="node-exporter"} == 1
+            and on () up{job="victoria-logs-server"} == 1
+          for: 15m
+          labels:
+            severity: warning
         - alert: HestiaUnitFailed
           annotations:
             description: >-

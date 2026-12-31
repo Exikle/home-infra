@@ -346,6 +346,28 @@ It does not see a service that recovers or restarts sooner. Those messages use t
 
 No alert covers failed WAL archiving yet.
 
+### Logs
+
+`systemd-journal-upload` sends the journal to VictoriaLogs on Artemis through `https://logs.dcunha.io`.
+In VictoriaLogs, search for `{_HOSTNAME="hestia"}`. Add `SYSLOG_IDENTIFIER` to pick a service, for
+example `{_HOSTNAME="hestia",SYSLOG_IDENTIFIER="forgejo"}`.
+
+It saves its position in the journal, so logs from a VictoriaLogs outage are sent later. An
+interrupted upload can store some lines twice. The first start begins at the newest line and does not
+send older logs. Hestia keeps them until its journal rotates.
+
+If the saved position is lost later, the uploader refuses to start, so that it does not skip logs
+silently. To start again at the newest line, stop `systemd-journal-upload`, delete `state` and
+`initialized` in `/var/lib/systemd/journal-upload/`, and start it. This skips the unsent logs. Do the
+same if the position is damaged, or if the uploader was off for a long time.
+
+`HestiaLogsNotShipping` fires after about 45 minutes with no successful upload while hestia is up. It
+counts all journald uploads, so change it before a second machine sends its journal. It does not see
+a single line of 256 KB or more, because VictoriaLogs drops that text and still accepts the upload.
+
+Anyone on the LAN can read these logs without a login. They include `sudo` command lines, SSH logins
+and short-lived OAuth codes from Forgejo. The user accepted this on 2026-12-31.
+
 ### Operations
 
 On Hestia, use `sudo systemctl restart forgejo.service` to restart Forgejo.
