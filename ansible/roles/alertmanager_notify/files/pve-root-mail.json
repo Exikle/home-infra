@@ -1,0 +1,16 @@
+[
+  {
+    "labels": {
+      "alertname": "PVERootMail",
+      "severity": "warning",
+      "instance": "pantheon",
+      "job": "pve",
+      "subject": "{{ escape title }}",
+      "mail_time": "{{ timestamp }}"
+    },
+    "annotations": {
+      "summary": "{{ escape title }}",
+      "description": "{{ escape title }}: {{ escape message }}"
+    }
+  }
+]

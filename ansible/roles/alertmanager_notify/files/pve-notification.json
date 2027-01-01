@@ -1,0 +1,12 @@
+[
+  {
+    "labels": {
+      "alertname": "PVENotification",
+      "severity": "critical",
+      "instance": "pantheon",
+      "job": "pve",
+      "pve_severity": "{{ severity }}"
+    },
+    "annotations": { "summary": "{{ escape title }}", "description": "{{ escape message }}" }
+  }
+]

@@ -1,0 +1,32 @@
+---
+alertmanager_notify_pve:
+  - path: endpoints/webhook
+    name: alertmanager
+    settings:
+      body: "{{ lookup('ansible.builtin.file', 'pve-notification.json') | b64encode }}"
+      comment: PVE notifications to Artemis Alertmanager (mail from this host is dead)
+      header: ["name=Content-Type,value={{ 'application/json' | b64encode }}"]
+      method: post
+      url: https://alertmanager.dcunha.io/api/v2/alerts
+  - path: endpoints/webhook
+    name: alertmanager-mail
+    settings:
+      body: "{{ lookup('ansible.builtin.file', 'pve-root-mail.json') | b64encode }}"
+      comment: Mail for root to Artemis Alertmanager as a warning
+      header: ["name=Content-Type,value={{ 'application/json' | b64encode }}"]
+      method: post
+      url: https://alertmanager.dcunha.io/api/v2/alerts
+  - path: matchers
+    name: default-matcher
+    settings:
+      comment: warning/error to Alertmanager; info/notice dropped
+      match-severity: ["warning,error"]
+      mode: all
+      target: [alertmanager]
+  - path: matchers
+    name: root-mail
+    settings:
+      comment: Mail for root has the severity unknown
+      match-field: ["exact:type=system-mail"]
+      mode: all
+      target: [alertmanager-mail]

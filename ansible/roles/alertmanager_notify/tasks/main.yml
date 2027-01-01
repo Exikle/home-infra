@@ -78,3 +78,76 @@
 # If a later role fails, the next run sees no change and never restarts ZED.
 - name: Restart ZED now if its zedlets changed
   ansible.builtin.meta: flush_handlers
+
+- name: Read the Proxmox notification settings
+  ansible.builtin.command: "pvesh get /cluster/notifications/{{ item.path }} --output-format json"
+  loop: "{{ alertmanager_notify_pve }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: alertmanager_notify_pve_live
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Read the names of the private webhook entries
+  ansible.builtin.command: grep -E '^webhook[[:space:]]*:' /etc/pve/priv/notifications.cfg
+  register: alertmanager_notify_private
+  changed_when: false
+  failed_when: alertmanager_notify_private.rc > 1 and 'No such file' not in alertmanager_notify_private.stderr
+  check_mode: false
+
+# PVE lists a webhook that has no private entry, but it cannot send through it or change it.
+# A deleted default-matcher comes back with the PVE defaults, which do not use Alertmanager.
+- name: Stop if a webhook has no private entry
+  ansible.builtin.assert:
+    that: item.name not in live_names or item.name in private_names
+    fail_msg: "{{ item.name }} has no private entry. Delete its matcher, then the webhook, with pvesh. Rerun this role at once."
+    quiet: true
+  loop: "{{ alertmanager_notify_pve | selectattr('path', 'equalto', 'endpoints/webhook') }}"
+  loop_control:
+    label: "{{ item.name }}"
+  vars:
+    live_read: "{{ alertmanager_notify_pve_live.results | selectattr('item.name', 'equalto', item.name) | first }}"
+    live_names: "{{ live_read.stdout | from_json | map(attribute='name') }}"
+    private_names: "{{ alertmanager_notify_private.stdout_lines | map('regex_replace', '^webhook\\s*:\\s*(.*?)\\s*$', '\\1') }}"
+
+- name: Compare the Proxmox notification settings
+  ansible.builtin.debug:
+    msg: "{{ differs }}"
+  loop: "{{ alertmanager_notify_pve_live.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  vars:
+    live: "{{ item.stdout | from_json | selectattr('name', 'equalto', item.item.name) | first | default({}) }}"
+    have: "{{ live | dict2items | rejectattr('key', 'in', ['name', 'origin', 'digest', 'secret']) }}"
+    differs: "{{ have | symmetric_difference(item.item.settings | dict2items) | map(attribute='key') | unique | sort }}"
+  register: alertmanager_notify_pve_diff
+  changed_when: differs | length > 0
+
+# pvesh locks and replaces both notification files, and adds the private entry that a webhook needs.
+- name: Set the Proxmox notification settings
+  ansible.builtin.command:
+    argv: "{{ verb + set_args + delete_args }}"
+  loop: "{{ alertmanager_notify_pve_diff.results }}"
+  loop_control:
+    label: "{{ item.item.item.name }}"
+  vars:
+    want: "{{ item.item.item }}"
+    live: "{{ item.item.stdout | from_json | selectattr('name', 'equalto', want.name) | first | default({}) }}"
+    base: "/cluster/notifications/{{ want.path }}"
+    verb: "{{ ['pvesh', 'set', base ~ '/' ~ want.name] if live else ['pvesh', 'create', base, '--name', want.name] }}"
+    set_args: >-
+      {%- set out = [] -%}
+      {%- for k, v in want.settings.items() -%}
+      {%- for x in ([v] if v is string else v) -%}{%- set _ = out.extend(['--' ~ k, x]) -%}{%- endfor -%}
+      {%- endfor -%}
+      {{ out }}
+    delete_args: >-
+      {%- set out = [] -%}
+      {%- for k in live if k not in want.settings and k not in ['name', 'origin', 'digest', 'secret'] -%}
+      {%- set _ = out.extend(['--delete', k]) -%}
+      {%- endfor -%}
+      {{ out }}
+  changed_when: true
+  when: item.msg | length > 0
+  no_log: true

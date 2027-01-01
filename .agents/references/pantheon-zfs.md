@@ -128,16 +128,18 @@ journal (`journalctl -t zed-alertmanager`) and `alertmanager-notify` makes its u
 route change, send a test alert from pantheon and check for HTTP 200. Leave out `severity`, so that
 the alert goes to `blackhole` and notifies nobody.
 
-Outbound mail from pantheon is broken. Do not set anything to notify through `root` mail. That
-mail goes nowhere. This is why nobody saw a faulted drive before the bridge existed. There are two
-causes:
+Mail to `root` (from `smartd` and cron, for example) does not leave the host as mail.
+`proxmox-mail-forward` makes it a PVE notification of the type `system-mail` with the severity
+`unknown`. The `root-mail` matcher sends it to Alertmanager as `PVERootMail` with
+`severity=warning`, so it reaches `chaski-warning`. `roles/alertmanager_notify` manages
+these two webhooks and two matchers with `pvesh`. Change them there, not in the Proxmox web UI,
+because the next run sets them back. Other targets and matchers stay as they are. Do not edit
+`/etc/pve/notifications.cfg` by hand: each webhook also needs an entry in
+`/etc/pve/priv/notifications.cfg`, or PVE drops the notification. `pvesh` writes both.
 
-- The internal DNS answers `dcunha.io` with a CNAME to `edge.dcunha.io` and hides the public MX
-  records. So postfix tries port 25 on the internal gateway, where nothing listens. Port 25 to the
-  internet is open.
-- Mail to `root` (from `smartd` and cron, for example) goes to `proxmox-mail-forward`, which makes a
-  PVE notification with the severity `unknown`. The only matcher in `/etc/pve/notifications.cfg`
-  takes `warning` and `error`, so PVE drops it. It does not reach Alertmanager either.
+Mail from pantheon to a `dcunha.io` address is still broken. The internal DNS answers `dcunha.io`
+with a CNAME to `edge.dcunha.io` and hides the public MX records. So postfix tries port 25 on the
+internal gateway, where nothing listens. Port 25 to the internet is open.
 
 Hot spares engage automatically on the OpenZFS that pantheon runs (`zfs version`). The
 `zfs_retire` agent of ZED handles spares,
