@@ -134,6 +134,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: artemis-apex
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: artemis-git
   timeout:
     tcp:
       connectTimeout: 3s
@@ -182,3 +185,61 @@ spec:
   timeout:
     http:
       requestTimeout: 0s
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: artemis-git
+  annotations:
+    external-dns.kubernetes.io/controller: none
+    gatus.home-operations.com/enabled: "false"
+spec:
+  parentRefs:
+    - name: external-gateway
+      namespace: network
+      sectionName: https
+  hostnames:
+    - git.dcunha.io
+  rules:
+    - name: crawlers
+      matches:
+        - headers:
+            - name: User-Agent
+              type: RegularExpression
+              value: .* (Chrome/(118|119|120)\.0\.0\.0|Firefox/12[01]\.0)( .*)?
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: git-crawlers
+    - name: git
+      backendRefs:
+        - name: artemis-backhaul
+          port: 443
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/httproutefilter_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: git-crawlers
+spec:
+  directResponse:
+    body:
+      type: Inline
+      inline: This browser version is blocked because crawlers use it. Please update your browser.
+    contentType: text/plain
+    statusCode: 403
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/envoyextensionpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyExtensionPolicy
+metadata:
+  name: git-crawlers
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: artemis-git
+      sectionName: crawlers

@@ -51,6 +51,15 @@ Our rules fall into three kinds. Each kind exists because its clients cannot sol
   browser. Examples are the registry and Git paths, e-reader sync on books, the API of the
   phone-app services, the status API and `/.well-known/` on both apex domains.
 
+`git.dcunha.io` has one rule in front of CrowdSec. The `crawlers` rule of `HTTPRoute/artemis-git`
+(`towonel/home-backhaul`) answers 403 to five old browser versions that almost only a crawler network uses. In
+two weeks it sent 2.3 million requests from 816,000 addresses. An empty `EnvoyExtensionPolicy` turns the
+CrowdSec filter off for that rule only, because a challenge page costs more than the refusal. If a flood
+comes back with other versions, read `user-agent` and `response_code` for `git.dcunha.io` in the log of
+the Frostlink `external-gateway` pod, then update the regex. That pod keeps only a few minutes of logs.
+For an older flood, use the Artemis `edge-gateway` logs, which show only what got through.
+`CrowdSecFilterCoverageLow` leaves these refusals out, so a flood does not look like a broken filter.
+
 The hub must stay exempt. The towonel agents refresh their credentials through it. If the hub is
 challenged or blocked, every home backhaul fails when those credentials expire.
 
@@ -93,4 +102,6 @@ IP for about 3 hours. To lift such a ban, run `cscli decisions delete --ip <ip>`
     - `https://registry.frostlink.dev/v2/` (401 JSON).
     - `https://matrix.frostlink.dev/_matrix/client/versions`.
     - `https://hub.frostlink.dev/v1/readyz`.
-3. Run `cscli bouncers list` on the LAPI. It shows when the `ENVOY` bouncer last pulled.
+3. Request `https://git.dcunha.io/` through Frostlink twice. With a `Chrome/120.0.0.0` user agent you must
+   get the short 403 text. With a current browser user agent you must get the challenge page.
+4. Run `cscli bouncers list` on the LAPI. It shows when the `ENVOY` bouncer last pulled.
