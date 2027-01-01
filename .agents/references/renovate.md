@@ -303,7 +303,8 @@ supports MSC4502.
 To list groups in the shared cluster preset, run
 `git -C /home/exikle/src/nightport/renovate-config show origin/main:cluster.json | grep -n groupName`.
 Local groups live in `.renovate/`. The Zitadel app and login image tags update together only when
-both images have the same target tag. For `minimumGroupSize`, read § Schedule and release age.
+both images have the same target tag. The Recyclarr chart and image follow the same rule, because
+the image digest is pinned apart from the chart. For `minimumGroupSize`, read § Schedule and release age.
 
 ---
 

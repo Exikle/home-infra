@@ -12,10 +12,13 @@ spec:
         mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
         operation: copy
       ref:
-        tag: 9.3.0
+        tag: 9.4.0
       url: oci://ghcr.io/recyclarr/charts/recyclarr
   interval: 1h
   values:
+    image:
+      repository: ghcr.io/recyclarr/recyclarr
+      tag: 9.4.0@sha256:0e9c10b044b092ec5e00bd0fc6b0a31e7b9db6c3d107865cb11cd4564d9a8b6d
     apiKey:
       existingSecret: recyclarr-secret
     configs:

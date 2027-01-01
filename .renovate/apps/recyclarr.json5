@@ -1,0 +1,21 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      matchFileNames: ["kube/clusters/artemis/apps/media/recyclarr/app/helmrelease.yaml"],
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/recyclarr/charts/recyclarr", "ghcr.io/recyclarr/recyclarr"],
+      matchUpdateTypes: ["major", "minor", "patch"],
+      groupName: "Recyclarr",
+      groupSlug: "recyclarr-{{{newValue}}}",
+      minimumGroupSize: 2,
+    },
+    {
+      description: "The flux manager also reads this image. Count it once, so an image-only update does not meet minimumGroupSize",
+      matchFileNames: ["kube/clusters/artemis/apps/media/recyclarr/app/helmrelease.yaml"],
+      matchManagers: ["helm-values"],
+      matchPackageNames: ["ghcr.io/recyclarr/recyclarr"],
+      enabled: false,
+    },
+  ],
+}
