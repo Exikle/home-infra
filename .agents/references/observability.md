@@ -76,8 +76,17 @@ either one works with no change.
 | `vm-single`   | `app/`: `victoria-metrics-single` chart, shared values only                                                                                                            | `app/values.yaml` (ConfigMap `vm-single-values`): retention, storage, resources, the Artemis route | StatefulSet `victoria-metrics-server` |
 | `vm-alert`    | `alert/`: the `VMAlert` CR plus the shared `cluster-baseline` `VMRule`                                                                                                 | `alert/vmrule.yaml`: the `artemis` or `frostlink` `VMRule`                                         | Deployment `vmalert-vmalert`          |
 
-Logs are not in `kube/base`. Only Artemis runs them, as cluster-only apps in
-`kube/clusters/artemis/apps/observability/`: `victoria-logs`, `fluent-bit` and `talos-logs`.
+Logs are not in `kube/base`. Artemis runs `victoria-logs`, `fluent-bit` and `talos-logs` as
+cluster-only apps in `kube/clusters/artemis/apps/observability/`. Frostlink runs only its own
+`fluent-bit`, which sends its pod logs to the Artemis store (§ Private write path from Frostlink).
+
+The pod logs of both clusters and the Talos logs of Artemis carry a `cluster` field. Search
+`{cluster="frostlink"}` or `{cluster="artemis"}`. The field replaces any `cluster` field that the app
+wrote. Logs from before this change, from hestia and from syslog have no `cluster` field.
+
+`victoria-logs/app/persistentvolumeclaim.yaml` sets the size of the log volume. The chart still says
+`size: 8Gi`, because the claim template of a StatefulSet cannot change. To grow the volume, change
+only the claim file. It can never shrink.
 
 VictoriaLogs keeps logs for up to 14 days. When its log data is larger than 80% of the volume, it
 deletes the oldest days first, but never the two newest days that it has stored. It checks about every
@@ -217,6 +226,34 @@ through the towonel tunnel (edge port 15002).
   makes `vmagent` use a heavier format (about 2.7 times the traffic) until its pod restarts.
   Keep `queues` set on the local target too: if only one target sets it, the operator writes `0` for
   the other, and `vmagent` then uses one queue.
+- The Frostlink `fluent-bit` sends pod logs with the same `artemis-ingest` Secret, which the `vm-agent`
+  Kustomization makes. It has no byte limit. At most 4 connections and a 0.25 CPU limit slow its
+  catch-up after an outage. It buffers up to 1 GB on the node, then drops the oldest logs.
+  `PodLogsQueueFilling`, `PodLogsDropped` and `PodLogsNotShipping` on Frostlink warn about that. The
+  gateway logs include visitor IP addresses.
+- `redact.lua` in that `fluent-bit` removes the query string from gateway paths and hides the values
+  of URL parameters such as `code`, `state` and `*token`, Home Assistant webhook IDs, bearer
+  tokens and the IDs of Flux receivers, both in `/hook/<id>` paths and in the `handling request:`
+  lines of notification-controller. It does not find other secrets. It also renames the `_time` and
+  `_msg` fields of an app to `app_time` and `app_msg`, so they cannot replace the real ones. If the
+  app already uses that name, the new name gets one more `app_` in front.
+- That `fluent-bit` does not send its own log, because its errors would fill the queue during an
+  outage. Read it with `kubectl logs`.
+- fluent-bit does not retry logs that Artemis refuses with a 4xx answer, such as a wrong password.
+  `PodLogsDropped` then fires. The exceptions are 408 and 429, which it retries. To send some of the
+  refused logs again, fix the cause first. Then delete the position file:
+
+    ```bash
+    kubectl debug node/frostlink -n observability --context frostlink --image=busybox:stable -- \
+      sh -c 'rm -f /host/var/lib/fluent-bit/tail.db* && ls -A /host/var/lib/fluent-bit'
+    ```
+
+    Wait until its debug pod is `Completed`, and check with `kubectl logs` that the list has no
+    `tail.db` file. Only then delete the `fluent-bit` pod. If the new pod starts before the file is
+    gone, nothing is sent again. The new pod reads the current log file of each container again, so
+    some lines arrive twice. Files that already rotated are not sent again. The gateway log can rotate
+    within minutes, so its older lines are lost.
+
 - The Talos firewall blocks port 15002 from the internet. Frostlink pods and your own tailnet devices
   can reach it. Do not open it on the OCI security list.
 

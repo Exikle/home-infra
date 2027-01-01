@@ -84,6 +84,7 @@ spec:
           rename k_labels_app app
           rename k_labels_k8s-app app
           add collector fluent-bit
+          set cluster artemis
 
       customParsers: |-
         [PARSER]
@@ -99,7 +100,7 @@ spec:
           match kubernetes.*
           host victoria-logs-server.observability.svc.cluster.local
           port 9428
-          uri /insert/jsonline?_stream_fields=stream,k_namespace_name,k_pod_name,app,collector&_msg_field=log&_time_field=date
+          uri /insert/jsonline?_stream_fields=cluster,stream,k_namespace_name,k_pod_name,app,collector&_msg_field=log&_time_field=date
           format json_lines
           json_date_format iso8601
           compress gzip

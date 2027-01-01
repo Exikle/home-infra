@@ -1,0 +1,206 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: fluent-bit
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 0.59.1
+      url: oci://ghcr.io/fluent/helm-charts/fluent-bit
+  interval: 1h
+  values:
+    config:
+      service: |-
+        [SERVICE]
+          daemon off
+          flush {{ .Values.flush }}
+          log_level {{ .Values.logLevel }}
+          parsers_file /fluent-bit/etc/parsers.conf
+          http_server on
+          http_listen 0.0.0.0
+          http_port {{ .Values.metricsPort }}
+          storage.path /var/lib/fluent-bit/storage
+          storage.max_chunks_up 16
+          storage.backlog.mem_limit 16M
+          scheduler.cap 30
+
+      inputs: |-
+        [INPUT]
+          name tail
+          alias kubernetes
+          path /var/log/containers/*.log
+          exclude_path /var/log/containers/fluent-bit-*_observability_*.log
+          multiline.parser cri
+          tag kubernetes.*
+          skip_empty_lines on
+          skip_long_lines on
+          db /var/lib/fluent-bit/tail.db
+          read_from_head on
+          storage.type filesystem
+
+      filters: |-
+        [FILTER]
+          name kubernetes
+          match kubernetes.*
+          merge_log on
+          kube_tag_prefix kubernetes.var.log.containers.
+          k8s-logging.parser on
+          k8s-logging.exclude on
+          namespace_labels off
+          annotations off
+
+        [FILTER]
+          name lua
+          match kubernetes.*
+          call redact
+          script /fluent-bit/scripts/redact.lua
+          enable_flb_null on
+
+        [FILTER]
+          name nest
+          match kubernetes.*
+          operation lift
+          nested_under kubernetes
+          add_prefix k_
+
+        [FILTER]
+          name nest
+          match kubernetes.*
+          operation lift
+          nested_under k_labels
+          add_prefix k_labels_
+
+        [FILTER]
+          name modify
+          match kubernetes.*
+          rename k_labels_app.kubernetes.io/name app
+          rename k_labels_app app
+          rename k_labels_k8s-app app
+          add collector fluent-bit
+          remove _p
+
+      outputs: |-
+        [OUTPUT]
+          name http
+          alias artemis
+          match kubernetes.*
+          host artemis-ingest.towonel.svc.cluster.local
+          port 8427
+          tls on
+          tls.verify_hostname on
+          tls.ca_file /etc/artemis-ingest/ca.crt
+          http_user ${INGEST_USERNAME}
+          http_passwd ${INGEST_PASSWORD}
+          uri /insert/jsonline?_stream_fields=cluster,stream,k_namespace_name,k_pod_name,app,collector&_msg_field=log&_time_field=_time
+          format json_lines
+          json_date_format iso8601
+          json_date_key _time
+          compress gzip
+          log_response_payload false
+          retry_limit no_limits
+          storage.total_limit_size 1G
+          net.max_worker_connections 4
+          workers 1
+
+    annotations:
+      reloader.stakater.com/auto: "true"
+    env:
+      - name: INGEST_USERNAME
+        valueFrom:
+          secretKeyRef:
+            name: artemis-ingest
+            key: username
+      - name: INGEST_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: artemis-ingest
+            key: password
+    extraVolumes:
+      - name: data
+        hostPath:
+          path: /var/lib/fluent-bit
+          type: DirectoryOrCreate
+      - name: artemis-ingest
+        secret:
+          secretName: artemis-ingest
+          items:
+            - key: ca.crt
+              path: ca.crt
+    extraVolumeMounts:
+      - name: data
+        mountPath: /var/lib/fluent-bit
+      - name: artemis-ingest
+        mountPath: /etc/artemis-ingest
+        readOnly: true
+    image:
+      repository: cr.fluentbit.io/fluent/fluent-bit
+      tag: 5.2.2@sha256:eea52a2acac36efb36a1c19b14adce3b739ac2fe75aaa1a2cb6947a314db4caa
+    logLevel: warn
+    luaScripts:
+      redact.lua: |-
+        local names = {code = true, state = true, sig = true, key = true, auth = true, authrequest = true}
+        local suffixes = {"token", "secret", "password", "signature", "apikey", "api_key", "credential"}
+
+        local function hide(prefix, name, value)
+          local lower = string.lower(name)
+          local hit = names[lower]
+          for _, suffix in ipairs(suffixes) do
+            hit = hit or string.sub(lower, -#suffix) == suffix
+          end
+          if hit then return prefix .. name .. "=REDACTED" end
+        end
+
+        local function hide_id(prefix, id)
+          if #id >= 32 then return prefix .. "REDACTED" end
+        end
+
+        local function clean(key, value)
+          if type(value) == "table" then
+            for k, v in pairs(value) do value[k] = clean(k, v) end
+          elseif type(value) == "string" then
+            if key == "x-envoy-origin-path" then
+              value = string.gsub(value, "%?.*", "")
+            end
+            if string.find(value, '"x-envoy-origin-path":"', 1, true) then
+              value = string.gsub(string.gsub(value, "\\\\", "\1"), '\\"', "\2")
+              value = string.gsub(value, '("x%-envoy%-origin%-path":"[^"?]*)%?[^"]*', "%1")
+              value = string.gsub(string.gsub(value, "\2", '\\"'), "\1", "\\\\")
+            end
+            value = string.gsub(value, "(/api/webhook/)[^/?&%s\"'\\]+", "%1REDACTED")
+            value = string.gsub(value, "(/hook/)(%w+)", hide_id)
+            value = string.gsub(value, "(handling request: /?)(%w+)", hide_id)
+            value = string.gsub(value, "([Bb][Ee][Aa][Rr][Ee][Rr]:?%s+)[%w._~+/=-]+", "%1REDACTED")
+            value = string.gsub(value, "([?&])([%w_.-]+)=([^&%s\"'\\]+)", hide)
+            value = string.gsub(value, "(\\u0026)([%w_.-]+)=([^&%s\"'\\]+)", hide)
+            value = string.gsub(value, "([Aa][Pp][Ii]_?[Kk][Ee][Yy]=)[^&%s\"'\\]+", "%1REDACTED")
+          end
+          return value
+        end
+
+        function redact(tag, ts, record)
+          for _, key in ipairs({"_time", "_msg"}) do
+            if record[key] ~= nil then
+              local name = "app" .. key
+              while record[name] ~= nil do name = "app_" .. name end
+              record[name] = record[key]
+              record[key] = nil
+            end
+          end
+          return 2, ts, clean(nil, record)
+        end
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: 250m
+        memory: 256Mi
+    serviceMonitor:
+      enabled: true

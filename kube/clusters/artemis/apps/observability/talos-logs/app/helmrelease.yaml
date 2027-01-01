@@ -82,6 +82,7 @@ spec:
           match talos.*
           record node ${NODE_NAME}
           record collector talos-logs
+          record cluster artemis
 
       outputs: |-
         [OUTPUT]
@@ -90,7 +91,7 @@ spec:
           match talos.*
           host victoria-logs-server.observability.svc.cluster.local
           port 9428
-          uri /insert/jsonline?_stream_fields=node,collector,facility,talos-service&_msg_field=msg,content&_time_field=talos-time
+          uri /insert/jsonline?_stream_fields=cluster,node,collector,facility,talos-service&_msg_field=msg,content&_time_field=talos-time
           format json_lines
           json_date_format iso8601
           compress gzip

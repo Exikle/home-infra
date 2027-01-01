@@ -8,4 +8,5 @@ components:
   - ../../../../components/alerts
 
 resources:
+  - ./fluent-bit/ks.yaml
   - ./gatus-sidecar/ks.yaml
