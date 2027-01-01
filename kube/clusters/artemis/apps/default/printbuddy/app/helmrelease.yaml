@@ -56,7 +56,7 @@ spec:
           app:
             image:
               repository: docker.io/vmhomelabde/printbuddy
-              tag: v0.2.5.6@sha256:ca627e62bc78dd223e957515edd584fe4c4021f7f241ef276dc86ad268cc60ea
+              tag: v0.2.5.7@sha256:6916aa9679b5c6a0a347b53ce5d10c0ab07fcb9e6d18133caf66ac408186a595
             env:
               PORT: &port 8000
               PRINTBUDDY_OIDC_AUTO_CREATE_USERS: "true"
