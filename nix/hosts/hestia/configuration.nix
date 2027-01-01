@@ -6,7 +6,7 @@ let
   labBridge = "br-lab";
   artemisNodes = "10.10.99.101, 10.10.99.102, 10.10.99.103, 10.10.99.201, 10.10.99.202, 10.10.99.203";
 in
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 {
   imports = [
     ./disk-config.nix
@@ -148,7 +148,7 @@ in
     prometheusConfig = {
       global = {
         scrape_interval = "30s";
-        external_labels.cluster = "artemis";
+        external_labels.cluster = "hestia";
       };
       scrape_configs = lib.mapAttrsToList (job: port: {
         job_name = job;
@@ -169,12 +169,18 @@ in
     enable = true;
     settings.Upload = {
       URL = "https://logs.dcunha.io:443/insert/journald";
-      Header = "VL-Stream-Fields:_HOSTNAME,SYSLOG_IDENTIFIER";
+      Header = [
+        "VL-Extra-Fields:cluster=hestia"
+        "VL-Stream-Fields:cluster,_HOSTNAME,SYSLOG_IDENTIFIER"
+      ];
       ServerKeyFile = "-";
       ServerCertificateFile = "-";
       TrustedCertificateFile = "/etc/ssl/certs/ca-certificates.crt";
     };
   };
+  systemd.services.systemd-journal-upload.restartTriggers = [
+    config.environment.etc."systemd/journal-upload.conf".source
+  ];
   # Without a saved position, the uploader sends the whole journal and can overload VictoriaLogs.
   systemd.services.systemd-journal-upload.preStart = ''
     state="$STATE_DIRECTORY/state"

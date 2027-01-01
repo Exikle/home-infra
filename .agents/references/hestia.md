@@ -349,8 +349,13 @@ archiving fails repeatedly over about 15 minutes or more, even if some files get
 
 `vmagent` on hestia reads node-exporter (`:9100`), postgres-exporter (`:9187`), smartctl-exporter
 (`:9633`) and comin (`:4243`) every 30 seconds. It sends them to VictoriaMetrics on Artemis through
-`https://vmsingle.dcunha.io`, as `instance="hestia"` and `cluster="artemis"`. The firewall keeps those
+`https://vmsingle.dcunha.io`, as `instance="hestia"` and `cluster="hestia"`. The firewall keeps those
 ports closed to other machines.
+
+Metrics that hestia collected before it had its own label carry `cluster="artemis"`. Do not change the
+label before you read `observability.md` § One cluster per reader: the Artemis alerts must read the new
+value first. To undo, use two PRs. Change the label back, wait until new data arrives with
+`cluster="artemis"`, then change the filter.
 
 When Artemis is down, vmagent keeps about 1 GB of unsent metrics in `/var/cache/vmagent` and sends them
 later. When that is full, it drops the oldest first. The folder can grow a little larger, because
@@ -365,8 +370,9 @@ Do not also scrape hestia from Artemis. The two copies get different labels, so 
 ### Logs
 
 `systemd-journal-upload` sends the journal to VictoriaLogs on Artemis through `https://logs.dcunha.io`.
-In VictoriaLogs, search for `{_HOSTNAME="hestia"}`. Add `SYSLOG_IDENTIFIER` to pick a service, for
-example `{_HOSTNAME="hestia",SYSLOG_IDENTIFIER="forgejo"}`.
+In VictoriaLogs, search for `{cluster="hestia"}`. Logs that hestia sent before it had its own label have no
+`cluster` field. `{_HOSTNAME="hestia"}` finds both. Add `SYSLOG_IDENTIFIER` to pick a service, for
+example `{cluster="hestia",SYSLOG_IDENTIFIER="forgejo"}`.
 
 It saves its position in the journal, so logs from a VictoriaLogs outage are sent later. An
 interrupted upload can store some lines twice. The first start begins at the newest line and does not

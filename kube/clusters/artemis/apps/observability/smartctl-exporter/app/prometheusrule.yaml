@@ -58,7 +58,7 @@ spec:
           annotations:
             summary: "{{ $labels.instance }} SAS {{ $labels.device }} has uncorrected errors or over 100 grown defects"
         - alert: SmartDataMissing
-          expr: smartctl_devices > on (instance) count by (instance) (smartctl_device_smart_status) or (smartctl_devices > 0 unless on (instance) smartctl_device_smart_status)
+          expr: smartctl_devices > on (cluster, instance) count by (cluster, instance) (smartctl_device_smart_status) or (smartctl_devices > 0 unless on (cluster, instance) smartctl_device_smart_status)
           for: 30m
           labels:
             severity: warning

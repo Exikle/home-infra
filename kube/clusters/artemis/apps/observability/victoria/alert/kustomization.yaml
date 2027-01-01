@@ -5,3 +5,17 @@ kind: Kustomization
 resources:
   - ../../../../../../base/observability/victoria/alert
   - ./vmrule.yaml
+patches:
+  - target:
+      kind: VMAlert
+      name: vmalert
+    patch: |
+      apiVersion: operator.victoriametrics.com/v1beta1
+      kind: VMAlert
+      metadata:
+        name: vmalert
+      spec:
+        datasource:
+          url: http://victoria-metrics-server.observability.svc.cluster.local:8428?extra_filters=%7Bcluster%3D~%22artemis%7Chestia%7C%22%7D
+        remoteRead:
+          url: http://victoria-metrics-server.observability.svc.cluster.local:8428?extra_filters=%7Bcluster%3D~%22artemis%7Chestia%7C%22%7D

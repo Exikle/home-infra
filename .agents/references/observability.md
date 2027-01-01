@@ -23,19 +23,21 @@
 ### `datasourceName` is the CR's `spec.datasource.name`, not the CR's own name
 
 A wrong name is the most common reason that a dashboard renders with empty panels. The repo
-defines four datasources in `observability/grafana/instance/grafanadatasource.yaml`. One of them
+defines five datasources in `observability/grafana/instance/grafanadatasource.yaml`. One of them
 has a CR name that differs from the datasource name:
 
 | CR (`grafanadatasource` in `observability`) | `datasourceName` to use in a dashboard | Type                              |
 | ------------------------------------------- | -------------------------------------- | --------------------------------- |
 | `prometheus`                                | `prometheus`                           | `prometheus`                      |
 | `prometheus-frostlink`                      | `prometheus-frostlink`                 | `prometheus`                      |
+| `prometheus-hestia`                         | `prometheus-hestia`                    | `prometheus`                      |
 | `alertmanager`                              | `alertmanager`                         | `alertmanager`                    |
 | `victoria-logs`                             | `VictoriaLogs`                         | `victoriametrics-logs-datasource` |
 
-Both Prometheus datasources point at `http://victoria-metrics-server.observability.svc.cluster.local:8428`.
+All three Prometheus datasources point at `http://victoria-metrics-server.observability.svc.cluster.local:8428`.
 Use `prometheus` for Artemis panels, because vendored dashboards expect that name. Use
-`prometheus-frostlink` for Frostlink panels (§ One cluster per reader).
+`prometheus-frostlink` for Frostlink panels and `prometheus-hestia` for panels that show only hestia
+(§ One cluster per reader).
 
 Before you write a dashboard, make sure that the names are right:
 
@@ -92,9 +94,9 @@ Logs are not in `kube/base`. Artemis runs `victoria-logs`, `fluent-bit` and `tal
 cluster-only apps in `kube/clusters/artemis/apps/observability/`. Frostlink runs only its own
 `fluent-bit`, which sends its pod logs to the Artemis store (§ Private write path from Frostlink).
 
-The pod logs of both clusters and the Talos logs of Artemis carry a `cluster` field. Search
-`{cluster="frostlink"}` or `{cluster="artemis"}`. The field replaces any `cluster` field that the app
-wrote. Logs from before this change, from hestia and from syslog have no `cluster` field.
+The pod logs of both clusters, the Talos logs of Artemis and the journal of hestia carry a `cluster`
+field. Search `{cluster="frostlink"}`, `{cluster="artemis"}` or `{cluster="hestia"}`. The field replaces
+any `cluster` field that the app wrote. Older logs and syslog have no `cluster` field.
 
 `victoria-logs/app/persistentvolumeclaim.yaml` sets the size of the log volume. The chart still says
 `size: 8Gi`, because the claim template of a StatefulSet cannot change. To grow the volume, change
@@ -184,19 +186,27 @@ VictoriaMetrics URL as `extra_filters`:
   lose their start time on restart.
 - `kromgo`: `KROMGO_PROMETHEUS_URL`.
 
+Hestia is one machine, not a Kubernetes cluster, but its data carries `cluster="hestia"` so that you can
+pick it on its own. It has no `vmalert`, so the Artemis `vmalert` also reads `hestia`. The patch in
+`kube/clusters/artemis/apps/observability/victoria/alert/kustomization.yaml` sets that filter. Without
+it, most hestia alerts cannot fire, and `HestiaMetricsMissing` fires falsely. `kromgo` does not read
+hestia, because no Artemis badge uses its data.
+
 The empty alternative keeps series with no `cluster` label, such as the `Watchdog` state and the
 `manga_watcher_*` metrics. Data that another cluster sends must always carry the `cluster` label of
 that cluster, or every reader on Artemis sees it. The label names the cluster that collects the data:
 the Artemis scrape of the Frostlink Gatus stays `cluster="artemis"`, because the Artemis badges use it.
 
-Grafana has one datasource per cluster, both on the same store. Each sets the filter in
+Grafana has one datasource per cluster, all on the same store. Each sets the filter in
 `customQueryParameters`:
 
-- `prometheus` (the default): Artemis, plus series with no `cluster` label.
+- `prometheus` (the default): Artemis and hestia, plus series with no `cluster` label. It includes
+  hestia because the disk dashboard is fixed to this datasource.
 - `prometheus-frostlink`: only `cluster="frostlink"`. Pick it in a dashboard that has a datasource
-  menu. Some dashboards have panels fixed to `prometheus`, so they show only Artemis. Keep a name that
+  menu. Some dashboards have panels fixed to `prometheus`, so they never show Frostlink. Keep a name that
   sorts after `prometheus`: when the saved datasource of a dashboard matches nothing, Grafana picks
   the first one by name.
+- `prometheus-hestia`: only `cluster="hestia"`.
 
 If Frostlink stops sending, keep these filters until its data expires from the Artemis store. Remove
 the `artemis-ingest` ExternalSecret together with the `vm-agent` health check in the Frostlink
