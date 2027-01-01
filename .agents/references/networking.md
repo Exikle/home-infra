@@ -158,28 +158,20 @@ on `edge-gateway`, so Frostlink can write its barman backups there. The files ar
 - Gatus checks `http://10.10.99.100:3903/health` on the LAN, because S3 answers 403 to any
   anonymous request.
 
-### Do not rename `compression` to `compressor` on Envoy Gateway 1.9.x
+### Test compression after an Envoy Gateway update
 
-The CRD marks `BackendTrafficPolicy.spec.compression` as _"Deprecated: Use Compressor instead"_.
-The policy carries a `DeprecatedField` warning on every gateway. On 1.9.x, do not act on it. The CRD
-accepts `spec.compressor` and the status goes `Accepted=True`, so the change looks like a clean
-fix. But on 1.9.0 the controller did not translate the field, and all compression stopped with no
-error. The CRD schema and the behaviour of the controller do not change together. Make sure of the
-result with the live filter chain, not with the policy status:
+The gateway policies use `compressor`, which replaced the deprecated `compression` field. A policy can be
+`Accepted=True` while compression does not work: 1.9.0 ignored `compressor`, and 1.9.1 lost zstd. So
+test the response, not the policy status:
 
 ```bash
-kubectl port-forward -n network <edge-gateway-or-internal-gateway-pod> 19000:19000
-curl -s localhost:19000/config_dump |   jq -r '.configs[].dynamic_listeners[]?.active_state.listener.filter_chains[]?.filters[]?
-         .typed_config.http_filters[]?.name' | sort -u
+curl -s -o /dev/null -D - -H "Accept-Encoding: zstd, br, gzip" https://<app>.dcunha.io/
 ```
 
-On 1.9.1, compression no longer stops. But `compressor` loses zstd and ignores list order.
-`Accept-Encoding: zstd` alone gets nothing, and `zstd, br, gzip` gets `br`. Test with
-`curl -s -o /dev/null -D - -H "Accept-Encoding: zstd" https://<app>` against each gateway IP.
-Artemis now runs a later minor
-(`grep -B1 'url: oci' kube/clusters/artemis/apps/network/envoy-gateway/app/helmrelease.yaml`). No re-test
-on it is recorded. Until someone tests it with the commands above, keep `compression`. The
-deprecation warning is the smaller problem.
+The answer must have `content-encoding: zstd`. On 1.10.1, Artemis passed this test for zstd, br and gzip.
+Run it on the LAN against an Artemis app. Through Frostlink, curl gets the CrowdSec challenge page,
+which is never compressed. For Frostlink, read the `compressor.zstd.compressed` counter on the Envoy
+admin port (19000) instead.
 
 ### Proxies roll all at once (`maxSurge: 100%`)
 
