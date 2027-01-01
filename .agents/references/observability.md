@@ -50,14 +50,26 @@ A HelmRelease that renders a `ServiceMonitor` or `PodMonitor` fails when the
 `monitoring.coreos.com` CRDs do not exist yet. The CRDs come from bootstrap, not from Flux
 (§ Where the `monitoring.coreos.com` CRDs come from).
 
-On Artemis, the `base` stage of bootstrap applies the CRDs from `helmfile.d/00-crds.yaml` before
-the `apps` stage starts Flux. So the gap happens only when that CRD step was skipped or failed.
+On both clusters, the `base` stage of bootstrap applies the CRDs from `helmfile.d/00-crds.yaml`
+before the `apps` stage starts Flux. So the gap happens only when that CRD step was skipped or failed.
 
 To recover, do these steps:
 
-1. Apply the CRDs again from `kube/clusters/artemis/bootstrap/helmfile.d/00-crds.yaml`.
+1. In `kube/clusters/<cluster>/bootstrap`, run the command below. It is the CRD step of the `base` task in
+   `kube/clusters/bootstrap-tasks.toml`. Do not run all of `base`, because it also applies namespaces and
+   bootstrap secrets. Never run `helmfile sync` or `helmfile apply` on that file, because that installs
+   the full charts.
+
+    ```sh
+    mise exec -- bash -euo pipefail -c '
+    helmfile -f helmfile.d/00-crds.yaml template -q |
+      yq ea -e "select(.kind == \"CustomResourceDefinition\")" |
+      kubectl --context "${KUBE_CONTEXT:?}" apply --server-side \
+        --field-manager "${BOOTSTRAP_FIELD_MANAGER:?}" --force-conflicts -f -'
+    ```
+
 2. Force-sync each HelmRelease that failed to create its monitor:
-   `mise run //kube/clusters/artemis:sync-flux hr <app>`.
+   `mise run //kube/clusters/<cluster>:sync-flux hr <app>`.
 
 ## What the metrics stack actually is
 
@@ -276,7 +288,7 @@ The names suggest a wrong shape. Keep these two facts in mind:
 
 ### kube-prometheus-stack was here, and left litter
 
-A `kube-prometheus-stack` release ran in `observability` until about 2026-05-16. The orphan
+A `kube-prometheus-stack` release ran in `observability` until June 2026. The orphan
 VMRules that it left were deleted under
 [#2764](https://git.dcunha.io/Exikle/home-infra/issues/2764). The only trace left is its CRDs
 (next section). If an object still carries the label
@@ -285,22 +297,22 @@ manifest that produces it.
 
 ### Where the `monitoring.coreos.com` CRDs come from
 
-The chart name stays in one live place, and it is not a deployment.
-`kube/clusters/artemis/bootstrap/helmfile.d/00-crds.yaml` carries a `kube-prometheus-stack`
-release that is never installed. `base` renders it and keeps `kind: CustomResourceDefinition`. It
-throws the rest away: a `Prometheus` CR, an `Alertmanager`, the Deployments, a DaemonSet, both
-operator webhooks and the PrometheusRules. That one `yq` filter is the only thing that keeps a
-second metrics stack out of the cluster.
+The chart name stays in one live file per cluster, and it is not a deployment.
+`kube/clusters/<cluster>/bootstrap/helmfile.d/00-crds.yaml` carries a `kube-prometheus-stack`
+release that is never installed. It sets its own chart and version, because it has no app. `base`
+renders it and keeps `kind: CustomResourceDefinition`. It throws the rest away: a `Prometheus` CR, an
+`Alertmanager`, the Deployments, a DaemonSet, both operator webhooks and the PrometheusRules. That one
+`yq` filter is the only thing that keeps a second metrics stack out of the cluster.
 
-This step is load-bearing, because nothing under `kube/clusters/artemis/` installs those CRDs.
+This step is load-bearing, because nothing that Flux applies installs those CRDs.
 `crds.enabled: true` of vm-operator ships the VictoriaMetrics CRDs. Its
 `disable_prometheus_converter: false` only makes it watch `ServiceMonitor`, `PodMonitor`,
 `PrometheusRule` and `Probe`, which the repo uses everywhere. Only bootstrap registers those kinds.
 
-The CRDs in the cluster are still the CRDs that the dead release applied (field manager
+The CRDs in both clusters are still the CRDs that the dead release applied (field manager
 `helm-controller`, `helm.toolkit.fluxcd.io/name: kube-prometheus-stack`). So a Renovate bump on
-that chart version changes nothing live. It only picks which CRD schemas the next rebuild
-installs.
+that chart version changes nothing live on merge. It picks the CRD schemas that the next rebuild, or a
+manual run of the CRD pipeline, applies.
 
 ## Kubelet / cAdvisor Scraping
 

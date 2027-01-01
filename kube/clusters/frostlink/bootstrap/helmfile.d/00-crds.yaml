@@ -39,3 +39,8 @@ releases:
 
   - name: kopiur
     namespace: kopiur-system
+
+  - name: kube-prometheus-stack
+    namespace: observability
+    chart: oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack
+    version: 96.11.0

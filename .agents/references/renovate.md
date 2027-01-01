@@ -242,13 +242,13 @@ colour by `updateType`, and zer0ver does not change `updateType`.
 
 ### kube-prometheus-stack — a CRD source, not a deployment
 
-Bumps to `kube-prometheus-stack` in `kube/clusters/artemis/bootstrap/helmfile.d/00-crds.yaml` have
-no effect until a cluster rebuild. Nothing installs the release. Bootstrap keeps only its CRDs.
-The live `monitoring.coreos.com` CRDs are still orphans from a HelmRelease that was removed
-~2026-05-16.
+Bumps to `kube-prometheus-stack` in `kube/clusters/<cluster>/bootstrap/helmfile.d/00-crds.yaml`
+change nothing on merge. The new CRDs apply on a cluster rebuild, or when someone runs the CRD pipeline
+by hand. Nothing installs the release. Bootstrap keeps only its CRDs. The live `monitoring.coreos.com`
+CRDs are still orphans from a HelmRelease that was removed in June 2026.
 
-Three bumps have landed, and some showed as `feat(container)!:` majors. Nothing reconciles from
-them, so do not triage one as a risky major. The risk comes at the next bootstrap, not on merge.
+Several bumps have landed, and some showed as `feat(container)!:` majors. Nothing reconciles from
+them, so do not triage one as a risky major. The risk comes when the CRDs are applied, not on merge.
 For the background, read `observability.md` § Where the `monitoring.coreos.com` CRDs come from.
 
 ### Disabled managers

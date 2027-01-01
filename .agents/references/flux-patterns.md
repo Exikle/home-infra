@@ -131,7 +131,7 @@ Never delete the Helm release Secrets by hand. `reset-hr` is the only route.
   Kustomization installs. Example: an app that applies a CR depends on the
   Kustomization that installs its CRD. Do not add one for order at run time, such as a database, a secret store
   or another app. The pod retries until its dependency is up, and Flux retries a failed apply. CRDs
-  that bootstrap installs (`kube/clusters/artemis/bootstrap/helmfile.d/00-crds.yaml`) need no
+  that bootstrap installs (`kube/clusters/<cluster>/bootstrap/helmfile.d/00-crds.yaml`) need no
   `dependsOn`. One exception is deliberate: Frostlink `flux-instance` depends on `apoci` and
   `envoy-gateway`, so that a rebuild does not switch to `registry.frostlink.dev` before that
   registry serves (`oci-rebuild.md`).
