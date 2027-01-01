@@ -536,8 +536,9 @@ kubectl get vmservicescrape,vmpodscrape -n <namespace> --context artemis
 
 `vm-agent` on Artemis scrapes node-exporter (`:9100`) and smartctl-exporter (`:9633`) on both hosts,
 as `instance=atlas` and `instance=pantheon`. On atlas, both are custom apps in
-`terraform/stacks/truenas/apps.tf`. smartctl-exporter must run as root there. It has only `SYS_RAWIO`
-and the disk devices, but that can still allow raw SCSI commands. As `nobody` it still answers and
+`terraform/stacks/truenas/apps.tf`. On pantheon, both are systemd services from `ansible/roles/`
+(`ansible.md` § Exporters on pantheon). On atlas, smartctl-exporter must run as root. It has only
+`SYS_RAWIO` and the disk devices, but that can still allow raw SCSI commands. As `nobody` it still answers and
 counts the disks, but gives no health data, so `TargetDown` does not fire. `SmartDataMissing` catches
 that. It does not catch a disk that stops answering later, because the exporter keeps the last good
 values, or a disk that drops out of the scan.

@@ -1,0 +1,5 @@
+[Unit]
+Description=Post failure of %i to Alertmanager
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/alertmanager-notify SystemdUnitFailed critical "pantheon: %i failed"

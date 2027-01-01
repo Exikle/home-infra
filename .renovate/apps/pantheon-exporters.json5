@@ -1,0 +1,23 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "Exporters on pantheon: never automerge. A merge does nothing until someone runs Ansible, so the pin drifts from the running version",
+      matchFileNames: [
+        "ansible/roles/node_exporter/defaults/main.yml",
+        "ansible/roles/smartctl_exporter/defaults/main.yml",
+      ],
+      automerge: false,
+      prBodyNotes: [
+        "> ⛔ **Merge by hand.** Nothing changes on pantheon until you apply the role after the merge (`.agents/references/ansible.md` § Exporters on pantheon).",
+      ],
+      addLabels: ["area/infra"],
+    },
+    {
+      description: "smartctl_exporter 0.15.0 answers /metrics with HTTP 500 for SAS disks (prometheus-community/smartctl_exporter#417)",
+      matchFileNames: ["ansible/roles/smartctl_exporter/defaults/main.yml"],
+      matchPackageNames: ["prometheus-community/smartctl_exporter"],
+      allowedVersions: "!/^v?0\\.15\\.0$/",
+    },
+  ],
+}

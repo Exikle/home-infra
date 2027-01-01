@@ -1,0 +1,24 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+# A restart of ZED kills a zedlet that is still sending an alert, and ZED does not repeat the event.
+- name: Wait for running alert zedlets
+  ansible.builtin.command: pgrep -f /etc/zfs/zed.d/.*-alertmanager.sh
+  register: alertmanager_notify_running
+  until: alertmanager_notify_running.rc == 1
+  retries: 60
+  delay: 2
+  changed_when: false
+  failed_when: alertmanager_notify_running.rc != 1
+  check_mode: false
+  listen: Reload zedlets
+
+# ZED reads the list of zedlets only at start, so a new zedlet needs a restart. A changed script does
+# not. SIGHUP is no alternative, because it makes an idle ZED exit (openzfs/zfs#14720).
+- name: Restart ZED
+  ansible.builtin.systemd_service:
+    name: zfs-zed
+    state: restarted
+  listen: Reload zedlets

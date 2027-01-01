@@ -1,0 +1,13 @@
+#!/bin/bash
+# usage: alertmanager-notify <alertname> <severity> <summary>
+set -euo pipefail
+
+python3 -c '
+import json, sys
+name, severity, summary, host = sys.argv[1:]
+print(json.dumps([{
+    "labels": {"alertname": name, "severity": severity, "instance": host, "job": "host-systemd"},
+    "annotations": {"summary": summary},
+}]))' "$1" "$2" "$3" "$(hostname -s)" |
+  curl -sS --fail --max-time 15 --retry 5 --retry-all-errors --retry-max-time 120 -o /dev/null \
+    -X POST -H 'Content-Type: application/json' -d @- https://alertmanager.dcunha.io/api/v2/alerts

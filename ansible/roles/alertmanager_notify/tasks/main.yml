@@ -1,0 +1,80 @@
+---
+- name: Install curl, pgrep and ZED
+  ansible.builtin.apt:
+    name:
+      - curl
+      - procps
+      - zfs-zed
+    state: present
+
+- name: Install the alertmanager-notify script
+  ansible.builtin.copy:
+    src: alertmanager-notify
+    dest: /usr/local/sbin/alertmanager-notify
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the alertmanager-notify unit
+  ansible.builtin.copy:
+    src: alertmanager-notify@.service
+    dest: /etc/systemd/system/alertmanager-notify@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+# A check run on a new host installs nothing, so the tasks that need these files skip there.
+- name: Look for the ZED unit
+  ansible.builtin.stat:
+    path: /usr/lib/systemd/system/zfs-zed.service
+  register: alertmanager_notify_zed_unit
+
+- name: Look for the zedlet
+  ansible.builtin.stat:
+    path: /etc/zfs/zed.d/statechange-alertmanager.sh
+  register: alertmanager_notify_zedlet
+
+- name: Install the ZED zedlet
+  ansible.builtin.copy:
+    src: statechange-alertmanager.sh
+    dest: /etc/zfs/zed.d/statechange-alertmanager.sh
+    owner: root
+    group: root
+    mode: "0755"
+  when: not ansible_check_mode or alertmanager_notify_zed_unit.stat.exists
+
+# ZED skips a zedlet, and the links to it, that is missing or not executable when ZED starts.
+- name: Reload the zedlets if ZED could not use the zedlet before
+  ansible.builtin.debug:
+    msg: The zedlet was missing or not executable
+  changed_when: true
+  when:
+    - not ansible_check_mode or alertmanager_notify_zed_unit.stat.exists
+    - not alertmanager_notify_zedlet.stat.exists or not alertmanager_notify_zedlet.stat.executable
+  notify: Reload zedlets
+
+- name: Link the zedlet to the other ZFS events
+  ansible.builtin.file:
+    src: statechange-alertmanager.sh
+    dest: "/etc/zfs/zed.d/{{ item }}-alertmanager.sh"
+    state: link
+  loop:
+    - checksum
+    - data
+    - io
+    - resilver_finish
+    - scrub_finish
+  notify: Reload zedlets
+  when: not ansible_check_mode or alertmanager_notify_zedlet.stat.exists
+
+- name: Enable and start ZED
+  ansible.builtin.systemd_service:
+    name: zfs-zed
+    enabled: true
+    state: started
+  when: not ansible_check_mode or alertmanager_notify_zed_unit.stat.exists
+
+# If a later role fails, the next run sees no change and never restarts ZED.
+- name: Restart ZED now if its zedlets changed
+  ansible.builtin.meta: flush_handlers

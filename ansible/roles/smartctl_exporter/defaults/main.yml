@@ -1,0 +1,11 @@
+---
+# 0.15.0 answers /metrics with HTTP 500 for SAS disks (.renovate/apps/pantheon-exporters.json5).
+# renovate: datasource=github-releases depName=prometheus-community/smartctl_exporter
+smartctl_exporter_version: "0.14.0"
+
+smartctl_exporter_base_url: https://github.com/prometheus-community/smartctl_exporter/releases/download
+smartctl_exporter_dir: "smartctl_exporter-{{ smartctl_exporter_version }}.linux-amd64"
+smartctl_exporter_archive: "{{ smartctl_exporter_dir }}.tar.gz"
+
+smartctl_exporter_bin_dir: /usr/local/bin
+smartctl_exporter_listen: ":9633"

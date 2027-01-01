@@ -1,0 +1,12 @@
+[Unit]
+Description=Smartctl Exporter
+After=network.target
+
+[Service]
+User=root
+ExecStart={{ smartctl_exporter_bin_dir }}/smartctl_exporter   --web.listen-address={{ smartctl_exporter_listen }}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

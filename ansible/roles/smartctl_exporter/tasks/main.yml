@@ -1,0 +1,68 @@
+---
+- name: Install smartmontools
+  ansible.builtin.apt:
+    name: smartmontools
+    state: present
+
+- name: Check the installed binary version
+  ansible.builtin.command: "{{ smartctl_exporter_bin_dir }}/smartctl_exporter --version"
+  register: smartctl_exporter_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install the smartctl_exporter binary
+  # This build prints its version on stderr.
+  when: >-
+    ('smartctl_exporter, version ' ~ smartctl_exporter_version ~ ' ')
+    not in (smartctl_exporter_installed.stdout | default('') ~ smartctl_exporter_installed.stderr | default(''))
+  block:
+    # /root is private. In /tmp, another user could own the file and change it after the checksum.
+    - name: Download the release archive
+      ansible.builtin.get_url:
+        url: "{{ smartctl_exporter_base_url }}/v{{ smartctl_exporter_version }}/{{ smartctl_exporter_archive }}"
+        dest: "/root/{{ smartctl_exporter_archive }}"
+        checksum: "sha256:{{ smartctl_exporter_base_url }}/v{{ smartctl_exporter_version }}/sha256sums.txt"
+        mode: "0644"
+
+    - name: Unpack the binary into place
+      when: not ansible_check_mode
+      ansible.builtin.unarchive:
+        src: "/root/{{ smartctl_exporter_archive }}"
+        dest: "{{ smartctl_exporter_bin_dir }}"
+        remote_src: true
+        extra_opts:
+          - --strip-components=1
+          - "{{ smartctl_exporter_dir }}/smartctl_exporter"
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart smartctl_exporter
+
+    - name: Delete the release archive
+      ansible.builtin.file:
+        path: "/root/{{ smartctl_exporter_archive }}"
+        state: absent
+
+# A check run on a new host never writes the unit, so the service tasks skip there.
+- name: Look for the systemd unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/smartctl_exporter.service
+  register: smartctl_exporter_unit
+
+- name: Install the systemd unit
+  ansible.builtin.template:
+    src: smartctl_exporter.service.j2
+    dest: /etc/systemd/system/smartctl_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart smartctl_exporter
+
+- name: Enable and start smartctl_exporter
+  ansible.builtin.systemd_service:
+    name: smartctl_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode or smartctl_exporter_unit.stat.exists

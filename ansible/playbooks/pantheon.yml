@@ -6,6 +6,11 @@
   roles:
     - role: zfs
     - role: node_exporter
+      tags: [node_exporter]
+    - role: smartctl_exporter
+      tags: [smartctl_exporter]
+    - role: alertmanager_notify
+      tags: [alertmanager_notify]
     - role: tap_tuning
     - role: host_net_tuning
     - role: lldpd

@@ -6,12 +6,12 @@ reasons and the traps.
 
 ## Scope — what belongs here
 
-| Host                      | What Ansible owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pantheon` (10.10.99.104) | The Proxmox host OS: ZFS dataset properties (`roles/zfs`), `node_exporter`, tap and net tuning, `lldpd`, and the nightly off-site mirror of `/bulkpool/backups` to atlas (`roles/offsite_backup`). `playbooks/pantheon.yml` applies only these. Some files are managed by hand on the host and are in no repo: apt `.sources`, `sshd_config.d/10-hardening.conf`, `modprobe.d/zfs.conf` (ARC cap), the ZED→Alertmanager zedlet, `smartctl_exporter.service`, `/etc/pve/notifications.cfg`, the `pve-etc-backup` timer, `/etc/network/interfaces`, and the PCI mappings. There is no NUT (no UPS) and no `ssacli` (the HBA is LSI, not Smart Array). These files must still move into roles. Until then, the daily `/etc` tarball on `bulkpool` is the only copy. |
-| `atlas` (10.10.99.100)    | TrueNAS: the netdata `[web]` bind in `/etc/netdata/netdata.conf` and its POSTINIT restore hook (`roles/netdata_exporter`). `playbooks/atlas.yml` applies only these. Tofu owns the datasets, the NFS shares and the snapshot and scrub tasks (`terraform/stacks/truenas`). Neither tool manages the `media` SMB share. `terraform/stacks/truenas/main.tf` gives the reason.                                                                                                                                                                                                                                                                                                                                                                                      |
-| `ucg-max` (10.10.99.1)    | The UCG Max gateway: the Tailscale subnet router (`roles/ucg_tailscale`, `playbooks/ucg-max.yml`). See the UCG Max section below. UniFi owns everything else on the box.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `crs309` (10.10.99.2)     | The Mikrotik switch: inventory only, no playbook. Tofu owns its configuration (`terraform/stacks/mikrotik`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Host                      | What Ansible owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pantheon` (10.10.99.104) | The Proxmox host OS: ZFS dataset properties (`roles/zfs`), monitoring (`roles/node_exporter`, `roles/smartctl_exporter`, `roles/alertmanager_notify`), tap and net tuning, `lldpd`, and the nightly off-site mirror of `/bulkpool/backups` to atlas (`roles/offsite_backup`). `playbooks/pantheon.yml` applies only these. Some files are managed by hand on the host and are in no repo: apt `.sources`, `sshd_config.d/10-hardening.conf`, `modprobe.d/zfs.conf` (ARC cap), `/etc/pve/notifications.cfg`, the `pve-etc-backup` timer, `/etc/network/interfaces`, and the PCI mappings. There is no NUT (no UPS) and no `ssacli` (the HBA is LSI, not Smart Array). These files must still move into roles. Until then, the daily `/etc` tarball on `bulkpool` is the only copy. |
+| `atlas` (10.10.99.100)    | TrueNAS: the netdata `[web]` bind in `/etc/netdata/netdata.conf` and its POSTINIT restore hook (`roles/netdata_exporter`). `playbooks/atlas.yml` applies only these. Tofu owns the datasets, the NFS shares and the snapshot and scrub tasks (`terraform/stacks/truenas`). Neither tool manages the `media` SMB share. `terraform/stacks/truenas/main.tf` gives the reason.                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `ucg-max` (10.10.99.1)    | The UCG Max gateway: the Tailscale subnet router (`roles/ucg_tailscale`, `playbooks/ucg-max.yml`). See the UCG Max section below. UniFi owns everything else on the box.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `crs309` (10.10.99.2)     | The Mikrotik switch: inventory only, no playbook. Tofu owns its configuration (`terraform/stacks/mikrotik`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ## What does NOT belong here
 
@@ -30,6 +30,43 @@ reasons and the traps.
   `mise bootstrap dotfiles apply`. The only real gap is system configuration that needs sudo
   (`/etc/wsl.conf`, linuxbrew removal). The post-dotfiles hooks of mise cover that gap, so the box
   does not get a third owner.
+
+## Exporters on pantheon
+
+`node_exporter`, `smartctl_exporter` and `alertmanager_notify` each have a tag with the same name.
+Use it, so that a monitoring change does not also run the ZFS, network and backup roles:
+
+```bash
+mise run //ansible:check pantheon --tags node_exporter
+mise run --yes //ansible:apply pantheon --tags node_exporter
+```
+
+A merged version bump changes nothing on pantheon until you apply the role. So Renovate does not
+automerge these two pins (`.renovate/apps/pantheon-exporters.json5`). Before that rule, a bump merged
+on its own and pantheon stayed on the old version. Apply the role after each merge.
+
+Check mode skips the unpack step, because the archive is not downloaded in check mode.
+
+A `git revert` does not undo an apply. Before you apply a new version, keep the running files on
+pantheon:
+
+```bash
+cp -a /usr/local/bin/node_exporter /root/node_exporter.bak
+cp -a /etc/systemd/system/node_exporter.service /root/node_exporter.service.bak
+```
+
+To undo, move both files back, then run `systemctl daemon-reload` and
+`systemctl restart node_exporter`. Delete the copies when the new version works.
+Do the same with `smartctl_exporter`. Copy its binary too, because the check run does not show that
+the binary changes.
+
+For `alertmanager_notify`, first copy the files that the check run shows as changed. Keep the copy of a
+zedlet out of `/etc/zfs/zed.d`, or ZED can run it. To undo, move the files back and delete each new link.
+Then run `systemctl daemon-reload` if the unit changed, and `systemctl restart zfs-zed` if a link changed.
+A changed script needs no restart, because ZED starts it again for each event.
+
+Before the role restarts `zfs-zed`, it waits up to two minutes for alerts that are still being sent. If
+that wait fails, run `systemctl restart zfs-zed` later. The next run of the role does not do it.
 
 ## Collections
 

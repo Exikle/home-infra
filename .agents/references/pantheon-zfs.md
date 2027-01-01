@@ -113,17 +113,31 @@ ZED posts to Alertmanager through `/etc/zfs/zed.d/statechange-alertmanager.sh`. 
 symlinked for `data`/`io`/`checksum`/`scrub_finish`/`resilver_finish`. The posts go to
 `https://alertmanager.dcunha.io/api/v2/alerts` over the internal gateway. ZED alerts carry
 `job=zed, instance=pantheon`. Alertmanager routes by `severity` only. So an alert reaches
-`chaski-critical` only if the zedlet also sets `severity=critical`. The zedlet is managed by hand
-on the host and is not in git.
+`chaski-critical` only if the zedlet also sets `severity=critical`. `roles/alertmanager_notify`
+manages the zedlet, its links and `alertmanager-notify`.
+
+`ZfsUnexpectedPoolState` also covers the pools, from the ZFS collector of node_exporter. Its delivery
+does not depend on ZED. It fires while a pool is in any state other than `online`. It does not fire
+for errors on a pool that is still `online`. It also stays silent if a pool is not imported or the
+collector fails, because then there is no metric.
 
 PVE notifications and `/usr/local/sbin/alertmanager-notify` (backup failures) post to the same
 address. The `alertmanager` route sends only that POST and the health check to Alertmanager.
-Everything else goes to Siren, which rejects POST. The senders do not show a failed post. So after
-a route change, send a test alert from pantheon and check for HTTP 200. Leave out `severity`, so
-that the alert goes to `blackhole` and notifies nobody.
+Everything else goes to Siren, which rejects POST. After a failed post, the zedlet logs to the
+journal (`journalctl -t zed-alertmanager`) and `alertmanager-notify` makes its unit fail. After a
+route change, send a test alert from pantheon and check for HTTP 200. Leave out `severity`, so that
+the alert goes to `blackhole` and notifies nobody.
 
 Outbound mail from pantheon is broken. Do not set anything to notify through `root` mail. That
-mail goes nowhere. This is why nobody saw a faulted drive before the bridge existed.
+mail goes nowhere. This is why nobody saw a faulted drive before the bridge existed. There are two
+causes:
+
+- The internal DNS answers `dcunha.io` with a CNAME to `edge.dcunha.io` and hides the public MX
+  records. So postfix tries port 25 on the internal gateway, where nothing listens. Port 25 to the
+  internet is open.
+- Mail to `root` (from `smartd` and cron, for example) goes to `proxmox-mail-forward`, which makes a
+  PVE notification with the severity `unknown`. The only matcher in `/etc/pve/notifications.cfg`
+  takes `warning` and `error`, so PVE drops it. It does not reach Alertmanager either.
 
 Hot spares engage automatically on the OpenZFS that pantheon runs (`zfs version`). The
 `zfs_retire` agent of ZED handles spares,

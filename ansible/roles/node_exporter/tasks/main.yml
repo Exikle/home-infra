@@ -11,25 +11,28 @@
     create_home: false
 
 - name: Check the installed binary version
-  ansible.builtin.command: "{{ node_exporter_bin }} --version"
+  ansible.builtin.command: "{{ node_exporter_bin_dir }}/node_exporter --version"
   register: node_exporter_installed
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Install the node_exporter binary
-  when: node_exporter_version not in (node_exporter_installed.stdout | default(''))
+  when: "('node_exporter, version ' ~ node_exporter_version ~ ' ') not in (node_exporter_installed.stdout | default(''))"
   block:
+    # /root is private. In /tmp, another user could own the file and change it after the checksum.
     - name: Download the release archive
       ansible.builtin.get_url:
         url: "{{ node_exporter_base_url }}/v{{ node_exporter_version }}/{{ node_exporter_archive }}"
-        dest: "/tmp/{{ node_exporter_archive }}"
+        dest: "/root/{{ node_exporter_archive }}"
+        checksum: "sha256:{{ node_exporter_base_url }}/v{{ node_exporter_version }}/sha256sums.txt"
         mode: "0644"
 
     - name: Unpack the binary into place
+      when: not ansible_check_mode
       ansible.builtin.unarchive:
-        src: "/tmp/{{ node_exporter_archive }}"
-        dest: /usr/local/bin
+        src: "/root/{{ node_exporter_archive }}"
+        dest: "{{ node_exporter_bin_dir }}"
         remote_src: true
         extra_opts:
           - --strip-components=1
@@ -38,6 +41,17 @@
         group: root
         mode: "0755"
       notify: Restart node_exporter
+
+    - name: Delete the release archive
+      ansible.builtin.file:
+        path: "/root/{{ node_exporter_archive }}"
+        state: absent
+
+# A check run on a new host never writes the unit, so the service tasks skip there.
+- name: Look for the systemd unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/node_exporter.service
+  register: node_exporter_unit
 
 - name: Install the systemd unit
   ansible.builtin.template:
@@ -54,3 +68,4 @@
     enabled: true
     state: started
     daemon_reload: true
+  when: not ansible_check_mode or node_exporter_unit.stat.exists
