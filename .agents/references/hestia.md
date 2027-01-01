@@ -19,6 +19,66 @@ The private key at `/var/lib/comin/deploy-key` never leaves hestia. To rotate it
 key on hestia and replace the read-only deploy key in Forgejo with the new public key. See the
 [deploy-key steps](../../nix/README.md#enable-updates-from-forgejo).
 
+## Kernel
+
+`boot.kernelPackages` in `nix/hosts/hestia/configuration.nix` pins one longterm kernel series. Do not
+use `linuxPackages_latest`: it moves to a new series as soon as nixpkgs does, before that series has
+fixes. Do not pin a series that is not longterm: nixpkgs removes it soon after its last release, and
+then every comin update fails to build. See the end dates on
+[kernel.org](https://www.kernel.org/category/releases.html). Nixpkgs can also drop a longterm series
+before a NixOS release that would outlive it, so move to the next one before that release.
+
+Hestia has no remote console or power control. To try a new series, boot it once and keep the old
+one as the default. Someone must be able to power cycle hestia by hand. Do not merge or push a change
+to `nix/` on `main`, or push to `testing-hestia`, until the test ends: a comin deploy deletes the
+`kernel-test` profile. Do not use `comin suspend` for this, because comin restores only part of that
+state after a reboot.
+
+"Check the default" below means: `sudo bootctl list` marks the right entry `(default)`, and no
+`LoaderEntryDefault-*` or `LoaderEntryPreferred-*` is in `/sys/firmware/efi/efivars`. Those EFI
+variables override `loader.conf`, and the `d` and `D` keys in the boot menu set them. Clear them with
+`sudo bootctl set-preferred ""` and `sudo bootctl set-default ""` (`--help` does not list
+`set-preferred`). If the default is still wrong, do not reboot.
+
+1. Build the new system on hestia. Wait for comin to finish, because stopping it during a deployment
+   kills the deployment and can leave services down. In `sudo comin status`, the Builder must show
+   the newest `main` commit as `Built`, and the Deployer must show `Deployment succeeded` with the
+   same `Outpath` as the Builder and an `Operation` that is not `test`. An older commit ID in the
+   Deployer is fine, because comin skips a commit that builds the same system. In
+   `sudo comin status --json`, `is_deploying` must be `false` and `generation_to_deploy` must be
+   `null`: only the JSON shows a queued deployment. Then run `sudo systemctl stop comin`, so that it
+   cannot deploy before the reboot. It starts again at boot. Set the new system as its own profile with
+   `sudo nix-env -p /nix/var/nix/profiles/system-profiles/kernel-test --set <new system>`.
+2. Run `sudo /nix/var/nix/profiles/system-profiles/comin/bin/switch-to-configuration boot`. This
+   writes a boot entry for each profile and makes the last system that comin deployed the default.
+   Check the default: it must be the old kernel's entry. Find the new entry in the same list.
+3. Shut down the VM (§ Home Assistant OS) and wait for `STOPPED`.
+4. Check that the new entry still exists in `/boot/loader/entries`. Then run
+   `sudo bootctl set-oneshot <new entry>.conf` and reboot at once. If you cancel the reboot, run
+   `sudo bootctl set-oneshot ""`, `sudo incus start haos` and `sudo systemctl start comin`. If the
+   entry is missing, start the VM again and go back to step 1.
+5. After the boot, check that `uname -r` shows the new kernel, that no `LoaderEntryOneShot-*` is left
+   in `/sys/firmware/efi/efivars`, and that comin is active. Check the default: it must still be the
+   old entry. The next reboot or power cycle then goes back to the old kernel.
+
+If the network does not come up, power cycle hestia by hand.
+
+If the test passes, merge the change while the new kernel runs. Wait until `sudo comin status` shows
+`Deployment succeeded` for that commit, with the same `Outpath` as `readlink /run/booted-system`. If
+the `Outpath` differs, do not reboot: make the old system the default with the command to go back.
+Comin makes it the default, so no second reboot is needed. If the test fails, check that the default
+is the old entry, shut down the VM as in step 3, then reboot.
+
+In both cases, then run `sudo rm /nix/var/nix/profiles/system-profiles/kernel-test*` and the command
+in step 2 to remove the test entry. Check the default: it must be the new kernel's entry after a pass,
+and the old one after a fail.
+
+To go back after the merge, run `sudo <old system>/bin/switch-to-configuration boot` and check that
+the default is the old entry. Shut down the VM as in step 3, reboot, and revert the change. If hestia
+is not reachable, power cycle it, pick the old entry in the boot menu (it shows for 5 seconds) and
+press Enter. Then do the steps above. Do not press `d` or `D`, or use `bootctl set-default <entry>`:
+later comin deploys would not become the default.
+
 ## Network and Incus
 
 `eno1` is the trunk: it carries both tagged networks. `br-lab` uses `eno1.1099` and holds the host

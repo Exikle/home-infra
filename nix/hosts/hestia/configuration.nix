@@ -23,6 +23,7 @@ in
   nixpkgs.hostPlatform = "x86_64-linux";
   system.stateVersion = "26.11";
 
+  boot.kernelPackages = pkgs.linuxPackages_7_3;
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   hardware.enableRedistributableFirmware = true;
