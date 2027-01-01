@@ -203,6 +203,11 @@ jobs:
           "$bin" cache gc --max-age 168h > /dev/null || true
           exit "$fail"
 
+      # A Frostlink rule or badge that reads a metric its store drops gives no error when it is live.
+      - name: Check that Frostlink keeps the metrics its rules and badges read
+        if: contains(steps.prepare.outputs.clusters, 'frostlink')
+        run: python3 scripts/check-frostlink-metrics.py /tmp/head-frostlink.yaml
+
       # A chart can render cleanly and still name an image that was never published. Only a registry
       # that answers "no such tag" fails the job; an outage, a rate limit or a login is a warning.
       # `flate diff images` is not used: it misses most image changes.

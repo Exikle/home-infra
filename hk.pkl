@@ -92,6 +92,12 @@ local linters = new Mapping<String, Step> {
     check = "bash scripts/test-render-flux-ks.sh"
   }
 
+  // CI runs the check itself on the full Frostlink render (ci.md § render).
+  ["frostlink-metrics"] {
+    glob = List("scripts/check-frostlink-metrics.py", "scripts/test-check-frostlink-metrics.py")
+    check = "python3 scripts/test-check-frostlink-metrics.py"
+  }
+
   // --- Agent config -----------------------------------------------------------------------
   ["agent-hooks-generated"] {
     glob = List(".claude/hooks/*", ".opencode/plugins/guard-destructive.js")

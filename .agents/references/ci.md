@@ -186,7 +186,10 @@ on that.
    gets from GitHub attestations. About one render in 200 finds no objects, prints nothing and still
    exits 0 (flate 0.8.3). So an empty render is tried three times, then fails the job. It ends with
    `flate cache gc --max-age 168h`, so the cache does not grow without end.
-5. On a pull request, the merge base is rendered too, and `docker manifest inspect` looks up each
+5. When Frostlink is picked, `scripts/check-frostlink-metrics.py` reads its render. It fails when a rule or
+   badge reads a metric that the Frostlink store drops (`observability.md` § Private write path from
+   Frostlink).
+6. On a pull request, the merge base is rendered too, and `docker manifest inspect` looks up each
    image that only the head has, in any field, argument or env value. An image that the registry says
    does not exist fails the job. The 1Password Connect chart 2.4.4 merged twice (#3845, #3857) with
    images that were never on ghcr.io, and the render passed both times. These are only warnings, so a

@@ -238,6 +238,17 @@ through the towonel tunnel (edge port 15002).
   makes `vmagent` use a heavier format (about 2.7 times the traffic) until its pod restarts.
   Keep `queues` set on the local target too: if only one target sets it, the operator writes `0` for
   the other, and `vmagent` then uses one queue.
+- The Frostlink store keeps the metrics that the Frostlink rules and badges read, a few whole
+  families such as `kopiur_*`, and the alert state that `vmalert` writes. It drops the rest. The list
+  is `inlineUrlRelabelConfig` in
+  `kube/clusters/frostlink/apps/observability/victoria/agent/kustomization.yaml`. Artemis still gets
+  every metric, and keeps it for 14 days. A missing metric gives no error on the cluster: most alerts
+  then never fire, and an `absent()` alert always fires. So the `render` workflow runs
+  `scripts/check-frostlink-metrics.py`, which fails when a rule or badge reads a metric that is not on the
+  list. It does not see rules that are made only on the live cluster.
+  A change to the list, or its revert, restarts only `vmagent`. Suspend `vm-agent` first, and do steps 2
+  and 3 of § Memory and the dropped apiserver histograms. Leave `vm-single` running. `land` resumes
+  `vm-agent`. By hand, do step 5 there for `vm-agent` alone.
 - The Frostlink `fluent-bit` sends pod logs with the same `artemis-ingest` Secret, which the `vm-agent`
   Kustomization makes. It has no byte limit. At most 4 connections and a 0.25 CPU limit slow its
   catch-up after an outage. It buffers up to 1 GB on the node, then drops the oldest logs.
@@ -333,7 +344,9 @@ chart. When the spec needs an update, look there.
 All three relabel to `job="kubelet"`. The `VMNodeScrape` object names are not job names. So
 `{job="kubelet-cadvisor"}` matches nothing, and the scrape looks broken. Query
 `container_memory_working_set_bytes{job="kubelet"}`. To make sure that the scrape is alive, run
-`count(container_memory_working_set_bytes)`.
+`count(container_memory_working_set_bytes)`. The Frostlink store drops this metric, so for Frostlink run
+the query in Grafana on `prometheus-frostlink`. If the link to Artemis is down, look at the kubelet
+targets on the `/targets` page of the Frostlink `vmagent` (port 8429).
 
 RBAC needs nothing. The operator already grants `nodes/metrics` to the VMAgent ServiceAccount.
 
