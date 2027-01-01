@@ -102,6 +102,7 @@ IP for about 3 hours. To lift such a ban, run `cscli decisions delete --ip <ip>`
     - `https://registry.frostlink.dev/v2/` (401 JSON).
     - `https://matrix.frostlink.dev/_matrix/client/versions`.
     - `https://hub.frostlink.dev/v1/readyz`.
-3. Request `https://git.dcunha.io/` through Frostlink twice. With a `Chrome/120.0.0.0` user agent you must
-   get the short 403 text. With a current browser user agent you must get the challenge page.
+3. Request `https://git.dcunha.io/` through Frostlink twice, each time with a full browser user agent. The
+   rule does not match `Chrome/120.0.0.0` on its own. A full agent with `Chrome/120.0.0.0` must get the
+   short 403 text. One with a current version must get the challenge page.
 4. Run `cscli bouncers list` on the LAPI. It shows when the `ENVOY` bouncer last pulled.
