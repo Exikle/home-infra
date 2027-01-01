@@ -1,0 +1,14 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: [".forgejo/workflows/render.yaml"],
+      matchStrings: [
+        "FLUX_SCHEMA_VERSION: (?<currentValue>v[^\\s]+)\\s+FLUX_SCHEMA_SHA256: (?<currentDigest>[a-f0-9]{64})",
+      ],
+      datasourceTemplate: "github-release-attachments",
+      depNameTemplate: "fluxcd/flux-schema",
+    },
+  ],
+}

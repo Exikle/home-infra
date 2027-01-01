@@ -97,6 +97,10 @@ local linters = new Mapping<String, Step> {
     glob = List("scripts/check-frostlink-metrics.py", "scripts/test-check-frostlink-metrics.py")
     check = "python3 scripts/test-check-frostlink-metrics.py"
   }
+  ["schema-report"] {
+    glob = List("scripts/check-schema-report.py", "scripts/test-check-schema-report.py")
+    check = "python3 scripts/test-check-schema-report.py"
+  }
 
   // --- Agent config -----------------------------------------------------------------------
   ["agent-hooks-generated"] {

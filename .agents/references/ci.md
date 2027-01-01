@@ -163,7 +163,8 @@ on that.
 
 1. The first step picks the clusters. A change under `kube/base/` or `kube/components/` reaches
    both. So does a change to `.mise/config.toml`: its mise-config pin sets the flate version, and a
-   new flate must render both clusters before it merges. A change under
+   new flate must render both clusters before it merges. `render.yaml` itself, which pins
+   flux-schema, and `scripts/check-schema-report.py` also reach both. A change under
    `kube/clusters/<cluster>/apps/` or `components/` reaches only that one. A manual run, a push with
    no previous commit, or a file list it cannot read renders both. For a pull request, it reads the
    file list of the PR from the API. The `pull_request.base.sha` of the event is `main` at the time
@@ -175,21 +176,34 @@ on that.
 2. On a Renovate PR that touches the Frostlink Talos or Kubernetes pins, it checks that the release
    exists (factory.talos.dev, the kubelet and kube-proxy images). Frostlink is one node, so a bump
    to a version that is not out yet must not merge.
-3. `actions/cache` restores the flate binary and its chart cache (`FLATE_CACHE_DIR`). The key is the
-   flate version, the picked clusters and the chart hash. A miss falls back to the closest older
+3. `actions/cache` restores the flate binary, the flux-schema archive and the chart cache
+   (`FLATE_CACHE_DIR`). The key is both tool versions, the picked clusters and the chart hash. A miss falls back to the closest older
    key, so a single chart bump pulls only that chart.
 4. It runs `flate build all --path kube/clusters/<cluster>` for each picked cluster, one after the
    other, with `FLATE_ALLOW_MISSING_KINDS=Secret` (a Secret that 1Password creates exists only
-   live) and `FLATE_DISABLE_CHART_DIGEST_TRACKING=true` (an exact chart version stays cached). If
+   live) and `FLATE_DISABLE_CHART_DIGEST_TRACKING=true` (an exact chart version stays cached).
+   `FLATE_API_VERSIONS` names the HTTPRoute and APIService versions that the clusters serve, because
+   charts otherwise render old ones that have no schema. If
    the binary was not in the cache, it downloads the release and checks its sigstore bundle with
    `cosign verify-blob` against the flate release workflow identity, the same trust that mise
    gets from GitHub attestations. About one render in 200 finds no objects, prints nothing and still
    exits 0 (flate 0.8.3). So an empty render is tried three times, then fails the job. It ends with
    `flate cache gc --max-age 168h`, so the cache does not grow without end.
-5. When Frostlink is picked, `scripts/check-frostlink-metrics.py` reads its render. It fails when a rule or
+5. `flux-schema` checks each render against the published Kubernetes and CRD schemas
+   (`schemas.fluxoperator.dev`). A wrong type or an unknown field fails the job. The step first turns
+   a plain number such as `cpu: 1` into a string, because the API server accepts a number but the
+   published schemas do not. It does this only for container requests and limits, `resourceFieldRef`
+   divisors in `env`, `emptyDir` size limits and HPA targets. Quote any other quantity, such as the
+   storage size of a PVC. `scripts/check-schema-report.py` reads the report. A kind
+   with no published schema is not checked, and the log lists each one. But if a Kubernetes or Flux
+   kind has no schema, or a schema cannot be read, the job fails. If GitHub or the catalogue is down,
+   the job only warns. If the check runs out of time while the catalogue still answers, the job
+   fails. The version and its hash are pinned in `render.yaml`, and
+   `.renovate/apps/flux-schema.json5` bumps them together.
+6. When Frostlink is picked, `scripts/check-frostlink-metrics.py` reads its render. It fails when a rule or
    badge reads a metric that the Frostlink store drops (`observability.md` § Private write path from
    Frostlink).
-6. On a pull request, the merge base is rendered too, and `docker manifest inspect` looks up each
+7. On a pull request, the merge base is rendered too, and `docker manifest inspect` looks up each
    image that only the head has, in any field, argument or env value. An image that the registry says
    does not exist fails the job. The 1Password Connect chart 2.4.4 merged twice (#3845, #3857) with
    images that were never on ghcr.io, and the render passed both times. These are only warnings, so a
@@ -366,8 +380,8 @@ original test harness.
   than ~15s of real work in parallel.
 - Put tools into the job image. Do not install them at run time. `ci-toolbox` carries git, jq, yq,
   python3, curl, flux, cosign, docker and buildx. `apk add` costs ~5s a job, and a download from
-  GitHub can fail. The one exception is flate in `render` (§ `render`): it is cached, so it
-  downloads only after a flate bump.
+  GitHub can fail. The only exceptions are flate and flux-schema in `render` (§ `render`): they
+  are cached, so each downloads only when the cache does not hold the pinned version.
 - Shared logic for small jobs lives in `ci-toolbox` (`run: ci <command>`). You can test it locally
   with `podman run … ci <command> --dry-run`.
 - The vulnerability scan is one job for every app. The grype database is a download of ~4 minutes,
