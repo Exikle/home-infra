@@ -194,6 +194,21 @@ sidecar uses the controller image. So a manual `rollout restart` of the gateways
 extra second generation. The real length of the window with mixed versions is the first pull of a
 new Envoy image (~55s per node).
 
+### Keep `connectionIdleTimeout` below the idle timeout of the apps
+
+`BackendTrafficPolicy/envoy` and `/edge` set `connectionIdleTimeout: 50s`. The default of Envoy is 1
+hour, but many apps close an idle connection after 60, 120 or 180 seconds. When the next request
+arrived at that same moment, Envoy sent it on a connection that the app was closing and answered 503
+with `upstream_reset_before_response_started{connection_termination}`. Gatus checks run at fixed
+intervals, so they hit that moment about 200 times a day. The retry trigger `reset-before-request`
+does not help, because Envoy already sent the request.
+
+- An idle connection has no active request, so this does not cut websockets, streams or long
+  downloads.
+- An app that closes sooner than 50 seconds can still cause this error. `printbuddy` closes after 5.
+- A route policy without `mergeType` (`garage`) does not inherit the value.
+- `pve`, `unifi` and `incus` keep the 3600s that their own route policy sets.
+
 ### `envoy.enabled: false` does not disable Envoy
 
 This Cilium Helm value picks between Envoy embedded in the agent and a standalone DaemonSet. It does
