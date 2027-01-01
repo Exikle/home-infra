@@ -626,6 +626,10 @@ sends only that exact path to chaski, where the `truenas` route has its own mess
 Slack service cannot send a token, so the path is open on the LAN, like the Alertmanager POST.
 TrueNAS does not retry, so an alert that starts while Artemis is down is not sent.
 
+Alert text is cut to 200 characters and then HTML-escaped, so that `<root@pantheon>` is not lost as a
+tag. Escaping makes it longer. The `critical`, `warning` and `info` routes set `overflow: split`, so a
+message over Pushover's 1024 characters arrives as several numbered messages.
+
 ### Why the hermes branch is shaped the way it is
 
 The hermes cron skills are LLM jobs. Today only `cluster-health` runs. The template still maps the

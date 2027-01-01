@@ -40,7 +40,7 @@ spec:
         alert-body: |-
           {{- range .payload.alerts }}
           <b>{{ .labels.alertname }}</b>{{ if .labels.namespace }} <small>({{ .labels.namespace }})</small>{{ end }}
-          {{ coalesce .annotations.description .annotations.summary .annotations.message "No description available" | trunc 200 }}
+          {{ coalesce .annotations.description .annotations.summary .annotations.message "No description available" | trunc 200 | html }}
           {{ end -}}
         arr-title: '{{ if .payload.series }}{{ .payload.series.title }}{{ else }}{{ .payload.movie.title }}{{ if .payload.movie.year }} ({{ .payload.movie.year }}){{ end }}{{ end }} — {{ if eq .payload.eventType "ManualInteractionRequired" }}Manual Interaction Required{{ else if .payload.isUpgrade }}Upgraded{{ else }}Downloaded{{ end }}'
         arr-body: |-
@@ -110,6 +110,7 @@ spec:
           message: '{{ template "route-message" . }}'
           params:
             format: html
+            overflow: split
             priority: high
             sound: alien
             url: '{{ template "route-url" . }}'
@@ -120,6 +121,7 @@ spec:
           message: '{{ template "route-message" . }}'
           params:
             format: html
+            overflow: split
             priority: normal
             sound: gamelan
             url: '{{ template "route-url" . }}'
@@ -130,6 +132,7 @@ spec:
           message: '{{ template "route-message" . }}'
           params:
             format: html
+            overflow: split
             priority: low
             sound: pushover
             url: '{{ template "route-url" . }}'
