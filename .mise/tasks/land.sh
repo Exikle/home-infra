@@ -110,7 +110,7 @@ find_overlap() {
     for t in "${targets[@]}"; do
         c="${t%%:*}"; nsks="${t#*:}"
         shared+="|${nsks%/*}"
-        patterns+=("kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml" "kube/apps/flux-system/flux-instance/$c/")
+        patterns+=("kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml" "kube/apps/flux-system/flux-instance/$c/" kube/apps/flux-system/flux-instance/base/helmrelease.yaml)
         if [[ "$nsks" == flux-system/flux-system || "$nsks" == flux-system/base ]]; then
             patterns+=("kube/clusters/$c/apps/")
             other=artemis; [[ "$c" != artemis ]] || other=frostlink
@@ -140,6 +140,16 @@ find_overlap() {
 seen="$(git_main rev-parse origin/main)"
 base="$(git_main merge-base "$usage_branch" origin/main)"
 
+find_overlap "$base" "$seen"
+if [[ -n "$overlap" && "${usage_force:-}" != "true" ]]; then
+    printf '%s\n' "$overlap"
+    mise run //:log fatal "main moved under your test, re-test (or use --force)" branch "$usage_branch"
+fi
+if [[ "$base" != "$seen" && -z "${usage_pr:-}" ]]; then
+    mise run //:log info "Rebasing onto origin/main" branch "$usage_branch"
+    git -C "$dir" rebase "$seen" || { git -C "$dir" rebase --abort; mise run //:log fatal "Rebase failed, resolve it by hand" branch "$usage_branch"; }
+fi
+
 # Flux or Helm deletes an object that leaves its owner, also after a rename or a move. Helm also installs a release again when its chart name, release name or namespace changes. So each one that holds data or makes other objects must be named.
 listed() (
     tree="$(mktemp -d)" || return 1
@@ -167,9 +177,12 @@ listed() (
 )
 removes=()
 eval "removes=(${usage_remove:-})"
-# The tree that lands also holds what main got since the branch started.
-lands="$(git_main merge-tree --write-tree "$seen" "$usage_branch")" \
-    || mise run //:log fatal "The branch does not merge with origin/main, nothing was pushed" branch "$usage_branch"
+# A direct push lands the rebased branch. A squash merge lands the branch together with what main got since it started.
+lands="$usage_branch"
+if [[ -n "${usage_pr:-}" ]]; then
+    lands="$(git_main merge-tree --write-tree "$seen" "$usage_branch")" \
+        || mise run //:log fatal "The branch does not merge with origin/main, nothing was merged" branch "$usage_branch"
+fi
 if ! was="$(listed "$seen")" || ! now="$(listed "$lands")"; then
     mise run //:log fatal "Could not list the objects, nothing was pushed" branch "$usage_branch"
 fi
@@ -180,15 +193,6 @@ while read -r object; do [[ -z "$object" || -n "${kept["$object"]:-}" ]] || gone
 if (( ${#gone[@]} )); then
     printf '%s\n' "${gone[@]}"
     mise run //:log fatal "The branch removes or renames these, moves them to another owner, or makes Helm install them again, and Flux or Helm can then delete them with their objects and data. Read app-structure.md, Remove an app and Rename or move an app. Then pass --remove for each" branch "$usage_branch"
-fi
-find_overlap "$base" "$seen"
-if [[ -n "$overlap" && "${usage_force:-}" != "true" ]]; then
-    printf '%s\n' "$overlap"
-    mise run //:log fatal "main moved under your test, re-test (or use --force)" branch "$usage_branch"
-fi
-if [[ "$base" != "$seen" && -z "${usage_pr:-}" ]]; then
-    mise run //:log info "Rebasing onto origin/main" branch "$usage_branch"
-    git -C "$dir" rebase origin/main || { git -C "$dir" rebase --abort; mise run //:log fatal "Rebase failed, resolve it by hand" branch "$usage_branch"; }
 fi
 
 if [[ -n "${usage_pr:-}" ]]; then

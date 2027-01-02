@@ -329,7 +329,8 @@ object with `--remove`, but a merge by hand gives no warning. Get the user's go-
 To rename only the folder, keep the Kustomization names. No object changes its owner, so one commit is enough:
 
 1. Rename the folder. In its `ks.yaml`, change each `spec.path` and `spec.sourceRef.name`, because the
-   artifact has the name of the folder. Change the path in the list of each cluster that runs the app.
+   artifact has the name of the folder. In the list of each cluster that runs the app, change each path of
+   the app under `resources:` and `patches:`. Then run `rg '<old folder>' .renovate .agents`, and change each path there.
 2. Land it with `base`, as in § Remove an app, steps 5 to 7. If `land` asks for a `--remove`, something
    else changed too, so stop.
 3. Check that the new artifact exists and that the Kustomization is Ready on it:

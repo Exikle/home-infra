@@ -92,8 +92,9 @@ def walk(menu: Path, found: list) -> None:
             errors.append(f"{name(menu)}: entry does not exist: {entry}")
         else:
             found.append((menu, target))
-            if target.is_relative_to(APPS) and len(target.relative_to(APPS).parts) > 2 and target.name != "ks.yaml":
-                errors.append(f"{name(menu)}: lists {entry}; list the ks.yaml of an app instead")
+            loose = target.parent.parent == APPS or target.parent == menu.parent and menu.parent.name == "flux"
+            if not loose and not (target.is_relative_to(APPS) and target.name == "ks.yaml"):
+                errors.append(f"{name(menu)}: lists {entry}; list the ks.yaml of an app, or a file in kube/apps/<ns>/, instead")
             if target.is_relative_to(APPS) and not menu.parent.name == doc.get("namespace") == target.relative_to(APPS).parts[0]:
                 errors.append(f"{name(menu)}: lists {entry}, which belongs to the list of another namespace")
 
@@ -138,8 +139,8 @@ def patches(menu: Path) -> list:
         if not file.is_file():
             errors.append(f"{name(menu)}: patch does not exist: {patch['path']}")
             continue
-        if file.is_relative_to(APPS) and not file.name.startswith("ks-patch"):
-            errors.append(f"{name(file)}: name it ks-patch*.yaml, because land finds it by that name")
+        if file != menu and not re.fullmatch(rf"kube/apps/[^/]+/[^/]+/{menu.relative_to(KUBE / 'clusters').parts[0]}/ks-patch[^/]*\.yaml", name(file)):
+            errors.append(f"{name(menu)}: patch {patch['path']} must be kube/apps/<ns>/<app>/<cluster>/ks-patch*.yaml, because land finds it there")
         out.append((file, patch.get("target") or {}, file.read_text() if "path" in patch else str(patch["patch"])))
     return out
 
@@ -239,6 +240,9 @@ def check_cluster(cluster: str, read: set) -> set:
         hits = [path for (_, ks), (_, path) in names.items() if ks == target.get("name")]
         if target.get("name") and len(hits) != 1:
             errors.append(f"{name(file)}: a patch targets {target['name']}, which {cluster} lists {len(hits)} times")
+        owners = {APPS.joinpath(*owner.relative_to(APPS).parts[:2]) / cluster for (_, ks), (owner, _) in names.items() if ks == target.get("name") and owner.is_relative_to(APPS)}
+        if file != source and owners and file.parent not in owners:
+            errors.append(f"{name(file)}: a patch targets {target['name']}, so it belongs in the {cluster}/ folder of that app, where land finds it")
         for ref in refs:
             real = [join(path, ref) for path in hits if path]
             if not real or not all(p.is_relative_to(COMPONENTS) and (p / "kustomization.yaml").is_file() for p in real):
@@ -361,7 +365,8 @@ def check_manifests() -> None:
             errors.append(f"{name(file)}: ${{{key}}} has no default; a component may leave only APP and the cluster variables without one")
     for app in sorted(p for p in APPS.glob("*/*") if p.is_dir()):
         flux = "".join(p.read_text() for p in sorted(app.glob("**/ks*.yaml")))
-        for file in sorted(app.glob("**/*.yaml")) if re.search(r"^  prune: false$", flux, re.M) else []:
+        made = {join(menu.parent, str(entry)) for menu in app.glob("**/kustomization.yaml") for entry in (load(menu) or [{}])[0].get("resources") or []}
+        for file in sorted(p for p in made if p.is_file()) if re.search(r"^  prune: false$", flux, re.M) else []:
             for doc in load(file):
                 if isinstance(doc, dict) and doc.get("kind") == "HelmRelease" and (doc["metadata"].get("annotations") or {}).get("kustomize.toolkit.fluxcd.io/prune") != "disabled":
                     errors.append(f"{name(file)}: HelmRelease {doc['metadata']['name']}: the app has prune: false, so this needs the annotation kustomize.toolkit.fluxcd.io/prune: disabled")
