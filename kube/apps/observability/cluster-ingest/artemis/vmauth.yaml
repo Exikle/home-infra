@@ -8,7 +8,7 @@ spec:
   image:
     repository: docker.io/victoriametrics/vmauth
     tag: v1.159.0@sha256:67f64c6321c1703cb9c0f80e65c5ba337ff620c2b995c9feb3ccf75281ae3666
-  configReloaderImage: docker.io/victoriametrics/operator:config-reloader-v0.76.0@sha256:9cd445beaa43c3e6481918562c0aaa4e81c0afc9e10e2895f120b553b3079381
+  configReloaderImage: docker.io/victoriametrics/operator:config-reloader-v0.76.1@sha256:aafef2ace718e78867fe8a080de065d263de35c910e3134594ae415e20dc7217
   secrets:
     - cluster-ingest-tls
   extraArgs:
