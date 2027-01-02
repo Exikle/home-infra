@@ -183,7 +183,7 @@ on that.
    (`FLATE_CACHE_DIR`). The key is both tool versions, the picked clusters and the chart hash. A miss falls back to the closest older
    key, so a single chart bump pulls only that chart.
 4. It runs `scripts/check-root-lists.sh`. `apps/kustomization.yaml` of each cluster must list every
-   namespace folder, and `flux/kustomization.yaml` only `../apps`. Flux skips a folder that is not
+   namespace folder, and `flux/kustomization.yaml` only `../apps`. The FluxInstance must start at `flux/`. Flux skips a folder that is not
    listed, with no error. Then it runs `flate build all --path kube/clusters/<cluster>` for each picked cluster, one after the
    other, with `FLATE_ALLOW_MISSING_KINDS=Secret` (a Secret that 1Password creates exists only
    live) and `FLATE_DISABLE_CHART_DIGEST_TRACKING=true` (an exact chart version stays cached).

@@ -1,4 +1,4 @@
 instance:
   sync:
     url: "oci://registry.dcunha.io/exikle/artemis"
-    path: "kube/clusters/artemis/apps"
+    path: "kube/clusters/artemis/flux"

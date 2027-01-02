@@ -33,7 +33,7 @@ metadata:
   name: flux-system
   namespace: flux-system
 spec:
-  path: $cluster_path/apps
+  path: $cluster_path/flux
   prune: true
   sourceRef:
     kind: OCIRepository

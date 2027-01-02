@@ -497,6 +497,10 @@ class RootListTests(unittest.TestCase):
                 (flux, "  - ../apps\n", "", "kustomization.yaml must hold exactly"),
                 (flux, "  - ../apps\n", "  - ../apps\n  - ../../../base\n", "kustomization.yaml must hold exactly"),
                 (flux, "resources:\n", "namespace: default\nresources:\n", "kustomization.yaml must hold exactly"),
+                ("artemis/apps/flux-system/flux-instance/app/values.yaml", "artemis/flux", "frostlink/flux", "sync.path must be"),
+                ("frostlink/apps/flux-system/flux-instance/app/values.yaml", "frostlink/flux", "frostlink/apps", "sync.path must be"),
+                ("artemis/apps/flux-system/flux-instance/app/values.yaml", '"kube/clusters/artemis/flux"', "kube/clusters/artemis/flux", ""),
+                ("artemis/apps/flux-system/flux-instance/app/values.yaml", '    path: "kube', '    path: kube/clusters/artemis/apps\n  other:\n    path: "kube', "sync.path must be"),
                 ("artemis/apps/loose.yaml", None, "kind: ConfigMap\n", "loose.yaml: nothing lists this"),
                 ("artemis/flux/loose.yaml", None, "kind: ConfigMap\n", "loose.yaml: nothing lists this"),
             ):

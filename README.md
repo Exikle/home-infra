@@ -61,7 +61,7 @@ applies a flake from Git) runs on the host and pulls that flake from `main`.
     ├── 📁 artemis
     │   ├── 📁 apps        # Flux-managed applications, one directory per namespace
     │   ├── 📁 components  # Kustomize components only Artemis uses
-    │   ├── 📁 flux        # Lists apps. Flux starts here after the next step; today it starts in apps
+    │   ├── 📁 flux        # Where Flux starts: it lists apps
     │   ├── 📁 talos
     │   │   ├── 📁 nodes       # Per-node machine config as Jinja2 templates
     │   │   └── 📁 schematics  # Image schematics: extensions and kernel args per node type

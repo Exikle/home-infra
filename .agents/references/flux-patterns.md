@@ -195,7 +195,7 @@ mise run //kube/clusters/artemis:sync-flux ks <name>
 
 The FluxInstance (`kube/base/flux-system/flux-instance/app/helmrelease.yaml`, shared by both
 clusters) patches the root `flux-system` Kustomization. The root syncs
-`./kube/clusters/<cluster>/apps` directly. The patch is a `patches:` block that targets
+`./kube/clusters/<cluster>/flux`, which lists `../apps`. The patch is a `patches:` block that targets
 `kustomize.toolkit.fluxcd.io/Kustomization` with `metadata.name: _`. That target matches every
 child `ks.yaml` in the repo. The patch sets `deletionPolicy`, `retryInterval`, and a nested
 `spec.patches`. The nested `spec.patches` applies the HelmRelease install, upgrade, and rollback
