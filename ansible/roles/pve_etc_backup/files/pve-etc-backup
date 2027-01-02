@@ -1,16 +1,29 @@
 #!/bin/bash
 set -euo pipefail
+umask 077
 dest=/bulkpool/backups/host-etc
+partial=$dest/.etc.partial
+findmnt -rn -M /bulkpool/backups -S bulkpool/backups -t zfs >/dev/null || { echo "ZFS dataset bulkpool/backups is not mounted at /bulkpool/backups" >&2; exit 1; }
+exec 9>/run/lock/pve-etc-backup.lock
+flock -w 600 9 || { echo "another pve-etc-backup run is still active" >&2; exit 1; }
+rm -f "$partial"
 ts=$(date +%Y%m%d-%H%M)
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-# pmxcfs is FUSE: copy it out first so tar sees plain files, then tar /etc and the copy together.
-cp -a /etc/pve "$tmp/pve"
+trap 'rm -rf "$tmp" "$partial"' EXIT
+# Archive a copy, so that files cannot change under tar. cp fails if a file disappears, so try again.
+for try in 1 2 3; do
+  rm -rf "${tmp:?}/etc"
+  cp -a /etc "$tmp/etc" && break
+  [ "$try" -lt 3 ] || exit 1
+  sleep 5
+done
+cp -a "$tmp/etc/pve" "$tmp/pve"
 qm list > "$tmp/qm-list.txt"; pct list > "$tmp/pct-list.txt"
 pvesh get /cluster/resources --output-format json > "$tmp/cluster-resources.json"
 zpool status > "$tmp/zpool-status.txt"; zfs list -t all > "$tmp/zfs-list.txt"
 lsblk -o NAME,SIZE,MODEL,SERIAL,WWN,MOUNTPOINT > "$tmp/lsblk.txt"
-tar --warning=no-file-changed -czf "$dest/etc-$ts.tar.gz" -C / etc -C "$tmp" pve qm-list.txt pct-list.txt cluster-resources.json zpool-status.txt zfs-list.txt lsblk.txt
-chmod 0600 "$dest/etc-$ts.tar.gz"
+tar -czf "$tmp/etc.tar.gz" -C "$tmp" etc pve qm-list.txt pct-list.txt cluster-resources.json zpool-status.txt zfs-list.txt lsblk.txt
+cp "$tmp/etc.tar.gz" "$partial"
+mv "$partial" "$dest/etc-$ts.tar.gz"
 # shellcheck disable=SC2012
 ls -1t "$dest"/etc-*.tar.gz | tail -n +31 | xargs -r rm -f
