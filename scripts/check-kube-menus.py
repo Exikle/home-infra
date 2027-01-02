@@ -84,7 +84,7 @@ def walk(menu: Path, found: list) -> None:
             errors.append(f"{name(menu)}: component {entry} is not a folder in kube/components/")
     for entry in doc.get("resources") or []:
         target = join(menu.parent, str(entry))
-        if target.is_dir() and not (menu.parent.name == "apps" and target.parent == menu.parent):
+        if target.is_dir() and not (menu.parent in KUBE.glob("clusters/*/apps") and target.parent == menu.parent):
             errors.append(f"{name(menu)}: lists the folder {entry}; list the ks.yaml of an app instead")
         elif target.is_dir():
             walk(target / "kustomization.yaml", found)

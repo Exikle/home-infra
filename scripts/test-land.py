@@ -938,6 +938,10 @@ class LayoutTests(unittest.TestCase):
         self.rejects("needs target.name", (lists, (target, "")))
         self.rejects("needs target.name", (lists, (target, target.replace("      name: vm-single\n", ""))))
         self.rejects("write the patch ./a.yaml inline", ("components/cluster-vars/a.yaml", "kind: Kustomization\n"), ("components/cluster-vars/kustomization.yaml", ("patches:\n", "patches:\n  - path: ./a.yaml\n")))
+        self.rejects("lists the folder ./b;", ("clusters/frostlink/apps/kustomization.yaml", ("resources:\n", "resources:\n  - ./apps\n")),
+                     ("clusters/frostlink/apps/apps/kustomization.yaml", "resources: [./b]\n"), ("clusters/frostlink/apps/apps/b/kustomization.yaml", "resources: []\n"))
+        self.rejects("lists the folder ../flux;", ("clusters/frostlink/apps/kustomization.yaml", ("resources:\n", "resources:\n  - ../flux\n")))
+        self.rejects("lists the folder ./sub;", (menu, ("resources:\n", "resources:\n  - ./sub\n")), ("clusters/frostlink/apps/kube-system/sub/kustomization.yaml", "resources: []\n"))
         for folder in ("../media", "../../../artemis/apps/media"):
             self.rejects(f"lists the folder {folder};", (menu, ("resources:\n", f"resources:\n  - {folder}\n")))
         self.rejects("bootstrap/a.yaml; list the ks.yaml", ("clusters/frostlink/bootstrap/a.yaml", "kind: ConfigMap\n"), (f"{self.LINK}/kustomization.yaml", ("resources:\n", "resources:\n  - ../bootstrap/a.yaml\n")))

@@ -104,7 +104,7 @@ With the owner supervising, in this order. The pods keep their network policies 
 5. Wait until no pod of `t3-artemis`, `t3-artemis-tailnet` or `t3-artemis-models` is left in `cortex`.
 6. To purge, first check that kopiur has seen the pause. This must print `true`:
    `kubectl get snapshotschedule t3-artemis -n cortex --context artemis -o json | jq '.spec.schedule.suspend == true and .status.observedGeneration == .metadata.generation'`.
-   Then wait until no `Snapshot` of `t3-artemis` has the phase `Pending` or `Running`. Delete the `Snapshot` objects in batches of 10 or fewer (`kopiur.md`), and check that none is left.
+   Then wait until each `Snapshot` of `t3-artemis` has the phase `Succeeded`, `Failed`, `Unchanged` or `Discovered`. One with no phase is not finished. Delete the `Snapshot` objects in batches of 10 or fewer (`kopiur.md`), and check that none is left.
 7. Remove the app `t3-artemis` as in `app-structure.md` § Remove an app. In the same commit, remove only the `agentgateway-t3-artemis` Kustomization from `agentgateway/ks.yaml`, and the folder `agentgateway/artemis/t3-artemis/`. Keep the rest of `agentgateway` and its list entry, because the shared MCP and model gateways use them. This removes the policies. Then delete the PVC `state-t3-artemis-tailnet-0`.
 
 Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
