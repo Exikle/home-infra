@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test the PR mode, the moved-main check, the rule it relies on, the signature check and the post-push resume block offline with `python3 scripts/test-land.py`.
+"""Test the PR mode, the moved-main check, the rule it relies on, the signature check, the post-push resume block and the clusters that oci-push picks offline with `python3 scripts/test-land.py`.
 
 The first run in a new checkout downloads the packages of hooks/python."""
 
@@ -10,6 +10,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import textwrap
 import tomllib
 import unittest
 
@@ -547,6 +548,73 @@ class LandArtifactTests(unittest.TestCase):
                 result = subprocess.run(["bash", "-euo", "pipefail", "-c", script], cwd=tmp, env=env, capture_output=True, text=True, timeout=10)
                 self.assertEqual(result.stdout.split(), waits.split(), result.stderr)
                 self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class PublishedClustersTests(unittest.TestCase):
+    def test_picks_the_clusters_that_changed(self):
+        workflow = (MISE.parent / ".forgejo/workflows/oci-push.yaml").read_text()
+        start = workflow.index("          set -euo pipefail\n")
+        step = textwrap.dedent(workflow[start:workflow.index("\n\n", start)])
+        both, artemis, frostlink, none = "artemis=true\nfrostlink=true\n", "artemis=true\nfrostlink=false\n", "artemis=false\nfrostlink=true\n", "artemis=false\nfrostlink=false\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp, "repo")
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_GLOBAL": "/dev/null"}
+
+            def git(*args):
+                return subprocess.run(["git", "-C", repo, *args], env=env, check=True, capture_output=True, text=True).stdout.strip()
+
+            def commit(path, text):
+                file = repo / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(text)
+                git("add", path)
+                git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t")
+                return git("rev-parse", "HEAD")
+
+            repo.mkdir()
+            git("init", "-q")
+            git("config", "uploadpack.allowAnySHA1InWant", "true")
+            check = "scripts/check-root-lists.sh"
+            start = commit(check, "exit 0\n")
+            only_artemis = commit("kube/clusters/artemis/apps/a", "1")
+            only_frostlink = commit("kube/clusters/frostlink/flux/a", "1")
+            shared = commit("kube/base/a", "1")
+            docs = commit("README.md", "1")
+            broken = commit(check, "exit 1\n")
+            repaired = commit(check, "exit 0\n")
+            component = commit("kube/components/b", "1")
+            cluster_component = commit("kube/clusters/artemis/components/b", "1")
+            for name, event, before, sha, code, want in (
+                ("artemis", "push", start, only_artemis, 0, artemis),
+                ("frostlink", "push", only_artemis, only_frostlink, 0, frostlink),
+                ("two pushed commits", "push", start, only_frostlink, 0, both),
+                ("shared", "push", only_frostlink, shared, 0, both),
+                ("shared component", "push", repaired, component, 0, both),
+                ("component of one cluster", "push", component, cluster_component, 0, artemis),
+                ("nothing that Flux reads", "push", shared, docs, 0, none),
+                ("first push", "push", "0" * 40, docs, 0, both),
+                ("manual run", "workflow_dispatch", "", docs, 0, both),
+                ("unknown commit before", "push", "1" * 40, docs, 0, both),
+                ("commit before was never published", "push", broken, repaired, 0, both),
+                ("commit fails its own check", "push", docs, broken, 1, ""),
+                ("commit cannot be fetched", "push", docs, "1" * 40, 1, ""),
+            ):
+                with self.subTest(name), tempfile.TemporaryDirectory() as work:
+                    out = Path(work, "out")
+                    out.touch()
+                    result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step], cwd=work, capture_output=True, text=True, timeout=60, env={
+                        **env, "CLONE_URL": f"file://{repo}", "GIT_TOKEN": "x", "EVENT": event, "BEFORE": before, "SHA": sha, "FORGEJO_OUTPUT": str(out)})
+                    self.assertEqual((result.returncode, out.read_text()), (code, want), result.stdout + result.stderr)
+
+            with self.subTest("fetch hangs twice"), tempfile.TemporaryDirectory() as work:
+                calls, out, fake = Path(work, "calls"), Path(work, "out"), Path(work, "bin/timeout")
+                fake.parent.mkdir()
+                fake.write_text('#!/usr/bin/env bash\necho "$1" >> "$CALLS"\n[ "$(wc -l < "$CALLS")" -gt 2 ] || exit 143\nshift\nexec "$@"\n')
+                fake.chmod(0o755)
+                result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step], cwd=work, capture_output=True, text=True, timeout=60, env={
+                    **env, "PATH": f"{fake.parent}:{env['PATH']}", "CALLS": str(calls), "CLONE_URL": f"file://{repo}", "GIT_TOKEN": "x",
+                    "EVENT": "workflow_dispatch", "BEFORE": "", "SHA": docs, "FORGEJO_OUTPUT": str(out)})
+                self.assertEqual((result.returncode, out.read_text(), calls.read_text()), (0, both, "45\n" * 3), result.stdout + result.stderr)
 
 
 class BaseFolderReadTests(unittest.TestCase):

@@ -47,10 +47,21 @@ jobs:
         run: |-
           set -euo pipefail
           git init -q src && cd src
-          # The check reads files that the filtered fetch left out, so every git call needs the token.
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader
           export GIT_CONFIG_VALUE_0="Authorization: token ${GIT_TOKEN}"
-          git fetch -q --depth 1 --filter=blob:none "$CLONE_URL" "$SHA"
+          # Fetch whole commits, so that the checks below need no network. Retry a fetch that hangs.
+          # Git ends a stalled transfer itself. timeout covers a stalled connect, but leaves Git's helper running.
+          # So the output goes to a file, because the helper would hold the log of the step open.
+          export GIT_HTTP_LOW_SPEED_LIMIT=1 GIT_HTTP_LOW_SPEED_TIME=20
+          fetch() {
+            for _ in 1 2 3; do
+              timeout 45 git fetch -q --depth 1 "$CLONE_URL" "$1" > ../fetch.log 2>&1 && return
+              cat ../fetch.log
+            done
+            echo "::error::Could not fetch $1 after 3 attempts"
+            return 1
+          }
+          fetch "$SHA"
           # A PR can merge with checks from before a list changed, so check the commit that ships.
           git show "$SHA:scripts/check-root-lists.sh" > ../check-root-lists.sh
           bash ../check-root-lists.sh "$SHA"
@@ -60,9 +71,8 @@ jobs:
             echo "frostlink=true" >> "$FORGEJO_OUTPUT"
             exit 0
           fi
-          git fetch -q --depth 1 --filter=blob:none "$CLONE_URL" "$BEFORE"
           # A commit that fails its own check was never published, so the repair builds both clusters.
-          if ! git show "$BEFORE:scripts/check-root-lists.sh" > ../check-before.sh ||
+          if ! fetch "$BEFORE" || ! git show "$BEFORE:scripts/check-root-lists.sh" > ../check-before.sh ||
             ! bash ../check-before.sh "$BEFORE" > /dev/null 2>&1; then
             printf 'artemis=true\nfrostlink=true\n' >> "$FORGEJO_OUTPUT"
             exit 0
