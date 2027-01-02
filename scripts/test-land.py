@@ -412,6 +412,10 @@ class LandMovedMainTests(unittest.TestCase):
             (f"artemis:{own}", f"{apps}/flux-system/artifactgenerator.yaml", True),
             (f"artemis:{own}", f"{apps}/flux-system/flux-instance/base/helmrelease.yaml", False),
             (f"artemis:{own}", f"{apps}/flux-system/flux-webhook/base/a.yaml", False),
+            (f"artemis:{own}", f"{apps}/flux-system/flux-instance/artemis/values.yaml", True),
+            (f"artemis:{own}", f"{apps}/flux-system/flux-instance/frostlink/values.yaml", False),
+            ("frostlink:media/second", f"{apps}/media/shared/frostlink/ks-patch-second.yaml", True),
+            ("artemis:media/second", f"{apps}/media/shared/frostlink/ks-patch-second.yaml", False),
             (f"artemis:{own}", "kube/components/alerts/a.yaml", True),
             (f"artemis:{shared}", f"{apps}/media/shared/artemis/app/values.yaml", True),
             (f"artemis:{shared}", f"{apps}/media/shared/frostlink/app/values.yaml", False),
@@ -803,6 +807,26 @@ class LayoutTests(unittest.TestCase):
         for ref in ("../../components/oidc/clients", "../../../../components/gone", "../../../../components/oidc"):
             self.rejects(f"component {ref} is not a folder", (media, (clients, f"  - {ref}\n")))
         self.rejects("components: must not exist", ("clusters/frostlink/components/x/kustomization.yaml", "kind: Component\n"))
+
+    def test_lists_only_list(self):
+        menu = "clusters/frostlink/apps/kube-system/kustomization.yaml"
+        self.rejects("lists the folder ../../../../apps/kube-system/reloader/base", (menu, ("resources:\n", "resources:\n  - ../../../../apps/kube-system/reloader/base\n")))
+        self.rejects("a list holds no configMapGenerator", (menu, ("resources:\n", "configMapGenerator:\n  - name: a\n    literals: [b=c]\nresources:\n")))
+        self.rejects("sourceRef must be the OCIRepository flux-system", (f"{self.LINK}/ks.yaml", ("    kind: OCIRepository\n    name: flux-system\n", "    kind: OCIRepository\n    name: other\n")))
+
+    def test_patched_depends_on(self):
+        apoci = "apps/fediverse/apoci/frostlink/ks-patch.yaml"
+        before = (Path(__file__).resolve().parents[1] / "kube" / apoci).read_text()
+        self.rejects("patch a whole dependsOn entry, not /spec/dependsOn/0/name", (apoci, before + "- op: replace\n  path: /spec/dependsOn/0/name\n  value: gone\n"))
+        self.rejects("dependsOn fediverse/gone, which frostlink does not run", (apoci, before + "- op: add\n  path: /spec/dependsOn/-\n  value:\n    name: gone\n"))
+
+    def test_local_generator_option_wins(self):
+        kust, config = "apps/fediverse/apoci/base/kustomization.yaml", "apps/fediverse/apoci/base/resources/config.yaml"
+        root = Path(__file__).resolve().parents[1] / "kube"
+        opt = "kustomize.toolkit.fluxcd.io/substitute: "
+        self.rejects("nothing sets ${GONE}", (config, (root / config).read_text() + "x: ${GONE}\n"), (kust, (root / kust).read_text().replace(opt + "disabled", opt + "enabled")
+                     .replace("      - apoci.yaml=./resources/config.yaml\n", "      - apoci.yaml=./resources/config.yaml\n    options:\n      annotations:\n        " + opt + "enabled\n")
+                     .replace("generatorOptions:\n", "generatorOptions:\n  annotations:\n    " + opt + "disabled\n")))
 
     def test_cluster_folders(self):
         self.rejects("frostlink lists this app, but it has no frostlink/ folder", (f"{self.RELOADER}/frostlink", None))

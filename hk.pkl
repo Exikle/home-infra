@@ -87,13 +87,13 @@ local linters = new Mapping<String, Step> {
   }
 
   ["render-flux-defaults"] {
-    glob = List("kube/clusters/tasks.toml", "scripts/*render-flux-ks.sh", "kube/components/{cluster-vars,flux-defaults,kopiur/pvc}/*.yaml", "kube/clusters/*/flux/*.yaml", "kube/apps/**/ks.yaml")
+    glob = List("kube/clusters/tasks.toml", "scripts/*render-flux-ks.sh", "kube/components/{cluster-vars,flux-defaults,kopiur/pvc}/*.yaml", "kube/clusters/*/flux/*.yaml", "kube/clusters/*/apps/**/kustomization.yaml", "kube/apps/**/ks.yaml", "kube/apps/**/ks-patch*.yaml")
     check = "bash scripts/test-render-flux-ks.sh"
   }
 
   // The tests build their own repos, so they must not see the Git variables of the commit hook.
   ["land-tests"] {
-    glob = List("scripts/test-land.py", "scripts/check-kube-menus.py", "scripts/check-root-lists.sh", ".mise/tasks/land.sh", ".forgejo/workflows/oci-push.yaml")
+    glob = List("scripts/test-land.py", "scripts/check-kube-menus.py", "scripts/check-root-lists.sh", ".mise/tasks/land.sh", ".forgejo/workflows/oci-push.yaml", "kube/clusters/tasks.toml")
     check = "env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX python3 scripts/test-land.py"
   }
 

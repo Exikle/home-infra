@@ -27,7 +27,7 @@ Where a route is defined: `frostlink.md` § Apps, which wins.
 ### external-dns-cloudflare
 
 The app is shared: `kube/apps/network/cloudflare-dns/`. What differs on Frostlink is in
-`kube/apps/network/cloudflare-dns/`. The Deployment is named
+`kube/apps/network/cloudflare-dns/frostlink/`. The Deployment is named
 `external-dns-cloudflare`. Search for that name when you inspect the cluster. These flags cause
 trouble:
 

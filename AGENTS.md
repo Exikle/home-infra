@@ -92,7 +92,7 @@ The client loads `.agents/instructions/` for you. It does not load `.agents/refe
 - Loaded when you touch a matching path (Claude Code `paths:` rules, symlinked into
   `.claude/rules/`): `instructions/cluster-conventions.md` (`kube/{apps,base,components}/**`,
   `kube/clusters/*/{apps,flux}/**`), `instructions/yaml-conventions.md` (the same folders,
-  `*.yaml` only) and `instructions/frostlink.md` (`kube/clusters/frostlink/{apps,components}/**`,
+  `*.yaml` only) and `instructions/frostlink.md` (the Frostlink folders of apps and lists,
   wins over the other two there). If a manifest convention seems absent, make sure that the rule
   loaded before you assume that the convention changed. opencode has no path scoping and loads
   every instruction file.

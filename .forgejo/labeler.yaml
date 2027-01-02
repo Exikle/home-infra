@@ -20,6 +20,7 @@ area/backup:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/kopiur-system/**/*
+          - kube/clusters/*/apps/kopiur-system/**/*
           - kube/components/kopiur/**/*
           - kube/components/kopiur-deep-verify/**/*
 area/ci:
@@ -29,23 +30,28 @@ area/database:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/cnpg-system/**/*
+          - kube/clusters/*/apps/cnpg-system/**/*
           - kube/apps/database/**/*
+          - kube/clusters/*/apps/database/**/*
           - kube/apps/dragonfly-system/**/*
+          - kube/clusters/*/apps/dragonfly-system/**/*
           - kube/components/postgres/**/*
 area/fediverse:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/fediverse/**/*
+          - kube/clusters/*/apps/fediverse/**/*
 area/flux:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/flux-system/**/*
-          - kube/clusters/artemis/flux/**/*
-          - kube/clusters/frostlink/flux/**/*
+          - kube/clusters/*/apps/flux-system/**/*
+          - kube/clusters/*/flux/**/*
 area/home-automation:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/home-automation/**/*
+          - kube/clusters/*/apps/home-automation/**/*
 area/infra:
   - changed-files:
       - any-glob-to-any-file:
@@ -63,20 +69,25 @@ area/media:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/media/**/*
+          - kube/clusters/*/apps/media/**/*
 area/matrix:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/matrix/**/*
+          - kube/clusters/*/apps/matrix/**/*
 area/network:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/network/**/*
+          - kube/clusters/*/apps/network/**/*
           - kube/apps/towonel/**/*
+          - kube/clusters/*/apps/towonel/**/*
           - kube/apps/kube-system/cilium/**/*
 area/observability:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/observability/**/*
+          - kube/clusters/*/apps/observability/**/*
 area/renovate:
   - changed-files:
       - any-glob-to-any-file:
@@ -86,6 +97,7 @@ area/storage:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/openebs-system/**/*
+          - kube/clusters/*/apps/openebs-system/**/*
 area/talos:
   - changed-files:
       - any-glob-to-any-file:

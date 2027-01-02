@@ -129,8 +129,8 @@ After step 5, run `mise run //:wt:rm <type>/<slug>`.
 ## Step 5. Wait for the artifact, then resume
 
 Wait for the `Push OCI Artifact` run on your commit to go green. It is one workflow with an
-`Artemis` job and a `Frostlink` job. A cluster's job runs when its `apps/`, `components/` or `flux/`
-changed, and both run when something that both clusters read changed (`ci.md`). A skipped job did not
+`Artemis` job and a `Frostlink` job. A cluster's job runs when its `apps/` or `flux/` lists
+or an app's folder for that cluster changed, and both run when something that both clusters read changed (`ci.md`). A skipped job did not
 run. Then run `mise run //kube/clusters/artemis:sync-flux ocirepo flux-system` until the
 artifact carries your commit:
 

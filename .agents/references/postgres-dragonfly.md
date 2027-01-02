@@ -50,7 +50,7 @@ Each further app migration is its own session. Use this doc when you do one.
 Both clusters share one server definition in `kube/apps/database/postgres/base/` (issue
 [#3968](https://git.dcunha.io/Exikle/home-infra/issues/3968)). The Postgres image and the extension images come
 from the `home-operations-minimal-trixie` `ClusterImageCatalog` (§ The image catalog). Each
-cluster's `kube/apps/database/postgres/artemis/cluster/kustomization.yaml` patches in
+cluster's `kube/apps/database/postgres/<cluster>/cluster/kustomization.yaml` patches in
 what differs: size, storage class, `pg_hba`, the server cert and, on Frostlink, the
 pooler. The extensions (pgvector, vchord) are in the base, so both clusters load them. Both clusters are named `postgres-19`.
 

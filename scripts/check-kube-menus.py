@@ -51,6 +51,7 @@ VARS_TARGET = {
     "labelSelector": "home-infra/cluster-vars!=disabled",
 }
 KEEP = re.compile(r"^kind: *[\"']?(Namespace|PersistentVolumeClaim|Cluster|Certificate|CustomResourceDefinition)\b", re.M)
+LIST_KEYS = {"apiVersion", "kind", "namespace", "components", "patches", "resources"}
 CLUSTERS = sorted(p.parent.name for p in KUBE.glob("clusters/*/flux"))
 
 errors: list = []
@@ -75,13 +76,17 @@ def walk(menu: Path, found: list) -> None:
         errors.append(f"{name(menu)}: does not exist, so the cluster cannot build")
         return
     doc = (load(menu) or [{}])[0]
+    for key in sorted(set(doc) - LIST_KEYS):
+        errors.append(f"{name(menu)}: a list holds no {key}")
     for entry in doc.get("components") or []:
         target = join(menu.parent, str(entry))
         if not target.is_relative_to(COMPONENTS) or not (target / "kustomization.yaml").is_file():
             errors.append(f"{name(menu)}: component {entry} is not a folder in kube/components/")
     for entry in doc.get("resources") or []:
         target = join(menu.parent, str(entry))
-        if target.is_dir():
+        if target.is_dir() and not target.is_relative_to(KUBE / "clusters"):
+            errors.append(f"{name(menu)}: lists the folder {entry}; list the ks.yaml of an app instead")
+        elif target.is_dir():
             walk(target / "kustomization.yaml", found)
         elif not target.is_file():
             errors.append(f"{name(menu)}: entry does not exist: {entry}")
@@ -113,8 +118,8 @@ def follow(folder: Path, seen: set) -> None:
         inputs = [str(f).split("=", 1)[-1] for f in [*(made.get("files") or []), *(made.get("envs") or [])]]
         files += inputs
         # Flux fills in nothing in a Secret, because its data is encoded, or in an object that opts out.
-        notes = [(o or {}).get("annotations") or {} for o in (doc.get("generatorOptions"), made.get("options"))]
-        if made in (doc.get("secretGenerator") or []) or any(n.get("kustomize.toolkit.fluxcd.io/substitute") == "disabled" for n in notes):
+        notes = {k: v for o in (doc.get("generatorOptions"), made.get("options")) for k, v in ((o or {}).get("annotations") or {}).items()}
+        if made in (doc.get("secretGenerator") or []) or notes.get("kustomize.toolkit.fluxcd.io/substitute") == "disabled":
             literal.update(join(folder, f) for f in inputs)
     for entry in files:
         seen.add(join(folder, entry))
@@ -143,6 +148,8 @@ def check_cluster(cluster: str, read: set) -> set:
     spec = doc.get("spec") or {}
     if doc.get("metadata", {}).get("name") != "base" or spec.get("prune") is not True or spec.get("suspend"):
         errors.append(f"{name(link)}: must be the Kustomization base, with prune: true and not suspended")
+    if spec.get("sourceRef") != {"kind": "OCIRepository", "name": "flux-system", "namespace": "flux-system"}:
+        errors.append(f"{name(link)}: sourceRef must be the OCIRepository flux-system in flux-system")
     if spec.get("path") != wanted:
         errors.append(f"{name(link)}: the base Kustomization must exist with path {wanted}")
         return set()
@@ -205,7 +212,12 @@ def check_cluster(cluster: str, read: set) -> set:
             errors.append(f"{name(file)}: a patch replaces a whole postBuild and drops the cluster variables; use a merge patch")
         body = YAML(typ="safe").load(text)
         if isinstance(body, list):
-            added = [op.get("value") for op in body if op["path"].startswith("/spec/dependsOn")]
+            added = []
+            for op in body:
+                if re.fullmatch(r"/spec/dependsOn(/[^/]+)?", op["path"]):
+                    added.append(op.get("value"))
+                elif op["path"].startswith("/spec/dependsOn/"):
+                    errors.append(f"{name(file)}: patch a whole dependsOn entry, not {op['path']}")
         else:
             added = [(body.get("spec") or {}).get("dependsOn")]
         for value in added:

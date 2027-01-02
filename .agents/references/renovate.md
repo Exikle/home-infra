@@ -11,7 +11,8 @@ The Renovate rules live in three places. The files in this repo have no prose on
 
 `.renovate/` holds the `packageRules` of this repo, one file per topic:
 
-- `.renovate/frostlink.json5` holds the Frostlink rules, scoped to `kube/clusters/frostlink/**`.
+- `.renovate/frostlink.json5` holds the Frostlink rules, scoped to the
+  `frostlink/` folders of apps and `kube/clusters/frostlink/**`.
 - `.renovate/apps/<app>.json5` holds the rules for one app or one upstream preset.
 
 The root file extends them after the two shared presets, so their rules come last and win. Renovate
@@ -232,7 +233,7 @@ Without the guard, 0.x minors on core infrastructure automerge to production una
 
 `cluster.json` makes one exception. The 0.x minors of the VictoriaMetrics charts, flux-operator
 and flux-instance automerge. These publishers ship a 0.x minor almost every week, and the open PRs
-piled up. Both clusters get the exception, because these charts live in the `base/` folder of their app. Every other
+piled up. Both clusters get the exception, because the rule matches package names, not paths. Every other
 0.x package keeps the guard.
 
 The labels do not follow that split. The `type/*` labels come from the `packageRules` of
@@ -721,8 +722,8 @@ over waiting for v45. Also, if the team missed an internal host, enforcement sto
 
 ## Where Artemis and Frostlink deliberately differ
 
-Frostlink's rules match `kube/clusters/frostlink/**` only. They do not apply to shared apps
-under an app's `base/`, even though Frostlink runs them too.
+Frostlink's rules match `kube/apps/*/*/frostlink/**` and `kube/clusters/frostlink/**` only. They do
+not apply to an app's `base/`, even though Frostlink runs it too.
 
 | Rule                       | Artemis and shared paths                                    | Frostlink paths                                                            |
 | -------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -738,7 +739,7 @@ is no Frostlink-only CNPG group or Saturday window.
 ## Frostlink
 
 Frostlink has no Renovate configuration of its own. Its rules sit in `.renovate/frostlink.json5` and carry
-`matchFileNames: ["kube/clusters/frostlink/**"]`. Read the file for the rules. This section holds
+`matchFileNames` with the same two paths. Read the file for the rules. This section holds
 only the reasons. The two cluster presets and the guards above apply to both clusters.
 
 - Single node. A merged tuppr bump reboots the only node, and there is nowhere to drain to. So the

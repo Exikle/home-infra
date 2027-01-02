@@ -20,8 +20,9 @@ directory between them. It holds `ks.yaml`, `base/` if the clusters share someth
 for each cluster that runs it. The `ks.yaml` can hold several Flux Kustomization documents, one per
 sub-directory of the cluster folder. List the `ks.yaml` in alphabetical position in
 `kube/clusters/<cluster>/apps/<ns>/kustomization.yaml` of each cluster that runs the app. The `spec.path` is
-`./kube/apps/<ns>/<app>/${CLUSTER}` if both clusters run the app, else
-`./kube/apps/<ns>/<app>/<cluster>` with the name of the cluster. `app-structure.md` has the canonical
+`./kube/apps/<ns>/<app>/${CLUSTER}` if both clusters use the same `ks.yaml`, else
+`./kube/apps/<ns>/<app>/<cluster>` with the name of the cluster. If the clusters need different Flux
+settings, each cluster folder can hold its own `ks.yaml` instead, as `coredns` does. `app-structure.md` has the canonical
 shapes and § Shared apps, and it wins.
 
 Kustomization names are `<app>-<component>`. When the components are one product,

@@ -296,8 +296,11 @@ Use this when the volume holds the data that you want. The data does not need a 
 
 1. Work in a T3 worktree thread on a `fix/<slug>` branch (`AGENTS.md` rule 7).
 2. Copy the folder of the app from the commit before the removal:
-   `git checkout 79b89aebb^ -- kube/apps/home-automation/<app>`. For Zigbee2MQTT,
-   this also restores the `zigbee-watchdog` Kustomization, which lives in the same folder.
+   `git checkout 79b89aebb^ -- kube/clusters/artemis/apps/home-automation/<app>`. That commit has the
+   old layout. Move the folder to `kube/apps/home-automation/<app>/` and put its parts in `artemis/`.
+   Then change each `path`, `sourceRef` and `components` entry in `ks.yaml` to the shape in
+   `app-structure.md`. For Zigbee2MQTT, this also restores the `zigbee-watchdog` Kustomization, which
+   lives in the same folder.
 3. Add `- ../../../../apps/home-automation/<app>/ks.yaml` to `kube/clusters/artemis/apps/home-automation/kustomization.yaml`, in
    alphabetical position.
 4. Set `replicas` to `1` in the HelmRelease. The old files have `replicas: 0`.

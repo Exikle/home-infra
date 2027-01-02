@@ -100,7 +100,7 @@ fi
 
 # Set overlap to the files that changed between two commits and belong to what was tested.
 find_overlap() {
-    local changed gone patterns shared whole t c other nsks found ksfile kpath
+    local changed gone patterns shared whole t c other nsks found ksfile kpath app
     changed="$(git_main diff --no-renames --name-only "$1" "$2")"
     # Git carries an edit on main along to the new place of a file that the branch moved.
     gone="$(git_main diff --no-renames --diff-filter=D --name-only "$base" "$usage_branch" -- kube/)"
@@ -110,7 +110,7 @@ find_overlap() {
     for t in "${targets[@]}"; do
         c="${t%%:*}"; nsks="${t#*:}"
         shared+="|${nsks%/*}"
-        patterns+=("kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml")
+        patterns+=("kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml" "kube/apps/flux-system/flux-instance/$c/")
         if [[ "$nsks" == flux-system/flux-system || "$nsks" == flux-system/base ]]; then
             patterns+=("kube/clusters/$c/apps/")
             other=artemis; [[ "$c" != artemis ]] || other=frostlink
@@ -124,7 +124,8 @@ find_overlap() {
         ksfile="${found% *}"; kpath="${found##* }"
         kpath="${kpath//\$\{CLUSTER\}/$c}"
         ksfile="${ksfile#"$dir"/}"
-        patterns+=("$ksfile" "${ksfile%"${ksfile#kube/apps/*/*/}"}base/" "${kpath#./}/")
+        app="${ksfile%"${ksfile#kube/apps/*/*/}"}"
+        patterns+=("$ksfile" "${app}base/" "${app}$c/ks-patch" "${kpath#./}/")
     done
     # check-kube-menus.py keeps each app in its own kube/apps/<ns>/<app>/.
     # Above those folders, the list of another namespace cannot change what was tested.

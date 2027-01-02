@@ -16,7 +16,7 @@ VolSync is gone. `AGENTS.md` § "What was deliberately removed" is the home for 
 wins. Every backed-up app on both clusters uses kopiur against `ClusterRepository/garage`: the
 bucket `${CLUSTER}-kopiur` on Garage on atlas, at `garage.dcunha.io` (`terraform.md` § Garage on
 atlas). `kubectl get snapshotpolicy -A` lists the backed-up apps on each cluster.
-`grep -rln 'components/kopiur$' --include=ks.yaml kube` lists the files that add the
+`grep -rln 'components/kopiur$' --include=ks.yaml kube/apps` lists the files that add the
 component. On Frostlink, `ks-patch-vm-single.yaml` in `kube/apps/observability/victoria/frostlink/`
 adds it to vm-single, and `kube/apps/fediverse/apoci/frostlink/ks-patch.yaml` sets the apoci
 schedule and staging class. The move off the old repositories is
@@ -213,7 +213,7 @@ An app that kopiur backs up runs as a StatefulSet. Its `volumeClaimTemplates` en
 kopiur when the claim is created. This is the pattern of szinn/k8s-homelab and
 onedr0p/home-ops. `kube/apps/media/thelounge/` is a small example. The exception is `cortex/t3-artemis`: its PVC comes from the HelmRelease, so its `app/kustomization.yaml` patches the policy source and removes the `Restore`.
 
-- In the `ks.yaml`, add `../../../../components/kopiur` to the components.
+- In the `ks.yaml`, add `../../../../components/kopiur` to the components, with one more `../` for a part folder.
 - In the HelmRelease, set the controller to `type: statefulset` with
   `statefulset.podManagementPolicy: Parallel`. Add a `volumeClaimTemplates` entry with `size`,
   `storageClass: miroir` (`openebs-zfs` on Frostlink) and a `dataSourceRef` of `apiGroup: kopiur.home-operations.com`,

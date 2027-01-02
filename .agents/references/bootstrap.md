@@ -21,11 +21,14 @@ is important.
 CoreDNS → Spegel → cert-manager → external-secrets → onepassword-connect → flux-operator →
 flux-instance.
 
-Each release reads its chart, version and values from the app that Flux runs. The helmfile
-templates look in `kube/apps/<ns>/<app>/`: first in `base/app/` and `base/`, then in `artemis/app/`
-and `artemis/`. They also merge the `values.yaml` of the `artemis/` folder, if it exists. The base values win, in
-the same order as Flux. So a rebuild installs the versions and values that Flux runs. The `cni`
-task of Frostlink does the same for Cilium, CoreDNS and cert-manager.
+Each release reads its values from the app that Flux runs. The helmfile templates look for
+`helmrelease.yaml` in `base/app/`, `base/`, `artemis/app/` and `artemis/` of `kube/apps/<ns>/<app>/`.
+The last one that exists wins. They also merge `values.yaml` from `artemis/app/` and `artemis/`. The
+values in the HelmRelease win over those, as in Flux.
+
+`00-crds.yaml` also reads the chart and version from that HelmRelease, except where a release sets its
+own. `01-apps.yaml` pins both itself, and Renovate bumps them. The `cni` task of Frostlink reads the
+chart, version and values of Cilium, CoreDNS and cert-manager from their apps.
 
 After `flux-instance`, Flux brings up the rest. Every app with a kopiur backup restores its volume
 from Garage on atlas (`kopiur.md` § The garage repository), reached as `garage.dcunha.io` through

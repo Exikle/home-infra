@@ -75,7 +75,7 @@ always `<namespace>-<app>`. It is in the app folder, or in a cluster folder of
 the app when only that cluster has it:
 
 ```bash
-rg -n "^  (name|path):" kube -g '**/<namespace>/<app>/**/ks.yaml'
+rg -n '^  (name|path):' 'kube/apps/<namespace>/<app>' -g ks.yaml
 flux describe kustomization <ks-name> -n <namespace>
 ```
 

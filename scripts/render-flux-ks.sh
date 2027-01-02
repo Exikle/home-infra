@@ -6,12 +6,13 @@ cluster="$2"
 namespace="$3"
 name="$4"
 cluster_path="kube/clusters/$cluster"
+other=artemis; [[ "$cluster" != artemis ]] || other=frostlink
 
 # Stage only the cluster artifact inputs, including uncommitted changes but not ignored files.
 work="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf -- "$work"' EXIT
 git -C "$repo" ls-files --cached --others --exclude-standard -z -- \
-    kube/apps kube/components "$cluster_path/apps" "$cluster_path/flux" \
+    kube/apps kube/components "$cluster_path/apps" "$cluster_path/flux" ":(exclude,glob)kube/apps/*/*/$other/**" \
     | while IFS= read -r -d '' path; do
         [[ -f "$repo/$path" ]] || continue
         mkdir -p "$work/$(dirname "$path")"

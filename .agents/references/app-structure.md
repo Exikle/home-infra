@@ -371,8 +371,9 @@ folders, at their repo paths:
 - `kube/apps/{namespace}/{app}/base/`, if it exists.
 - `kube/components/`.
 
-The artifact leaves out `ks.yaml`, because the lists read that from the whole artifact. So a change
-to only a `ks.yaml` makes no new app artifact.
+The artifact leaves out the `ks.yaml` at the top of an app, because the lists read that from the whole
+artifact. So a change to only that file makes no new app artifact. A `ks.yaml` in a cluster folder is
+copied with the folder, so a change to it does.
 
 The generator finds apps only by their cluster folders, never by their files. One generator for one
 folder tree means that no two generators make an artifact with the same name. Before 2026-11-23,

@@ -56,12 +56,11 @@ applies a flake from Git) runs on the host and pulls that flake from `main`.
 ```sh
 📁 kube                    # Everything Flux deploys
 ├── 📁 apps                # One folder per app: base (shared) plus a folder per cluster that runs it
-├── 📁 base                # Lists of the apps both clusters run
 ├── 📁 components          # Kustomize components
 └── 📁 clusters
     ├── 📁 artemis
-    │   ├── 📁 apps        # Lists of the apps only Artemis runs, one folder per namespace
-    │   ├── 📁 flux        # Where Flux starts: it lists apps
+    │   ├── 📁 apps        # Lists every app that Artemis runs, one folder per namespace
+    │   ├── 📁 flux        # Where Flux starts: the link to apps and the cluster variables
     │   ├── 📁 talos
     │   │   ├── 📁 nodes       # Per-node machine config as Jinja2 templates
     │   │   └── 📁 schematics  # Image schematics: extensions and kernel args per node type
