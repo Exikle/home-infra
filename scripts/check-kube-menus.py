@@ -84,7 +84,7 @@ def walk(menu: Path, found: list) -> None:
             errors.append(f"{name(menu)}: component {entry} is not a folder in kube/components/")
     for entry in doc.get("resources") or []:
         target = join(menu.parent, str(entry))
-        if target.is_dir() and not target.is_relative_to(KUBE / "clusters"):
+        if target.is_dir() and not (menu.parent.name == "apps" and target.parent == menu.parent):
             errors.append(f"{name(menu)}: lists the folder {entry}; list the ks.yaml of an app instead")
         elif target.is_dir():
             walk(target / "kustomization.yaml", found)
@@ -139,7 +139,9 @@ def patches(menu: Path) -> list:
         if not file.is_file():
             errors.append(f"{name(menu)}: patch does not exist: {patch['path']}")
             continue
-        if file != menu and not re.fullmatch(rf"kube/apps/[^/]+/[^/]+/{menu.relative_to(KUBE / 'clusters').parts[0]}/ks-patch[^/]*\.yaml", name(file)):
+        if file != menu and menu == VARS:
+            errors.append(f"{name(menu)}: write the patch {patch['path']} inline")
+        elif file != menu and not re.fullmatch(rf"kube/apps/[^/]+/[^/]+/{menu.relative_to(KUBE / 'clusters').parts[0]}/ks-patch[^/]*\.yaml", name(file)):
             errors.append(f"{name(menu)}: patch {patch['path']} must be kube/apps/<ns>/<app>/<cluster>/ks-patch*.yaml, because land finds it there")
         out.append((file, patch.get("target") or {}, file.read_text() if "path" in patch else str(patch["patch"])))
     return out
@@ -240,6 +242,8 @@ def check_cluster(cluster: str, read: set) -> set:
         hits = [path for (_, ks), (_, path) in names.items() if ks == target.get("name")]
         if target.get("name") and len(hits) != 1:
             errors.append(f"{name(file)}: a patch targets {target['name']}, which {cluster} lists {len(hits)} times")
+        if file != source and not target.get("name"):
+            errors.append(f"{name(source)}: patch {name(file)} needs target.name, because land finds it by the app that it changes")
         owners = {APPS.joinpath(*owner.relative_to(APPS).parts[:2]) / cluster for (_, ks), (owner, _) in names.items() if ks == target.get("name") and owner.is_relative_to(APPS)}
         if file != source and owners and file.parent not in owners:
             errors.append(f"{name(file)}: a patch targets {target['name']}, so it belongs in the {cluster}/ folder of that app, where land finds it")

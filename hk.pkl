@@ -86,7 +86,9 @@ local linters = new Mapping<String, Step> {
     check = "scripts/check-root-lists.sh"
   }
 
+  // Runs alone, because flux build swaps the kustomization.yaml of each cluster for a moment.
   ["render-flux-defaults"] {
+    exclusive = true
     glob = List("kube/clusters/tasks.toml", "scripts/*render-flux-ks.sh", "kube/components/{cluster-vars,flux-defaults,kopiur/pvc}/*.yaml", "kube/clusters/*/flux/*.yaml", "kube/clusters/*/apps/**/kustomization.yaml", "kube/apps/**/ks.yaml", "kube/apps/**/ks-patch*.yaml")
     check = "bash scripts/test-render-flux-ks.sh"
   }

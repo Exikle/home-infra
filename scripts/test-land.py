@@ -500,11 +500,25 @@ class LandMovedMainTests(unittest.TestCase):
             commit({"README.md": "x"})
             git("update-ref", "refs/remotes/origin/main", "main")
             git("checkout", "-q", "fix/tested")
-            script = "\n".join((f"main={tmp} dir={tmp} usage_branch=fix/tested", "targets=(artemis:media/own)", 'git_main() { git -C "$main" "$@"; }',
-                                'mise() { printf "%s\\n" "$*" >&2; [[ "$3" != fatal ]]; }', LandVanishedTests.FLATE, MOVED))
-            result = subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env, capture_output=True, text=True, timeout=30)
-            self.assertEqual(result.returncode, 1, result.stderr)
-            self.assertIn("artemis:Database/ns/b\n", result.stdout)
+            def land(force=""):
+                script = "\n".join((f"main={tmp} dir={tmp} usage_branch=fix/tested usage_force={force}", "targets=(artemis:media/own)", 'git_main() { git -C "$main" "$@"; }',
+                                    'mise() { printf "%s\\n" "$*" >&2; [[ "$3" != fatal ]]; }', LandVanishedTests.FLATE, MOVED))
+                return subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env, capture_output=True, text=True, timeout=30)
+
+            for force in ("", "true"):
+                result = land(force)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("artemis:Database/ns/b\n", result.stdout)
+
+            commit({"notes.md": "branch"})
+            git("checkout", "-q", "main")
+            commit({"notes.md": "main"})
+            git("update-ref", "refs/remotes/origin/main", "main")
+            git("checkout", "-q", "fix/tested")
+            result = land()
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Rebase failed", result.stderr)
+            git("symbolic-ref", "HEAD")
 
     def test_stops_when_main_moved_a_file_out_of_what_was_tested(self):
         result = self.land("artemis:media/own", "kube/apps/media/other/artemis/a.yaml",
@@ -920,6 +934,13 @@ class LayoutTests(unittest.TestCase):
             self.rejects(f"victoria/{moved} must be", (f"{victoria}/../{moved}", text), (f"{victoria}/ks-patch-vm-single.yaml", None), (lists, ("frostlink/ks-patch-vm-single.yaml", moved)))
         self.rejects("a patch targets vm-single, so it belongs in the frostlink/ folder of that app", ("apps/observability/fluent-bit/frostlink/ks-patch-vm-single.yaml", text),
                      (f"{victoria}/ks-patch-vm-single.yaml", None), (lists, ("victoria/frostlink/ks-patch-vm-single.yaml", "fluent-bit/frostlink/ks-patch-vm-single.yaml")))
+        target = "    target:\n      group: kustomize.toolkit.fluxcd.io\n      kind: Kustomization\n      name: vm-single\n"
+        self.rejects("needs target.name", (lists, (target, "")))
+        self.rejects("needs target.name", (lists, (target, target.replace("      name: vm-single\n", ""))))
+        self.rejects("write the patch ./a.yaml inline", ("components/cluster-vars/a.yaml", "kind: Kustomization\n"), ("components/cluster-vars/kustomization.yaml", ("patches:\n", "patches:\n  - path: ./a.yaml\n")))
+        for folder in ("../media", "../../../artemis/apps/media"):
+            self.rejects(f"lists the folder {folder};", (menu, ("resources:\n", f"resources:\n  - {folder}\n")))
+        self.rejects("bootstrap/a.yaml; list the ks.yaml", ("clusters/frostlink/bootstrap/a.yaml", "kind: ConfigMap\n"), (f"{self.LINK}/kustomization.yaml", ("resources:\n", "resources:\n  - ../bootstrap/a.yaml\n")))
         self.rejects("alertmanager/alert.yaml; list the ks.yaml", (menu, ("resources:\n", "resources:\n  - ../../../../components/alerts/alertmanager/alert.yaml\n")))
         self.rejects("bootstrap/a.yaml; list the ks.yaml", ("clusters/frostlink/bootstrap/a.yaml", "kind: ConfigMap\n"), (menu, ("resources:\n", "resources:\n  - ../../bootstrap/a.yaml\n")))
         self.rejects("lists ./a.yaml; list the ks.yaml", ("clusters/frostlink/apps/kube-system/a.yaml", "kind: ConfigMap\n"), (menu, ("resources:\n", "resources:\n  - ./a.yaml\n")))
@@ -1006,6 +1027,8 @@ class LayoutTests(unittest.TestCase):
         self.rejects("HelmRelease second: the app has prune: false", (coredns, (Path(__file__).resolve().parents[1] / "kube" / coredns).read_text() + release))
         kust = "apps/kube-system/coredns/artemis/kustomization.yaml"
         self.rejects("HelmRelease second: the app has prune: false", ("apps/kube-system/coredns/artemis/other.yaml", release), (kust, ("resources:\n", "resources:\n  - ./other.yaml\n")))
+        self.rejects("HelmRelease second: the app has prune: false", ("apps/kube-system/coredns/artemis/app/other.yaml", release),
+                     ("apps/kube-system/coredns/artemis/app/kustomization.yaml", "resources: [./other.yaml]\n"), (kust, ("resources:\n", "resources:\n  - ./app\n")))
         text = (Path(__file__).resolve().parents[1] / "kube" / kust).read_text()
         opaque = self.check(("apps/kube-system/coredns/artemis/opaque.yaml", "a: !custom x\na: 2\n"), (kust, text + "configMapGenerator:\n  - name: opaque\n    files: [opaque.yaml]\n"))
         self.assertEqual((opaque.returncode, opaque.stdout), (0, ""), opaque.stderr)
