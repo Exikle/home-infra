@@ -410,8 +410,7 @@ class LandMovedMainTests(unittest.TestCase):
             (f"artemis:{own}", f"{apps}/media/namespace.yaml", True),
             (f"artemis:{own}", f"{apps}/other/namespace.yaml", False),
             (f"artemis:{own}", f"{apps}/flux-system/artifactgenerator.yaml", True),
-            (f"artemis:{own}", f"{apps}/flux-system/flux-instance/base/helmrelease.yaml", True),
-            (f"artemis:{own}", f"{apps}/flux-system/flux-instance/ks.yaml", True),
+            (f"artemis:{own}", f"{apps}/flux-system/flux-instance/base/helmrelease.yaml", False),
             (f"artemis:{own}", f"{apps}/flux-system/flux-webhook/base/a.yaml", False),
             (f"artemis:{own}", "kube/components/alerts/a.yaml", True),
             (f"artemis:{shared}", f"{apps}/media/shared/artemis/app/values.yaml", True),
@@ -538,6 +537,113 @@ class RootListTests(unittest.TestCase):
                         file.unlink()
                     else:
                         file.write_text(before)
+
+
+class LandVanishedTests(unittest.TestCase):
+    CHECK = LAND[LAND.index("# Flux or Helm deletes an object"):LAND.index('\nfind_overlap "$base" "$seen"')]
+
+    APP = "kube/clusters/artemis/apps/ns/b.yaml"
+    FLATE = 'flate() { kustomize build --load-restrictor=LoadRestrictionsNone "${@: -1}/apps"; }\n'
+
+    KINDS = ("HelmRelease", "Alert", "Cluster", "ClusterRepository", "ClusterSecretStore", "CustomResourceDefinition", "Database", "DatabaseRole", "Dragonfly",
+             "ExternalSecret", "Namespace", "ObjectStore", "Password", "PersistentVolumeClaim", "ResourceSet", "ScheduledBackup", "SnapshotPolicy",
+             "SnapshotSchedule", "ZitadelOIDCClient")
+
+    def land(self, change, *removes, base="HEAD~1", flate=FLATE, files=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*args):
+                subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+            files = files or {"kube/clusters/artemis/apps/kustomization.yaml": "resources: [ns]\n",
+                     "kube/clusters/artemis/apps/ns/kustomization.yaml": "namespace: ns\nresources: [b.yaml, ../../../../apps/ns/a/ks.yaml, ../../../../apps/ns/b/ks.yaml]\n",
+                     self.APP: self.objects(*self.KINDS, "Service"),
+                     "kube/clusters/frostlink/apps/kustomization.yaml": "namespace: ns\nresources: [../../../apps/ns/a/ks.yaml]\n",
+                     **{f"kube/apps/ns/{app}/ks.yaml": f"apiVersion: kustomize.toolkit.fluxcd.io/v1\nkind: Kustomization\nmetadata:\n  name: {app}\n" for app in "ab"}}
+            git("init", "-q")
+            for state in (files, change):
+                for path, text in state.items():
+                    Path(tmp, path).parent.mkdir(parents=True, exist_ok=True)
+                    Path(tmp, path).write_text(text)
+                git("add", "-A")
+                git("commit", "-q", "--allow-empty", "-m", "x")
+            script = flate + 'git_main() { git -C "$tree_dir" "$@"; }\nmise() { echo "$3 $4" >&2; [[ "$3" != fatal ]]; }\n' + self.CHECK
+            return subprocess.run(["bash", "-euo", "pipefail", "-c", script], capture_output=True, text=True, timeout=30,
+                                  env={**os.environ, "tree_dir": tmp, "base": base, "usage_branch": "HEAD", "usage_remove": " ".join(removes)})
+
+    @staticmethod
+    def objects(*kinds, name="b"):
+        return "".join(f"---\napiVersion: example.com/v1\nkind: {kind}\nmetadata:\n  name: {name}\n"
+                       + ("  labels:\n    kustomize.toolkit.fluxcd.io/name: base\n" if kind == "Alert" else "") for kind in kinds)
+
+    def test_stops_when_an_object_goes_away_unnamed(self):
+        kinds = self.KINDS
+        for kind in kinds:
+            with self.subTest(kind=kind):
+                owner = "@-/base" if kind == "Alert" else ""
+                change = {self.APP: self.objects("Service", *(k for k in kinds if k != kind))}
+                result = self.land(change)
+                self.assertEqual((result.returncode, result.stdout), (1, f"artemis:{kind}/ns/b{owner}\n"), result.stderr)
+                self.assertEqual(self.land(change, f"artemis:{kind}/ns/b{owner}").returncode, 0)
+        renamed = self.land({self.APP: self.objects("HelmRelease", name="c") + self.objects("Service", *kinds[1:])})
+        self.assertEqual((renamed.returncode, renamed.stdout), (1, "artemis:HelmRelease/ns/b\n"))
+        self.assertEqual(self.land({self.APP: self.objects(*kinds)}).returncode, 0)
+
+    def test_stops_when_the_owner_changes(self):
+        for tool in ("kustomize", "helm"):
+            with self.subTest(tool=tool):
+                def owned(name):
+                    return {self.APP: f"apiVersion: v1\nkind: HelmRelease\nmetadata:\n  name: b\n  labels:\n    {tool}.toolkit.fluxcd.io/name: {name}\n    {tool}.toolkit.fluxcd.io/namespace: ns\n"}
+                files = {"kube/clusters/artemis/apps/kustomization.yaml": "namespace: ns\nresources: [ns/b.yaml]\n", **owned("old")}
+                result = self.land(owned("new"), files=files)
+                self.assertEqual((result.returncode, result.stdout), (1, "artemis:HelmRelease/ns/b@ns/old\n"), result.stderr)
+                self.assertEqual(self.land(owned("new"), "artemis:HelmRelease/ns/b@ns/old", files=files).returncode, 0)
+
+    def test_stops_when_helm_would_install_a_release_again(self):
+        def release(chart="oci://example.com/old", tag="1", more=""):
+            return {self.APP: f"apiVersion: v1\nkind: HelmRelease\nmetadata:\n  name: b\nspec:\n  chart:\n    spec:\n      url: {chart}\n      ref: {{tag: '{tag}'}}\n{more}"}
+        files = {"kube/clusters/artemis/apps/kustomization.yaml": "namespace: ns\nresources: [ns/b.yaml]\n", **release()}
+        self.assertEqual(self.land(release(tag="2"), files=files).returncode, 0)
+        self.assertEqual(self.land(release("oci://mirror.example.com/x/old"), files=files).returncode, 0)
+        for change in (release("oci://example.com/new"), *(release(more=f"  {key}: x\n") for key in ("releaseName", "storageNamespace", "targetNamespace"))):
+            with self.subTest(change=change):
+                result = self.land(change, files=files)
+                self.assertEqual((result.returncode, result.stdout), (1, "artemis:HelmRelease/ns/b#old\n"), result.stderr)
+                self.assertEqual(self.land(change, "artemis:HelmRelease/ns/b#old", files=files).returncode, 0)
+
+        named = {**files, **release(more="  releaseName: x\n")}
+        self.assertEqual(self.land(release(more="  releaseName: y\n"), files=named).stdout, "artemis:HelmRelease/ns/b#old#releaseName=x\n")
+        old, new = ({self.APP: f"apiVersion: v1\nkind: HelmRelease\nmetadata:\n  name: b\nspec:\n  chart:\n    spec:\n      chart: {chart}\n"} for chart in ("old", "new"))
+        self.assertEqual(self.land(new, files={**files, **old}).stdout, "artemis:HelmRelease/ns/b#old\n")
+
+    def test_real_flate_shows_a_crd_that_goes_away(self):
+        crd = "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: {0}s.example.com\nspec:\n  group: example.com\n  names: {{kind: X, plural: {0}s}}\n  scope: Namespaced\n  versions: []\n"
+        files = {"kube/clusters/artemis/apps/kustomization.yaml": "resources: [../../../apps/ns/a/ks.yaml]\n",
+                 "kube/apps/ns/a/ks.yaml": "apiVersion: kustomize.toolkit.fluxcd.io/v1\nkind: Kustomization\nmetadata:\n  name: a\n  namespace: ns\nspec:\n  interval: 1h\n  path: ./kube/apps/ns/a/base\n  prune: true\n  sourceRef:\n    kind: OCIRepository\n    name: flux-system\n    namespace: flux-system\n",
+                 "kube/apps/ns/a/base/kustomization.yaml": "resources: [x.yaml, y.yaml]\n",
+                 "kube/apps/ns/a/base/x.yaml": crd.format("x"), "kube/apps/ns/a/base/y.yaml": crd.format("y")}
+        result = self.land({"kube/apps/ns/a/base/kustomization.yaml": "resources: [y.yaml]\n"}, files=files, flate="")
+        self.assertEqual((result.returncode, result.stdout), (1, "artemis:CustomResourceDefinition/-/xs.example.com@ns/a\n"), result.stderr)
+
+    def test_stops_when_flate_fails_or_stays_empty(self):
+        for flate in ("flate() { return 1; }\n", "flate() { :; }\n", 'flate() { echo "kind: x"; return 1; }\n'):
+            with self.subTest(flate=flate):
+                result = self.land({}, flate=flate)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("Could not list", result.stderr)
+
+    def test_stops_when_a_kustomization_goes_away_unnamed(self):
+        dropped = {"kube/clusters/artemis/apps/ns/kustomization.yaml": "namespace: ns\nresources: [b.yaml, ../../../../apps/ns/a/ks.yaml]\n"}
+        renamed = {"kube/apps/ns/a/ks.yaml": "apiVersion: kustomize.toolkit.fluxcd.io/v1\nkind: Kustomization\nmetadata:\n  name: new\n"}
+        broken = {"kube/clusters/artemis/apps/kustomization.yaml": "resources: [gone]\n"}
+        for change, removes, code, out in (
+            ({}, (), 0, ""), (dropped, (), 1, "artemis:ns/b\n"), (dropped, ("frostlink:ns/b",), 1, "artemis:ns/b\n"), (dropped, ("artemis:ns/b",), 0, ""),
+            (renamed, (), 1, "artemis:ns/a\nfrostlink:ns/a\n"), (renamed, ("artemis:ns/a",), 1, "frostlink:ns/a\n"),
+            (renamed, ("artemis:ns/a", "frostlink:ns/a"), 0, ""), (broken, (), 1, "")):
+            with self.subTest(change=change, removes=removes):
+                result = self.land(change, *removes)
+                self.assertEqual((result.returncode, result.stdout), (code, out), result.stderr)
+        result = self.land({}, base="gone")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Could not list", result.stderr)
 
 
 class LandArtifactTests(unittest.TestCase):
@@ -753,6 +859,7 @@ class LayoutTests(unittest.TestCase):
         for kind, path in (("PersistentVolumeClaim", "apps/towonel/towonel/frostlink/pvc.yaml"), ("Cluster", "apps/database/postgres/base/cluster/cluster.yaml"), ("Namespace", "apps/media/namespace.yaml")):
             self.rejects(f"{kind} ", (path, (keep, "")))
         self.rejects("nothing sets ${GONE}", ("apps/towonel/towonel/frostlink/pvc.yaml", (keep, keep + "    test: ${GONE}\n")))
+        self.rejects("the app has prune: false", ("apps/kube-system/coredns/artemis/helmrelease.yaml", (keep, "")))
         self.rejects("PersistentVolumeClaim ", ("apps/towonel/towonel/frostlink/pvc.yaml", 'kind: "PersistentVolumeClaim"\nmetadata:\n  name: a\n'))
         self.rejects("${KOPIUR_CLAM} has no default", ("components/kopiur/snapshotpolicy.yaml", ("${KOPIUR_CLAIM:=config}", "${KOPIUR_CLAM}")))
         # Each of these made a backup of a volume that does not exist, with every other check green.

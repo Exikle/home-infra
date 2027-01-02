@@ -126,7 +126,10 @@ Never delete the Helm release Secrets by hand. `reset-hr` is the only route.
 ## Key Rules
 
 - Set `prune: false` on the `flux-instance` Kustomization. Never prune Flux itself. A few other
-  Kustomizations also set it. `grep -rln 'prune: false' kube` lists them.
+  Kustomizations also set it. `grep -rln 'prune: false' kube` lists them. It only covers an object that
+  leaves the app. If the Kustomization itself is removed or renamed, `WaitForTermination` still deletes
+  its objects. So each HelmRelease of these apps also has `kustomize.toolkit.fluxcd.io/prune: disabled`,
+  and `kube-menus` checks that.
 - Add a `dependsOn` only when the Kustomization creates objects of a CRD that the other
   Kustomization installs. Example: an app that applies a CR depends on the
   Kustomization that installs its CRD. Do not add one for order at run time, such as a database, a secret store
@@ -191,29 +194,24 @@ Fix: After the HelmRelease is healthy, force-sync the affected Kustomization:
 mise run //kube/clusters/artemis:sync-flux ks <name>
 ```
 
-## The root Kustomization overwrites every child's `spec.patches`
+## The defaults overwrite every app's `spec.patches`
 
-The FluxInstance (`kube/apps/flux-system/flux-instance/base/helmrelease.yaml`, shared by both
-clusters) patches the root `flux-system` Kustomization. The root syncs
-`./kube/clusters/<cluster>/flux`, which holds
-the Flux Kustomization `base`. The patch is a `patches:` block that targets
-`kustomize.toolkit.fluxcd.io/Kustomization` with `metadata.name: _`. That target matches every
-child `ks.yaml` in the repo. The patch sets `deletionPolicy`, `retryInterval`, and a nested
-`spec.patches`. The nested `spec.patches` applies the HelmRelease install, upgrade, and rollback
-defaults.
+The `apps/kustomization.yaml` of each cluster uses the component `kube/components/flux-defaults`. It
+patches every app `ks.yaml` and sets `deletionPolicy`, `retryInterval` and `spec.patches`. The nested
+`spec.patches` applies the HelmRelease install, upgrade and rollback defaults.
 
-The patch sets `spec.patches` as a whole. If you write a `patches:` block into the `ks.yaml` of an
-app, the root silently replaces it. There is no error and no warning. A plain `flate build ks`
-misses the generated root. The `render-ks` task recreates that parent from the worktree's
-FluxInstance patch, so `diff-ks` and `test-ks` render the same defaults as Flux.
+It sets `spec.patches` as a whole. If you write a `patches:` block into the `ks.yaml` of an app, the
+component silently replaces it. There is no error and no warning. The `render-ks` task builds the
+same parents as Flux, so `diff-ks` and `test-ks` show the real result.
 
-Put per-app kustomize overrides in the `kustomization.yaml` of the app's cluster folder. The kustomize build of
-the child evaluates `patches:` there, and the parent does not touch it. The one exception is a
+Put per-app kustomize overrides in the `kustomization.yaml` of the app's cluster folder. The kustomize
+build of the app evaluates `patches:` there, and the parent does not touch it. The one exception is a
 HelmRelease field that the defaults set (§ Defaults). Do not add `spec.patches` to a `ks.yaml`.
 
 ## Controller flags
 
-The same FluxInstance HelmRelease sets the controller flags in `instance.kustomize.patches`. There
+The FluxInstance (`kube/apps/flux-system/flux-instance/base/helmrelease.yaml`, shared by
+both clusters) sets the controller flags in `instance.kustomize.patches`. There
 is one args patch per controller, so each controller's flags are in one place. Each flag appears
 once per controller. The only extra flag is the `--feature-gates=ExternalArtifact=true` that Flux
 adds itself. Repeated `--feature-gates` flags do add up, but one combined flag is easier to read.
@@ -239,24 +237,15 @@ flag in the controller's `main.go` at that tag.
 
 ## Defaults
 
-Every Flux Kustomization and HelmRelease on both clusters gets the same defaults from a
-Kustomization `spec.patches` entry. The body lives in two places, because neither one reaches
-the other's Kustomizations (`app-structure.md` § Shared apps):
-
-- `kube/components/flux-defaults/kustomization.yaml` patches the Kustomizations that `base`
-  applies.
-- the root patch in `kube/apps/flux-system/flux-instance/base/helmrelease.yaml` patches every
-  other Kustomization (those without the label `home-infra/flux-defaults: from-component`).
-
-The hk step `flux-defaults` (`scripts/check-flux-defaults.py`) fails when the two bodies or
-targets differ. Change both in the same commit.
+Every app Kustomization and HelmRelease on both clusters gets the same defaults from one place,
+`kube/components/flux-defaults/kustomization.yaml`. The Flux Kustomization `base`
+(`kube/clusters/<cluster>/flux/ks.yaml`) is their parent, so it sets its own values.
 
 What they set, and why:
 
 | Field                                                  | Value                                      | Why                                                                                   |
 | ------------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Kustomization `deletionPolicy`                         | `Orphan`                                   | Removing a Kustomization deletes none of its objects. Set for the `kube/` move.       |
-| Kustomization `commonMetadata`                         | `prune: disabled` annotation               | Flux keeps what an app's files stop listing. Set for the `kube/` move.                |
+| Kustomization `deletionPolicy`                         | `WaitForTermination`                       | A removed Kustomization waits until its objects are gone.                             |
 | Kustomization `retryInterval`                          | `1m`                                       | A failed apply retries soon, not after the full `interval`.                           |
 | `install.strategy` / `upgrade.strategy`                | `RetryOnFailure` / `RemediateOnFailure`    | A failed install retries as an upgrade. A failed upgrade rolls back.                  |
 | `upgrade.remediation`                                  | `retries: 2`, `remediateLastFailure: true` | Two retries, then back to the last good release.                                      |
@@ -266,10 +255,6 @@ What they set, and why:
 | `install.serverSideApply`                              | `true`                                     | The helm-controller default, set so the choice is visible.                            |
 | `upgrade.serverSideApply` / `rollback.serverSideApply` | `enabled`                                  | The default `auto` keeps a release on client-side apply if it was installed that way. |
 | `driftDetection.mode`                                  | `enabled`                                  | Helm puts back any live change to a field the chart sets.                             |
-
-The `prune: disabled` annotation covers only what a Kustomization applies itself. Helm still deletes
-what a chart stops making, and a ResourceSet still deletes what it stops making (for example an
-`external-endpoints` route). `scripts/check-flux-defaults.py` fails if the protection goes missing.
 
 `install.remediation` is not set: it applies only with the `RemediateOnFailure` install strategy,
 and the defaults use `RetryOnFailure`. The `install.remediation.retries` that apps used to set
@@ -362,13 +347,12 @@ This section lists only the differences.
   command in `.agents/instructions/commit-style.md` § Frostlink. That file wins. The same rule
   holds during a rebuild (`oci-rebuild.md`).
 - `prune: false` is set on a few Kustomizations (`grep -rln 'prune: false' --include=ks.yaml kube/apps`).
-  During the `kube/` move, no other Kustomization prunes either (§ Defaults). Some infrastructure `ks.yaml` files use `interval: 30m`
+  Everything else prunes. Some infrastructure `ks.yaml` files use `interval: 30m`
   (`grep -rh 'interval:' --include=ks.yaml kube/apps | sort | uniq -c`).
   A few children override the injected `retryInterval: 1m` on purpose.
-- Root patch. Frostlink uses the same FluxInstance as Artemis,
+- FluxInstance. Frostlink uses the same FluxInstance as Artemis,
   `kube/apps/flux-system/flux-instance/base/helmrelease.yaml`. Only the sync URL and path come
-  from `kube/apps/flux-system/flux-instance/frostlink/values.yaml`. The
-  `spec.patches` rule above applies unchanged.
+  from `kube/apps/flux-system/flux-instance/frostlink/values.yaml`.
 - kopiur `wait: true` stall. On Frostlink, `fediverse/apoci`, `fediverse/gotosocial` and
   `matrix/continuwuity` dropped `wait: true` and gate on the HelmRelease. `Restore` can stall the
   same way (`openebs-zfs.md` § No `ssa:` annotation). Diagnostic:

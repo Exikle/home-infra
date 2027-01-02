@@ -145,17 +145,16 @@ first. It wins where it differs from the shared conventions.
 
 - The ks name is not always the app name. If you run `apply-ks` against the wrong name, it applies
   the manifests of a different app. Always grep `ks.yaml` first (Step 1).
-- Never add `spec.patches` to the `ks.yaml` of an app. The root Kustomization sets `spec.patches`
-  as a whole, so it overwrites the block of a child. `flate` still renders as though it worked,
+- Never add `spec.patches` to the `ks.yaml` of an app. The component `flux-defaults` sets
+  `spec.patches` as a whole, so it overwrites the block of the app. `flate` still renders as though it worked,
   and every offline check passes. No validation catches this change. Put per-app kustomize
   overrides in the `kustomization.yaml` of the cluster folder instead, except a HelmRelease field that the defaults set
-  (`references/flux-patterns.md` § Defaults). See `references/flux-patterns.md` § The root
-  Kustomization overwrites every child's `spec.patches`.
-- Back up the data and get the user's go-ahead before you remove a component. During the
-  `kube/` move, a Kustomization deletes nothing that its files stop listing
-  (`references/flux-patterns.md` § Defaults). If you drop `components/kopiur`, the
-  `SnapshotPolicy`, the `SnapshotSchedule` and the `Restore` stay live, and nothing in git manages
-  them. Backups continue until someone deletes the live schedule. To move an
+  (`references/flux-patterns.md` § Defaults). See `references/flux-patterns.md` § The defaults
+  overwrite every app's `spec.patches`.
+- Back up the data and get the user's go-ahead before you remove a component. When the ks has
+  `prune: true`, Flux deletes what the component created. Almost every ks has it. If you drop
+  `components/kopiur`, Flux deletes the `SnapshotPolicy`, the `SnapshotSchedule` and
+  the `Restore`. The claim of the StatefulSet stays, but it is no longer backed up. To move an
   existing app onto the component, follow `references/kopiur.md` § Moving an existing app onto the
   StatefulSet.
 - A change to the gateway of a route changes who can reach the app. Use exactly one of

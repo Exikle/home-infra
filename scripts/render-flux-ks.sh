@@ -6,7 +6,6 @@ cluster="$2"
 namespace="$3"
 name="$4"
 cluster_path="kube/clusters/$cluster"
-instance="$repo/kube/apps/flux-system/flux-instance/base/helmrelease.yaml"
 
 # Stage only the cluster artifact inputs, including uncommitted changes but not ignored files.
 work="$(cd "$(mktemp -d)" && pwd -P)"
@@ -23,9 +22,6 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 git -C "$work" init -q
 
 # Give flate the operator-generated parent before it builds any of the children.
-patches="$(yq -e '.spec.values.instance.kustomize.patches[]
-    | select(.target.kind == "Kustomization" and .target.name == "flux-system")
-    | .patch | from_yaml | .[] | select(.path == "/spec/patches") | .value' "$instance")"
 cat > "$work/$cluster_path/render-root.yaml" <<EOF
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -39,8 +35,6 @@ spec:
     kind: OCIRepository
     name: flux-system
   interval: 10m
-  patches:
-$(printf '%s\n' "$patches" | sed 's/^/    /')
 EOF
 
 FLATE_ALLOW_MISSING_KINDS=Secret flate build ks --no-progress --path "$work/$cluster_path" \

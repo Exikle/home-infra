@@ -169,18 +169,9 @@ Don't use the variables in the values of any app that bootstrap installs
 (`kube/clusters/<cluster>/bootstrap/`), such as `flux-operator` or `cloudflare-dns`: bootstrap reads
 those files without Flux.
 
-The FluxInstance gives the root Kustomization a patch that sets the Flux defaults on every
-Kustomization that the root applies: `deletionPolicy`, `retryInterval`, and the HelmRelease
-defaults (`crds: CreateReplace`, the remediation settings). That patch replaces the
-`spec.patches` of its target, and it does not reach the Kustomizations that `base` applies. So:
-
-- The root patch skips every Kustomization with the label
-  `home-infra/flux-defaults: from-component`. The `base` Kustomization carries that label, so its
-  own per-cluster patches stay.
-- The `apps/kustomization.yaml` of each cluster uses the component `kube/components/flux-defaults`,
-  which sets the same defaults on every app. If you change the defaults, change both the
-  component and the FluxInstance patch in `kube/apps/flux-system/flux-instance/base/helmrelease.yaml`. The hk step
-  `flux-defaults` fails when they differ (`flux-patterns.md` § Defaults).
+The component `kube/components/flux-defaults`, in the `apps/kustomization.yaml` of each cluster, sets
+the Flux defaults on every app: `deletionPolicy`, `retryInterval`, and the HelmRelease defaults
+(`flux-patterns.md` § Defaults).
 
 Every namespace lives once, in `kube/apps/<ns>/namespace.yaml`, and the list of
 each cluster names it. Both clusters get every namespace, so a cluster can hold a namespace that it runs nothing in. Where the
@@ -264,6 +255,104 @@ not show the values that a HelmRelease gets. To see the chart output with the va
 cluster, run `flate build all -n <namespace> --path kube/clusters/<cluster>`. Then select the
 objects that carry the label `helm.toolkit.fluxcd.io/name: <name>`. That render applies the
 `valuesFrom` ConfigMap of the cluster.
+
+### Add an app
+
+The `deploy-app` skill has every step. In short:
+
+1. Make `kube/apps/<ns>/<app>/` with a `ks.yaml` and one folder for each cluster that runs the app.
+   Put what the clusters share in `base/`.
+2. Add the `ks.yaml` to `kube/clusters/<cluster>/apps/<ns>/kustomization.yaml` of each of those
+   clusters.
+3. Render it: `mise run //kube/clusters/<cluster>:render-ks <ns> <ks>`.
+4. Test it live, then land it (`commit-style.md` § The sequence).
+
+### Remove an app
+
+Removing an app stops it and deletes its objects. Get the user's go-ahead first.
+
+1. Look for users of the app: `rg '<app>' kube .renovate`. Remove each `dependsOn`, route or check
+   that names it. An app with a missing `dependsOn` never becomes Ready.
+2. Read the two lists below, and decide with the user what happens to the data. If it matters, take a
+   last backup and check that it finished: `mise run //kube/clusters/<cluster>:snapshot-pvc <ns> <policy>`.
+   An app with no `SnapshotPolicy` has no backup, so copy its data out first.
+3. Remove the `ks.yaml` entry from `kube/clusters/<cluster>/apps/<ns>/kustomization.yaml`, and the
+   `patches:` entry of the app if it has one. In the same commit, delete the folders:
+    - No cluster runs it any more: delete `kube/apps/<ns>/<app>/`.
+    - One cluster still runs it: delete only the folder of the other cluster, and put the name of the
+      cluster that stays in `spec.path`, in place of `${CLUSTER}`. Fold `base/` into its folder.
+4. If the app has `replicas: 0`, leave that in the commit before the removal. If you take it out in the
+   same commit, the app can start again before Flux deletes it.
+5. Run `mise exec -- hk check --all`. `kube-menus` names each list entry, folder and `dependsOn` that
+   you missed. It does not see routes, alerts or docs. `land-tests` uses some real apps as examples. If
+   it names the app that you removed, use another app in that test.
+6. Make sure that the Kustomization of the app and its HelmReleases are not suspended. Flux deletes a
+   suspended one without its objects, and those keep running with nothing in charge of them.
+7. Land it. `test-ks` cannot test a removal, and `land` cannot find an app that is gone. So suspend
+   `base` with `mise run //kube/clusters/<cluster>:suspend-ks flux-system base`, and give `land` the
+   target `<cluster>:flux-system/base` and `--remove <name>` for each object that goes away. Without that
+   flag `land` stops and prints the names, each with its owner after the `@`. A
+   HelmRelease also shows its chart, and any release name or namespace it sets, after a `#`. They cover everything in the cluster lists, and the
+   HelmReleases, CRDs, volume claims, backups, databases, logins, secrets and secret stores of each app. Read them: each one is deleted. `land` resumes `base`, which then deletes the Kustomization of
+   the app and its objects. Do this for each cluster that loses the app.
+8. Check that nothing of the app runs: `kubectl get ks,hr,pods -n <ns> --context <cluster>`.
+
+These are deleted with the app, and a new install does not bring them back:
+
+- A PVC that the chart makes itself, unless it has the annotation `helm.sh/resource-policy: keep`. Every
+  StorageClass deletes the data with the PVC. Examples are `crowdsec-db-pvc` and `crowdsec-config-pvc`
+  on Frostlink, which have no backup. To list them:
+  `kubectl get pvc -n <ns> -l app.kubernetes.io/managed-by=Helm --context <cluster>`.
+- Passwords and keys that the cluster made (`refreshPolicy: CreatedOnce`), such as `paperless-generated`.
+  If you keep the data, save these in 1Password first.
+- The CRDs of an operator, unless the chart keeps them, and with them every object of those kinds in the
+  cluster. For example, removing `external-secrets` deletes every ExternalSecret and its Secret. Do not
+  remove an operator with this guide alone.
+
+These stay on purpose. Delete them by hand, and only with the user's approval:
+
+- The namespace, and every object with the annotation `kustomize.toolkit.fluxcd.io/prune: disabled`.
+- The PVCs of a StatefulSet (`storage.md` § Orphaned PVCs) and the PVC of `kube/components/kopiur/pvc`.
+- The kopiur backups in the bucket.
+- The Postgres role and database, because both use the reclaim policy `retain`.
+- The 1Password item, and a DNS record or SSO client that someone made by hand.
+
+### Rename or move an app
+
+A new Kustomization name, or a new namespace, looks to Flux like one removed app and one new app. If Flux
+removes the old Kustomization before the new one owns the objects, it deletes them, and the lists in
+§ Remove an app apply. `land` stops on it until you name each old
+object with `--remove`, but a merge by hand gives no warning. Get the user's go-ahead first.
+
+To rename only the folder or the Kustomization, use three commits, each live before the next:
+
+1. Take a last backup, as in § Remove an app, step 2. Then add
+   `kustomize.toolkit.fluxcd.io/prune: disabled` under `spec.commonMetadata.annotations` of the old
+   Kustomization and land it. Check that each object in `status.inventory` of the Kustomization has the
+   annotation in the cluster.
+2. Rename. Keep the annotation, the namespace, the name of each HelmRelease and the old value of `APP`. In
+   the `ks.yaml`, write out every `*app` that names something that keeps its name: `APP`, which names the
+   backups, the database and the login, and each HelmRelease or other object in `healthChecks`. Otherwise
+   the new Kustomization waits for a HelmRelease that does not exist. Only its own name and labels change.
+   Change each `dependsOn` that used the old name. Land it as in § Remove an app, steps 5 to 7.
+3. Check that the new Kustomization is Ready, that the old one is gone, and that the UIDs of the HelmReleases
+   and PVCs did not change. Then remove the annotation, but keep it if the app has `prune: false`.
+
+To move one object to another Kustomization under the same name, use the same three commits, but put the
+annotation on that object. `land` stops on the second commit, because the owner after the `@` changes. The old
+Kustomization stays, so in the third commit check that the UID of the object did not change. Do not move an object from one HelmRelease to another this way: Helm ignores the annotation.
+
+A new chart name, `releaseName`, `targetNamespace` or `storageNamespace` makes Helm uninstall the release and
+install it again. That deletes the volume claims that the chart makes, unless they have
+`helm.sh/resource-policy: keep`. `land` stops on this too. It does not stop on
+`upgrade.remediation.strategy: uninstall`, which uninstalls a release after a failed upgrade, so do not use it.
+
+A new namespace, HelmRelease name or `APP` cannot keep the objects. Treat it as a new app: add it beside the
+old one, stop the old one, back up, restore into the new volume (`kopiur.md`), and check the data.
+A restore that finds no snapshot starts with an empty volume and gives no error. Remove the old app
+only after the user agrees that the data is right.
+
+Never rename an operator, CoreDNS or Flux itself with this guide alone.
 
 ### Per-app artifacts
 

@@ -343,6 +343,11 @@ def check_manifests() -> None:
     for file in sorted(p for p in COMPONENTS.glob("**/*.yaml") if "resources" not in p.parts):
         for key in sorted({key for key, default in variables(file) if not default} - given - {"APP"}):
             errors.append(f"{name(file)}: ${{{key}}} has no default; a component may leave only APP and the cluster variables without one")
+    for app in sorted(p for p in APPS.glob("*/*") if p.is_dir()):
+        flux = "".join(p.read_text() for p in sorted(app.glob("**/ks*.yaml")))
+        for file in sorted(app.glob("**/helmrelease.yaml")) if re.search(r"^  prune: false$", flux, re.M) else []:
+            if (load(file)[0]["metadata"].get("annotations") or {}).get("kustomize.toolkit.fluxcd.io/prune") != "disabled":
+                errors.append(f"{name(file)}: the app has prune: false, so this needs the annotation kustomize.toolkit.fluxcd.io/prune: disabled")
 
 
 def main() -> int:

@@ -9,10 +9,7 @@ patches:
       metadata:
         name: _
       spec:
-        commonMetadata:
-          annotations:
-            kustomize.toolkit.fluxcd.io/prune: disabled
-        deletionPolicy: Orphan
+        deletionPolicy: WaitForTermination
         patches:
           - patch: |-
               apiVersion: helm.toolkit.fluxcd.io/v2

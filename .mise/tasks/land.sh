@@ -3,6 +3,7 @@
 #MISE confirm={ message = "Land {{ usage.branch }} on main? Run this only after the live deployment was confirmed.", default = "no" }
 #USAGE arg "<branch>" help="Branch name, <type>/<slug>"
 #USAGE arg "<target>" var=#true help="Tested Kustomization, <cluster>:<ns>/<ks>"
+#USAGE flag "--remove <ks>" var=#true help="Object that the branch removes or renames, as land prints it, with its owner after the @"
 #USAGE flag "--force" help="Land even if main moved under the tested Kustomizations"
 #USAGE flag "--pr <number>" help="Squash-merge this PR of the branch instead of pushing the commits"
 set -euo pipefail
@@ -103,8 +104,7 @@ find_overlap() {
     changed="$(git_main diff --no-renames --name-only "$1" "$2")"
     # Git carries an edit on main along to the new place of a file that the branch moved.
     gone="$(git_main diff --no-renames --diff-filter=D --name-only "$base" "$usage_branch" -- kube/)"
-    # The FluxInstance patches every Kustomization that the root applies.
-    patterns=(kube/components/ kube/apps/flux-system/flux-instance/base/ kube/apps/flux-system/flux-instance/ks.yaml)
+    patterns=(kube/components/)
     shared=flux-system
     whole=""
     for t in "${targets[@]}"; do
@@ -138,6 +138,43 @@ find_overlap() {
 
 seen="$(git_main rev-parse origin/main)"
 base="$(git_main merge-base "$usage_branch" origin/main)"
+
+# Flux or Helm deletes an object that leaves its owner, also after a rename or a move. Helm also installs a release again when its chart name, release name or namespace changes. So each one that holds data or makes other objects must be named.
+listed() {
+    local tree c out found
+    tree="$(mktemp -d)"
+    out="$tree/render.yaml"
+    git_main archive "$1" kube | tar -x -C "$tree" || return 1
+    git -C "$tree" init -q || return 1
+    for c in "$tree"/kube/clusters/*/apps/kustomization.yaml; do
+        [[ -e "$c" ]] || continue
+        c="${c%/apps/kustomization.yaml}"
+        # flate leaves out CRDs unless --skip-kinds says otherwise. Now and then it prints nothing and still exits 0. A retry works.
+        for _ in 1 2 3 4 5; do
+            FLATE_ALLOW_MISSING_KINDS=Secret flate build all --no-progress --skip-kinds Secret --path "$c" >"$out" 2>"$tree/log" || { tail -5 "$tree/log" >&2; return 1; }
+            [[ ! -s "$out" ]] || break
+        done
+        [[ -s "$out" ]] || return 1
+        found="$(yq -N -o=json -I0 'select(.kind)' "$out" | jq -r --arg c "${c##*/}" '
+            (.metadata.labels // {}) as $l
+            | (["kustomize", "helm"] | map(. + ".toolkit.fluxcd.io/") | map(select($l[. + "name"])) | map("@" + ($l[. + "namespace"] // "-") + "/" + $l[. + "name"]) | first // "") as $owner
+            | select($l["kustomize.toolkit.fluxcd.io/name"] == "base" or (.kind | test("^(Cluster|ClusterRepository|ClusterSecretStore|CustomResourceDefinition|Database|DatabaseRole|Dragonfly|ExternalSecret|HelmRelease|Kustomization|Namespace|ObjectStore|Password|PersistentVolumeClaim|ResourceSet|ScheduledBackup|SnapshotPolicy|SnapshotSchedule|Zitadel.*)$")))
+            | $c + ":" + (if .kind == "Kustomization" then "" else .kind + "/" end) + (.metadata.namespace // "-") + "/" + .metadata.name + $owner
+                + (if .kind == "HelmRelease" then [(.spec.chart.spec | .url // .chart // empty | split("/") | last), (.spec // {} | to_entries[] | select(.key | test("^(releaseName|storageNamespace|targetNamespace)$")) | .key + "=" + .value)] | map("#" + .) | join("") else "" end)')" || return 1
+        printf '%s\n' "$found" | sort -u
+    done
+    rm -rf "$tree"
+}
+removes=()
+eval "removes=(${usage_remove:-})"
+if ! was="$(listed "$base")" || ! now="$(listed "$usage_branch")"; then
+    mise run //:log fatal "Could not list the objects, nothing was pushed" branch "$usage_branch"
+fi
+gone="$(grep -vxF -f <(printf '%s\n' "$now" "${removes[@]}" | sed '/^$/d') <<<"$was" | sed '/^$/d' || true)"
+if [[ -n "$gone" ]]; then
+    printf '%s\n' "$gone"
+    mise run //:log fatal "The branch removes or renames these, moves them to another owner, or makes Helm install them again, and Flux or Helm can then delete them with their objects and data. Read app-structure.md, Remove an app and Rename or move an app. Then pass --remove for each" branch "$usage_branch"
+fi
 find_overlap "$base" "$seen"
 if [[ -n "$overlap" && "${usage_force:-}" != "true" ]]; then
     printf '%s\n' "$overlap"

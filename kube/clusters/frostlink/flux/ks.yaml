@@ -5,12 +5,7 @@ kind: Kustomization
 metadata:
   name: base
   namespace: flux-system
-  labels:
-    home-infra/flux-defaults: from-component
 spec:
-  commonMetadata:
-    annotations:
-      kustomize.toolkit.fluxcd.io/prune: disabled
   path: ./kube/clusters/frostlink/apps
   prune: true
   sourceRef:
@@ -25,4 +20,3 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
   wait: false
-  deletionPolicy: Orphan

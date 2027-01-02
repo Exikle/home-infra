@@ -298,10 +298,9 @@ Suspend the root Kustomization and the app Kustomization first. This is an excep
 5. Run `apply-ks` and watch the restore.
 
 A restore mover sometimes hangs right after the log line "loaded work spec". Delete the populate
-Job, not the `Restore`. The populator then starts a fresh one.
-
-During the `kube/` move, Flux keeps the old `<app>` PVC when the change lands (`flux-patterns.md`
-§ Defaults). Check the restored data first, then get approval and delete the old PVC by hand.
+Job, not the `Restore`. The populator then starts a fresh one. Flux keeps the old `<app>` PVC,
+because it has `prune: disabled`. Delete it by hand, with the user's approval, after the app works on
+the new claim.
 
 ### The kopia web UI is deliberately removed (2026-08-09)
 
