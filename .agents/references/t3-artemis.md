@@ -95,9 +95,16 @@ To cut the worker off, delete its node from Headscale, then revoke its sessions 
 
 ## Stop the pilot
 
-Cut the [links to arcana and grimoire](#links-to-arcana-and-grimoire) first. After Flux prunes `t3-artemis-tailnet`, delete its `state` claim.
+With the owner supervising, in this order. The pods keep their network policies until they are gone.
 
-With the owner supervising, revoke the Forgejo deploy keys on all seven repos and T3 client/peer access first. Disable model access by removing the dedicated Gateway as part of teardown; archiving the 1Password item alone does not revoke a synced key. The kopiur backups stay in Garage after teardown, with the tokens and clones. Decide first whether to purge them: once Flux prunes the policy, the `Snapshot` objects needed for a purge are gone. To purge, delete those objects in batches of 10 or fewer (`kopiur.md`). Then, if landed, revert the pilot manifests and let Flux prune them. Before stopping the pod, remove all six real projects with `t3 project remove --force`, which deletes their chats. Then delete their worktrees under `/data/.t3/worktrees` and the clones `home-infra`, `dotfiles`, `containers`, `forgejo-workflows`, `renovate-config` and `mise-config` in `/data/work`; `dotfiles` is private. Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
+1. Cut the [links to arcana and grimoire](#links-to-arcana-and-grimoire). Revoke the Forgejo deploy keys on all seven repos and the T3 client and peer access.
+2. While the pod still runs, remove all six real projects with `t3 project remove --force`, which deletes their chats. Then delete their worktrees under `/data/.t3/worktrees` and the clones `home-infra`, `dotfiles`, `containers`, `forgejo-workflows`, `renovate-config` and `mise-config` in `/data/work`; `dotfiles` is private.
+3. Decide whether to purge the kopiur backups. They stay in Garage after teardown, with the tokens and clones, and once Flux prunes the policy, the `Snapshot` objects needed for a purge are gone. To purge, delete those objects in batches of 10 or fewer (`kopiur.md`).
+4. Land a commit that deletes both `helmrelease.yaml` files of `t3-artemis`, the `gateway.yaml` in `agentgateway/artemis/t3-artemis/`, their list entries and the `healthChecks` of `t3-artemis`. This stops the worker, its tailnet pod and the model Gateway. It also disables model access; archiving the 1Password item alone does not revoke a synced key. The three Kustomizations can stay not Ready until step 6.
+5. Wait until no pod of `t3-artemis`, `t3-artemis-tailnet` or `t3-artemis-models` is left in `cortex`.
+6. Remove the rest as in `app-structure.md` § Remove an app. This removes the policies. Then delete the PVC `state-t3-artemis-tailnet-0`.
+
+Keep PVC `cortex/t3-artemis`; it holds the server identity and workspace.
 
 If the live test was aborted **before landing**, a Git revert does not remove manually applied objects. Confirm the pilot objects below belong to this test and that the two new Flux Kustomizations have not landed. The owner then removes only these Artemis objects by name. Stop on error; do not strip controller finalizers or delete the PVC.
 

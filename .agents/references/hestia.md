@@ -298,8 +298,8 @@ Use this when the volume holds the data that you want. The data does not need a 
 2. Copy the folder of the app from the commit before the removal:
    `git checkout 79b89aebb^ -- kube/clusters/artemis/apps/home-automation/<app>`. That commit has the
    old layout. Move the folder to `kube/apps/home-automation/<app>/` and put its parts in `artemis/`.
-   Then change each `path`, `sourceRef` and `components` entry in `ks.yaml` to the shape in
-   `app-structure.md`. For Zigbee2MQTT, this also restores the `zigbee-watchdog` Kustomization, which
+   Then change each `path`, `sourceRef`, `components` and `postBuild` entry in `ks.yaml` to the shape in
+   `app-structure.md`. `kube-menus` names each variable that nothing uses any more. For Zigbee2MQTT, this also restores the `zigbee-watchdog` Kustomization, which
    lives in the same folder.
 3. Add `- ../../../../apps/home-automation/<app>/ks.yaml` to `kube/clusters/artemis/apps/home-automation/kustomization.yaml`, in
    alphabetical position.

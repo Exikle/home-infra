@@ -293,7 +293,9 @@ Removing an app stops it and deletes its objects. Get the user's go-ahead first.
    target `<cluster>:flux-system/base` and `--remove <name>` for each object that goes away. Without that
    flag `land` stops and prints the names, each with its owner after the `@`. A
    HelmRelease also shows its chart, and any release name or namespace it sets, after a `#`. They cover everything in the cluster lists, and the
-   HelmReleases, CRDs, volume claims, backups, databases, logins, secrets and secret stores of each app. Read them: each one is deleted. `land` resumes `base`, which then deletes the Kustomization of
+   HelmReleases, CRDs, Gateways, volume claims, backups, databases, logins, ExternalSecrets and secret stores of each app. Read
+   them: each one is deleted, unless the second list below keeps it. Other objects, such as routes, network
+   policies and plain Secrets, are deleted without a line. `land` resumes `base`, which then deletes the Kustomization of
    the app and its objects. Do this for each cluster that loses the app.
 8. Check that nothing of the app runs: `kubectl get ks,hr,pods -n <ns> --context <cluster>`.
 
@@ -324,7 +326,16 @@ removes the old Kustomization before the new one owns the objects, it deletes th
 § Remove an app apply. `land` stops on it until you name each old
 object with `--remove`, but a merge by hand gives no warning. Get the user's go-ahead first.
 
-To rename only the folder or the Kustomization, use three commits, each live before the next:
+To rename only the folder, keep the Kustomization names. No object changes its owner, so one commit is enough:
+
+1. Rename the folder. In its `ks.yaml`, change each `spec.path` and `spec.sourceRef.name`, because the
+   artifact has the name of the folder. Change the path in the list of each cluster that runs the app.
+2. Land it with `base`, as in § Remove an app, steps 5 to 7. If `land` asks for a `--remove`, something
+   else changed too, so stop.
+3. Check that the new artifact exists and that the Kustomization is Ready on it:
+   `kubectl get externalartifacts,ks -n <ns> --context <cluster>`.
+
+To rename the Kustomization, use three commits, each live before the next:
 
 1. Take a last backup, as in § Remove an app, step 2. Then add
    `kustomize.toolkit.fluxcd.io/prune: disabled` under `spec.commonMetadata.annotations` of the old

@@ -141,9 +141,9 @@ seen="$(git_main rev-parse origin/main)"
 base="$(git_main merge-base "$usage_branch" origin/main)"
 
 # Flux or Helm deletes an object that leaves its owner, also after a rename or a move. Helm also installs a release again when its chart name, release name or namespace changes. So each one that holds data or makes other objects must be named.
-listed() {
-    local tree c out found
-    tree="$(mktemp -d)"
+listed() (
+    tree="$(mktemp -d)" || return 1
+    trap 'rm -rf "$tree"' EXIT
     out="$tree/render.yaml"
     git_main archive "$1" kube | tar -x -C "$tree" || return 1
     git -C "$tree" init -q || return 1
@@ -159,21 +159,26 @@ listed() {
         found="$(yq -N -o=json -I0 'select(.kind)' "$out" | jq -r --arg c "${c##*/}" '
             (.metadata.labels // {}) as $l
             | (["kustomize", "helm"] | map(. + ".toolkit.fluxcd.io/") | map(select($l[. + "name"])) | map("@" + ($l[. + "namespace"] // "-") + "/" + $l[. + "name"]) | first // "") as $owner
-            | select($l["kustomize.toolkit.fluxcd.io/name"] == "base" or (.kind | test("^(Cluster|ClusterRepository|ClusterSecretStore|CustomResourceDefinition|Database|DatabaseRole|Dragonfly|ExternalSecret|HelmRelease|Kustomization|Namespace|ObjectStore|Password|PersistentVolumeClaim|ResourceSet|ScheduledBackup|SnapshotPolicy|SnapshotSchedule|Zitadel.*)$")))
+            | select($l["kustomize.toolkit.fluxcd.io/name"] == "base" or (.kind | test("^(Cluster|ClusterRepository|ClusterSecretStore|CustomResourceDefinition|Database|DatabaseRole|Dragonfly|ExternalSecret|Gateway|HelmRelease|Kustomization|Namespace|ObjectStore|Password|PersistentVolumeClaim|ResourceSet|ScheduledBackup|SnapshotPolicy|SnapshotSchedule|Zitadel.*)$")))
             | $c + ":" + (if .kind == "Kustomization" then "" else .kind + "/" end) + (.metadata.namespace // "-") + "/" + .metadata.name + $owner
-                + (if .kind == "HelmRelease" then [(.spec.chart.spec | .url // .chart // empty | split("/") | last), (.spec // {} | to_entries[] | select(.key | test("^(releaseName|storageNamespace|targetNamespace)$")) | .key + "=" + .value)] | map("#" + .) | join("") else "" end)')" || return 1
-        printf '%s\n' "$found" | sort -u
+                + (if .kind == "HelmRelease" then [(.spec.chart.spec | .url // .chart // empty | split("/") | last), (.spec // {} | to_entries | sort_by(.key)[] | select(.key | test("^(releaseName|storageNamespace|targetNamespace)$")) | .key + "=" + .value)] | map("#" + .) | join("") else "" end)')" || return 1
+        printf '%s\n' "$found" | sort -u || return 1
     done
-    rm -rf "$tree"
-}
+)
 removes=()
 eval "removes=(${usage_remove:-})"
-if ! was="$(listed "$base")" || ! now="$(listed "$usage_branch")"; then
+# The tree that lands also holds what main got since the branch started.
+lands="$(git_main merge-tree --write-tree "$seen" "$usage_branch")" \
+    || mise run //:log fatal "The branch does not merge with origin/main, nothing was pushed" branch "$usage_branch"
+if ! was="$(listed "$seen")" || ! now="$(listed "$lands")"; then
     mise run //:log fatal "Could not list the objects, nothing was pushed" branch "$usage_branch"
 fi
-gone="$(grep -vxF -f <(printf '%s\n' "$now" "${removes[@]}" | sed '/^$/d') <<<"$was" | sed '/^$/d' || true)"
-if [[ -n "$gone" ]]; then
-    printf '%s\n' "$gone"
+declare -A kept=()
+while read -r object; do [[ -z "$object" ]] || kept["$object"]=yes; done < <(printf '%s\n' "$now" "${removes[@]}")
+gone=()
+while read -r object; do [[ -z "$object" || -n "${kept["$object"]:-}" ]] || gone+=("$object"); done <<<"$was"
+if (( ${#gone[@]} )); then
+    printf '%s\n' "${gone[@]}"
     mise run //:log fatal "The branch removes or renames these, moves them to another owner, or makes Helm install them again, and Flux or Helm can then delete them with their objects and data. Read app-structure.md, Remove an app and Rename or move an app. Then pass --remove for each" branch "$usage_branch"
 fi
 find_overlap "$base" "$seen"

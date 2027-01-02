@@ -390,7 +390,7 @@ class LandMovedMainTests(unittest.TestCase):
             script = "\n".join((
                 f"main={tmp} dir={tmp} usage_branch=fix/tested usage_force={force}", f"targets=({target})",
                 'git_main() { git -C "$main" "$@"; }',
-                'mise() { printf "%s\\n" "$*" >&2; [[ "$3" != fatal ]]; }', MOVED,
+                'mise() { printf "%s\\n" "$*" >&2; [[ "$3" != fatal ]]; }', 'flate() { echo "kind: x"; }', MOVED,
                 'git -C "$dir" merge-base --is-ancestor origin/main HEAD'))
             return subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env,
                                   capture_output=True, text=True, timeout=10)
@@ -414,6 +414,8 @@ class LandMovedMainTests(unittest.TestCase):
             (f"artemis:{own}", f"{apps}/flux-system/flux-webhook/base/a.yaml", False),
             (f"artemis:{own}", f"{apps}/flux-system/flux-instance/artemis/values.yaml", True),
             (f"artemis:{own}", f"{apps}/flux-system/flux-instance/frostlink/values.yaml", False),
+            (f"frostlink:{own}", f"{apps}/flux-system/flux-instance/frostlink/values.yaml", True),
+            (f"frostlink:{shared}", f"{apps}/media/shared/frostlink/ks-patch.yaml", True),
             ("frostlink:media/second", f"{apps}/media/shared/frostlink/ks-patch-second.yaml", True),
             ("artemis:media/second", f"{apps}/media/shared/frostlink/ks-patch-second.yaml", False),
             (f"artemis:{own}", "kube/components/alerts/a.yaml", True),
@@ -550,10 +552,10 @@ class LandVanishedTests(unittest.TestCase):
     FLATE = 'flate() { kustomize build --load-restrictor=LoadRestrictionsNone "${@: -1}/apps"; }\n'
 
     KINDS = ("HelmRelease", "Alert", "Cluster", "ClusterRepository", "ClusterSecretStore", "CustomResourceDefinition", "Database", "DatabaseRole", "Dragonfly",
-             "ExternalSecret", "Namespace", "ObjectStore", "Password", "PersistentVolumeClaim", "ResourceSet", "ScheduledBackup", "SnapshotPolicy",
+             "ExternalSecret", "Gateway", "Namespace", "ObjectStore", "Password", "PersistentVolumeClaim", "ResourceSet", "ScheduledBackup", "SnapshotPolicy",
              "SnapshotSchedule", "ZitadelOIDCClient")
 
-    def land(self, change, *removes, base="HEAD~1", flate=FLATE, files=None):
+    def land(self, change, *removes, base="HEAD~1", flate=FLATE, files=None, main=None):
         with tempfile.TemporaryDirectory() as tmp:
             def git(*args):
                 subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
@@ -569,9 +571,20 @@ class LandVanishedTests(unittest.TestCase):
                     Path(tmp, path).write_text(text)
                 git("add", "-A")
                 git("commit", "-q", "--allow-empty", "-m", "x")
+            if main:
+                git("checkout", "-q", "-b", "side", "HEAD~1")
+                for path, text in main.items():
+                    Path(tmp, path).parent.mkdir(parents=True, exist_ok=True)
+                    Path(tmp, path).write_text(text)
+                git("add", "-A")
+                git("commit", "-q", "-m", "main")
+                git("checkout", "-q", "-")
+                base = "side"
             script = flate + 'git_main() { git -C "$tree_dir" "$@"; }\nmise() { echo "$3 $4" >&2; [[ "$3" != fatal ]]; }\n' + self.CHECK
-            return subprocess.run(["bash", "-euo", "pipefail", "-c", script], capture_output=True, text=True, timeout=30,
-                                  env={**os.environ, "tree_dir": tmp, "base": base, "usage_branch": "HEAD", "usage_remove": " ".join(removes)})
+            result = subprocess.run(["bash", "-euo", "pipefail", "-c", script], capture_output=True, text=True, timeout=30,
+                                    env={**os.environ, "tree_dir": tmp, "seen": base, "usage_branch": "HEAD", "TMPDIR": tmp, "usage_remove": " ".join(removes)})
+            self.assertEqual(list(Path(tmp).glob("tmp.*")), [], "land leaves its render folder behind")
+            return result
 
     @staticmethod
     def objects(*kinds, name="b"):
@@ -615,6 +628,8 @@ class LandVanishedTests(unittest.TestCase):
 
         named = {**files, **release(more="  releaseName: x\n")}
         self.assertEqual(self.land(release(more="  releaseName: y\n"), files=named).stdout, "artemis:HelmRelease/ns/b#old#releaseName=x\n")
+        both = ("  releaseName: x\n", "  targetNamespace: y\n")
+        self.assertEqual(self.land(release(more="".join(reversed(both))), files={**files, **release(more="".join(both))}, flate='flate() { cat "${@: -1}/apps/ns/b.yaml"; }\n').returncode, 0)
         old, new = ({self.APP: f"apiVersion: v1\nkind: HelmRelease\nmetadata:\n  name: b\nspec:\n  chart:\n    spec:\n      chart: {chart}\n"} for chart in ("old", "new"))
         self.assertEqual(self.land(new, files={**files, **old}).stdout, "artemis:HelmRelease/ns/b#old\n")
 
@@ -647,7 +662,47 @@ class LandVanishedTests(unittest.TestCase):
                 self.assertEqual((result.returncode, result.stdout), (code, out), result.stderr)
         result = self.land({}, base="gone")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Could not list", result.stderr)
+        self.assertIn("does not merge", result.stderr)
+
+    def test_compares_with_the_tree_that_lands(self):
+        part, lists = "kube/components/x/kustomization.yaml", "kube/clusters/artemis/apps/kustomization.yaml"
+        files = {lists: "namespace: ns\nresources: [b.yaml]\ncomponents: [../../../components/x]\n", "kube/clusters/artemis/apps/b.yaml": self.objects("Service"),
+                 part: "kind: Component\nresources: [a.yaml]\n", "kube/components/x/a.yaml": self.objects("Service", name="a")}
+        dropped = {lists: "namespace: ns\nresources: [b.yaml]\n"}
+        self.assertEqual(self.land(dropped, files=files).returncode, 0)
+        grown = {"kube/components/x/a.yaml": files["kube/components/x/a.yaml"] + self.objects("Database", name="new")}
+        result = self.land(dropped, files=files, main=grown)
+        self.assertEqual((result.returncode, result.stdout), (1, "artemis:Database/ns/new\n"), result.stderr)
+        # An object that only main has is not a removal by the branch.
+        self.assertEqual(self.land({"kube/clusters/artemis/apps/b.yaml": self.objects("Secret")}, files=files, main=grown).returncode, 0)
+        clash = self.land({lists: "namespace: x\nresources: [b.yaml]\n"}, files=files, main={lists: "namespace: y\nresources: [b.yaml]\n"})
+        self.assertEqual(clash.returncode, 1)
+        self.assertIn("does not merge", clash.stderr)
+
+    def test_stops_when_the_comparison_fails(self):
+        dropped = {self.APP: self.objects("Service")}
+        for tool in ("grep", "sed", "comm"):
+            with self.subTest(tool=tool):
+                self.assertEqual(self.land(dropped, flate=self.FLATE + tool + "() { return 2; }\n").returncode, 1)
+
+
+class RenderInputTests(unittest.TestCase):
+    def test_leaves_out_what_the_artifact_leaves_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, tools = Path(tmp, "repo"), Path(tmp, "bin")
+            both = ("kube/apps/ns/a/ks.yaml", "kube/apps/ns/a/base/a.yaml", "kube/components/x/a.yaml")
+            for cluster in ("artemis", "frostlink"):
+                for path in (*both, f"kube/apps/ns/a/{cluster}/a.yaml", f"kube/clusters/{cluster}/apps/a.yaml", f"kube/clusters/{cluster}/flux/a.yaml", f"kube/clusters/{cluster}/talos/a.yaml"):
+                    Path(repo, path).parent.mkdir(parents=True, exist_ok=True)
+                    Path(repo, path).write_text("a: 1\n")
+            tools.mkdir()
+            Path(tools, "flate").write_text('#!/bin/sh\nwhile [ "$1" != --source-root ]; do shift; done\ncd "${2#*=}" && find kube -type f ! -name render-root.yaml\n')
+            Path(tools, "flate").chmod(0o755)
+            env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "PATH": f"{tools}:{os.environ['PATH']}"}
+            subprocess.run(["git", "init", "-q", repo], check=True, env=env)
+            for cluster in ("artemis", "frostlink"):
+                result = subprocess.run(["bash", Path(__file__).resolve().parent / "render-flux-ks.sh", repo, cluster, "ns", "a"], capture_output=True, text=True, env=env, timeout=30)
+                self.assertEqual(sorted(result.stdout.split()), sorted((*both, f"kube/apps/ns/a/{cluster}/a.yaml", f"kube/clusters/{cluster}/apps/a.yaml", f"kube/clusters/{cluster}/flux/a.yaml")), result.stderr)
 
 
 class LandArtifactTests(unittest.TestCase):
@@ -812,13 +867,24 @@ class LayoutTests(unittest.TestCase):
         menu = "clusters/frostlink/apps/kube-system/kustomization.yaml"
         self.rejects("lists the folder ../../../../apps/kube-system/reloader/base", (menu, ("resources:\n", "resources:\n  - ../../../../apps/kube-system/reloader/base\n")))
         self.rejects("a list holds no configMapGenerator", (menu, ("resources:\n", "configMapGenerator:\n  - name: a\n    literals: [b=c]\nresources:\n")))
-        self.rejects("sourceRef must be the OCIRepository flux-system", (f"{self.LINK}/ks.yaml", ("    kind: OCIRepository\n    name: flux-system\n", "    kind: OCIRepository\n    name: other\n")))
+        for key in ("secretGenerator", "images", "replacements", "namePrefix"):
+            self.rejects(f"a list holds no {key}", (menu, ("resources:\n", f"{key}: []\nresources:\n")))
+        self.rejects("reloader/base/helmrelease.yaml; list the ks.yaml", (menu, ("resources:\n", "resources:\n  - ../../../../apps/kube-system/reloader/base/helmrelease.yaml\n")))
+        for line, wrong in (("kind: OCIRepository", "kind: GitRepository"), ("name: flux-system", "name: other"), ("namespace: flux-system", "namespace: other")):
+            source = "    kind: OCIRepository\n    name: flux-system\n    namespace: flux-system\n"
+            self.rejects("sourceRef must be the OCIRepository flux-system", (f"{self.LINK}/ks.yaml", (source, source.replace(f"    {line}\n", f"    {wrong}\n"))))
+        victoria, lists = "apps/observability/victoria/frostlink", "clusters/frostlink/apps/observability/kustomization.yaml"
+        text = (Path(__file__).resolve().parents[1] / "kube" / victoria / "ks-patch-vm-single.yaml").read_text()
+        self.rejects("vm-single-patch.yaml: name it ks-patch", (f"{victoria}/vm-single-patch.yaml", text), (f"{victoria}/ks-patch-vm-single.yaml", None), (lists, ("ks-patch-vm-single.yaml", "vm-single-patch.yaml")))
 
     def test_patched_depends_on(self):
         apoci = "apps/fediverse/apoci/frostlink/ks-patch.yaml"
         before = (Path(__file__).resolve().parents[1] / "kube" / apoci).read_text()
         self.rejects("patch a whole dependsOn entry, not /spec/dependsOn/0/name", (apoci, before + "- op: replace\n  path: /spec/dependsOn/0/name\n  value: gone\n"))
         self.rejects("dependsOn fediverse/gone, which frostlink does not run", (apoci, before + "- op: add\n  path: /spec/dependsOn/-\n  value:\n    name: gone\n"))
+
+        whole = self.check((apoci, before + "- op: add\n  path: /spec/dependsOn/0\n  value:\n    name: vm-single\n    namespace: observability\n"))
+        self.assertEqual((whole.returncode, whole.stdout), (0, ""), whole.stderr)
 
     def test_local_generator_option_wins(self):
         kust, config = "apps/fediverse/apoci/base/kustomization.yaml", "apps/fediverse/apoci/base/resources/config.yaml"
@@ -827,6 +893,10 @@ class LayoutTests(unittest.TestCase):
         self.rejects("nothing sets ${GONE}", (config, (root / config).read_text() + "x: ${GONE}\n"), (kust, (root / kust).read_text().replace(opt + "disabled", opt + "enabled")
                      .replace("      - apoci.yaml=./resources/config.yaml\n", "      - apoci.yaml=./resources/config.yaml\n    options:\n      annotations:\n        " + opt + "enabled\n")
                      .replace("generatorOptions:\n", "generatorOptions:\n  annotations:\n    " + opt + "disabled\n")))
+        merged = self.check((config, (root / config).read_text() + "x: ${GONE}\n"), (kust, (root / kust).read_text()
+                            .replace("      - apoci.yaml=./resources/config.yaml\n", "      - apoci.yaml=./resources/config.yaml\n    options:\n      annotations:\n        other: x\n")
+                            .replace("generatorOptions:\n", "generatorOptions:\n  annotations:\n    " + opt + "disabled\n")))
+        self.assertNotIn("${GONE}", merged.stdout)
 
     def test_cluster_folders(self):
         self.rejects("frostlink lists this app, but it has no frostlink/ folder", (f"{self.RELOADER}/frostlink", None))
@@ -884,6 +954,10 @@ class LayoutTests(unittest.TestCase):
             self.rejects(f"{kind} ", (path, (keep, "")))
         self.rejects("nothing sets ${GONE}", ("apps/towonel/towonel/frostlink/pvc.yaml", (keep, keep + "    test: ${GONE}\n")))
         self.rejects("the app has prune: false", ("apps/kube-system/coredns/artemis/helmrelease.yaml", (keep, "")))
+        release = "---\napiVersion: helm.toolkit.fluxcd.io/v2\nkind: HelmRelease\nmetadata:\n  name: second\n"
+        coredns = "apps/kube-system/coredns/artemis/helmrelease.yaml"
+        self.rejects("HelmRelease second: the app has prune: false", (coredns, (Path(__file__).resolve().parents[1] / "kube" / coredns).read_text() + release))
+        self.rejects("HelmRelease second: the app has prune: false", ("apps/kube-system/coredns/artemis/other.yaml", release))
         self.rejects("PersistentVolumeClaim ", ("apps/towonel/towonel/frostlink/pvc.yaml", 'kind: "PersistentVolumeClaim"\nmetadata:\n  name: a\n'))
         self.rejects("${KOPIUR_CLAM} has no default", ("components/kopiur/snapshotpolicy.yaml", ("${KOPIUR_CLAIM:=config}", "${KOPIUR_CLAM}")))
         # Each of these made a backup of a volume that does not exist, with every other check green.
