@@ -1,0 +1,48 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app renovate-operator
+spec:
+  targetNamespace: kube-system
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kube/apps/kube-system/renovate-operator/artemis/app
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: renovate-operator
+  interval: 30m
+  timeout: 5m
+  components:
+    - ../../../../../components/oidc/app
+  postBuild:
+    substitute:
+      APP: *app
+      OIDC_CALLBACKS: /auth/callback
+      OIDC_GROUPS: app-admin;app-ops
+      OIDC_HOST: renovate.dcunha.io
+      OIDC_LOGOUTS: ;/auth/logged-out
+      OIDC_NAME: renovate
+  wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: renovate-operator-jobs
+spec:
+  targetNamespace: kube-system
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: renovate-operator
+  path: ./kube/apps/kube-system/renovate-operator/artemis/jobs
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: renovate-operator
+  interval: 30m
+  timeout: 5m
+  wait: false

@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.config.k8s.io/kustomization_v1beta1.json
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./ciliumnetworkpolicy.yaml
+  - ./helmrelease.yaml
+patches:
+  - patch: |-
+      - op: replace
+        path: /spec/sources/0/pvc/name
+        value: t3-artemis
+    target:
+      group: kopiur.home-operations.com
+      kind: SnapshotPolicy
+  - patch: |-
+      $patch: delete
+      apiVersion: kopiur.home-operations.com/v1alpha1
+      kind: Restore
+      metadata:
+        name: not-used
+    target:
+      group: kopiur.home-operations.com
+      kind: Restore

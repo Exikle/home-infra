@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.config.k8s.io/kustomization_v1beta1.json
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base/alert
+  - ./vmrule.yaml
+patches:
+  - target:
+      kind: VMAlert
+      name: vmalert
+    patch: |
+      apiVersion: operator.victoriametrics.com/v1beta1
+      kind: VMAlert
+      metadata:
+        name: vmalert
+      spec:
+        datasource:
+          url: http://victoria-metrics-server.observability.svc.cluster.local:8428?extra_filters=%7Bcluster%3D~%22artemis%7Chestia%7C%22%7D
+        remoteRead:
+          url: http://victoria-metrics-server.observability.svc.cluster.local:8428?extra_filters=%7Bcluster%3D~%22artemis%7Chestia%7C%22%7D

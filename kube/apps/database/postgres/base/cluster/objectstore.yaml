@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/barmancloud.cnpg.io/objectstore_v1.json
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: garage-store
+spec:
+  configuration:
+    data:
+      compression: gzip
+    destinationPath: s3://${CLUSTER}-barman/
+    endpointURL: https://garage.dcunha.io
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId:
+        name: barman-garage
+        key: ACCESS_KEY_ID
+      region:
+        name: barman-garage
+        key: REGION
+      secretAccessKey:
+        name: barman-garage
+        key: SECRET_ACCESS_KEY
+    wal:
+      compression: zstd
+  retentionPolicy: 14d

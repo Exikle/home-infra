@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app kritika
+spec:
+  targetNamespace: kritika
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kube/apps/kritika/kritika/artemis
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: kritika
+  interval: 1h
+  components:
+    - ../../../../components/oidc/app
+  postBuild:
+    substitute:
+      APP: *app
+      OIDC_CALLBACKS: /auth/callback/oidc
+      OIDC_ID_KEY: OIDC_CLIENT_ID
+      OIDC_SECRET_KEY: OIDC_CLIENT_SECRET
+  wait: false

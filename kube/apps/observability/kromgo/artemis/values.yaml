@@ -1,0 +1,7 @@
+httpRoute:
+  annotations:
+    gatus.home-operations.com/endpoint: |-
+      conditions: ["[STATUS] == 200"]
+  parentRefs:
+    - name: edge-gateway
+      namespace: network

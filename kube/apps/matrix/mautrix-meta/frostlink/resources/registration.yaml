@@ -1,0 +1,20 @@
+---
+id: facebook
+url: http://mautrix-meta.matrix.svc:29319
+as_token: "{{ .AS_TOKEN }}"
+hs_token: "{{ .HS_TOKEN }}"
+sender_localpart: facebookbot
+rate_limited: false
+namespaces:
+  users:
+    - regex: '^@facebookbot:frostlink\.dev$'
+      exclusive: true
+    - regex: '^@facebook_.*:frostlink\.dev$'
+      exclusive: true
+  aliases: []
+  rooms: []
+de.sorunome.msc2409.push_ephemeral: true
+io.element.msc4190: true
+push_ephemeral: true
+org.matrix.msc3202: true
+receive_ephemeral: true

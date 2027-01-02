@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: fluent-bit
+spec:
+  groups:
+    - name: fluent-bit
+      rules:
+        - alert: PodLogsDropped
+          expr: |-
+            sum by (pod) (
+              increase_prometheus(fluentbit_output_dropped_records_total{job="fluent-bit"}[30m])
+            ) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.pod }} dropped {{ $value | humanize }} pod log lines in the last 30 minutes"

@@ -1,0 +1,136 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: komf
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.2
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+
+    controllers:
+      komf:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: git.dcunha.io/nightport/komfgo
+              tag: 0.7.2@sha256:f0e824530c1578b74f809ec22e30efe08cf635be605a9934aa5a111e83941c2c
+            env:
+              KOMF_KOMGA_BASE_URI: "http://komga.default.svc.cluster.local:80"
+              KOMF_LOG_LEVEL: INFO
+            envFrom:
+              - externalSecretRef:
+                  identifier: env
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  failureThreshold: 5
+                  httpGet:
+                    path: /healthz
+                    port: &port 8085
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  failureThreshold: 5
+                  httpGet:
+                    path: /readyz
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  failureThreshold: 30
+                  httpGet:
+                    path: /healthz
+                    port: *port
+                  periodSeconds: 5
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
+              readOnlyRootFilesystem: true
+
+    externalSecrets:
+      env:
+        dataFrom:
+          - extract:
+              key: komga
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          template:
+            data:
+              KOMF_KOMGA_PASSWORD: "{{ .password }}"
+              KOMF_KOMGA_USER: "{{ .username }}"
+    persistence:
+      config:
+        type: emptyDir
+        globalMounts:
+          - path: /config
+      configmap:
+        type: configMap
+        name: komf-configmap
+        globalMounts:
+          - path: /config/application.yml
+            subPath: application.yml
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          komf:
+            app:
+              - path: /tmp
+                subPath: tmp
+
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.dcunha.io"
+        parentRefs:
+          - name: internal-gateway
+            namespace: network
+
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+          metrics:
+            port: 8081
+    serviceMonitor:
+      app:
+        endpoints:
+          - port: metrics
+            path: /metrics
+            interval: 60s
+            scrapeTimeout: 15s

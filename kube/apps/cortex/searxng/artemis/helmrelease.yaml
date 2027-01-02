@@ -1,0 +1,145 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: searxng
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.2
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 977
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 977
+        runAsNonRoot: true
+        runAsUser: 977
+    controllers:
+      searxng:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/searxng/searxng
+              tag: 2027.1.1-d2cb973ba@sha256:2ed146987413cda5e82eda3406d5d4e037a5adb2b7b8ab6d43a116761412c3b1
+            env:
+              SEARXNG_BASE_URL: "https://searxng.dcunha.io"
+              SEARXNG_PORT: "8080"
+            envFrom:
+              - secretRef:
+                  name: searxng
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /stats
+                    port: &port 8080
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /stats
+                    port: *port
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    externalSecrets:
+      env:
+        forceRename: searxng
+        dataFrom:
+          - extract:
+              key: searxng
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          template:
+            data:
+              SEARXNG_METRICS_USER: metrics
+              SEARXNG_OPEN_METRICS: "{{ .SEARXNG_OPEN_METRICS }}"
+              SEARXNG_SECRET: "{{ .SEARXNG_SECRET }}"
+      settings:
+        dataFrom:
+          - extract:
+              key: searxng
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          template:
+            templateFrom:
+              - configMap:
+                  name: searxng-config
+                  items:
+                    - key: settings.yml
+    persistence:
+      config:
+        type: secret
+        name: searxng-settings
+        globalMounts:
+          - path: /etc/searxng/settings.yml
+            subPath: settings.yml
+            readOnly: true
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          searxng:
+            app:
+              - path: /tmp
+                subPath: tmp
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.dcunha.io"
+        parentRefs:
+          - name: internal-gateway
+            namespace: network
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    serviceMonitor:
+      app:
+        endpoints:
+          - port: http
+            path: /metrics
+            interval: 60s
+            scrapeTimeout: 15s
+            basicAuth:
+              username:
+                name: searxng
+                key: SEARXNG_METRICS_USER
+              password:
+                name: searxng
+                key: SEARXNG_OPEN_METRICS

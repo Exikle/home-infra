@@ -1,0 +1,6 @@
+webhook:
+  replicaCount: 2
+certController:
+  replicaCount: 2
+grafanaDashboard:
+  enabled: true

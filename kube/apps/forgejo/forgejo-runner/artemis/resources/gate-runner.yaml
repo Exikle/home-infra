@@ -1,0 +1,23 @@
+---
+cache:
+  enabled: false
+container:
+  docker_host: "-"
+  workdir_parent: shared/workdir
+host:
+  workdir_parent: /data/act
+log:
+  level: info
+plugins:
+  k8s:
+    address: "unix:///plugin/forgejo-runner-k8s.sock"
+    options:
+      namespace: forgejo
+      poll_timeout: 10m
+      services_mode: pod
+runner:
+  capacity: 2
+  labels:
+    - gate:k8s:///config/podspec-gate.yaml
+  timeout: 10m
+  shutdown_timeout: 3m

@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app chaski
+spec:
+  targetNamespace: observability
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kube/apps/observability/chaski/${CLUSTER}
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: chaski
+  interval: 1h
+  timeout: 5m
+  wait: false

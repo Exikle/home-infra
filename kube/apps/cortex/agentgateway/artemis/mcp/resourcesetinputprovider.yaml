@@ -1,0 +1,66 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: mcp-context7
+  labels:
+    mcp.dcunha.io/server: "true"
+spec:
+  type: Static
+  defaultValues:
+    host: mcp.context7.com
+    key: general
+    name: context7
+    port: 443
+    secret: context7-mcp
+    secretKey: api_key
+    sni: mcp.context7.com
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: mcp-kubesearch
+  labels:
+    mcp.dcunha.io/server: "true"
+spec:
+  type: Static
+  defaultValues:
+    host: beta.kubesearch.dev
+    key: general
+    name: kubesearch
+    port: 443
+    sni: beta.kubesearch.dev
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: mcp-sparkyfitness
+  labels:
+    mcp.dcunha.io/server: "true"
+spec:
+  type: Static
+  defaultValues:
+    host: sparkyfitness-server.default.svc.cluster.local
+    key: general
+    name: sparkyfitness
+    port: 3010
+    secret: sparkyfitness-mcp
+    secretKey: api_key
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: mcp-trawl
+  labels:
+    mcp.dcunha.io/server: "true"
+spec:
+  type: Static
+  defaultValues:
+    host: trawl.media.svc.cluster.local
+    key: general
+    name: trawl
+    port: 8191

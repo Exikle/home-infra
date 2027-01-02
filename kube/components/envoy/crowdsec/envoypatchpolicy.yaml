@@ -1,0 +1,39 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/envoypatchpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyPatchPolicy
+metadata:
+  name: crowdsec-wasm-reload
+spec:
+  jsonPatches:
+    - name: network/external-gateway/https
+      operation:
+        jsonPath: "..http_filters[?(@.name=='envoy.filters.http.wasm/envoyextensionpolicy/network/crowdsec/wasm/0')].typed_config.config"
+        op: remove
+        path: fail_open
+      type: type.googleapis.com/envoy.config.listener.v3.Listener
+    - name: network/external-gateway/https
+      operation:
+        jsonPath: "..http_filters[?(@.name=='envoy.filters.http.wasm/envoyextensionpolicy/network/crowdsec/wasm/0')].typed_config.config"
+        op: add
+        path: failure_policy
+        value: FAIL_RELOAD
+      type: type.googleapis.com/envoy.config.listener.v3.Listener
+    - name: network/external-gateway/https-quic
+      operation:
+        jsonPath: "..http_filters[?(@.name=='envoy.filters.http.wasm/envoyextensionpolicy/network/crowdsec/wasm/0')].typed_config.config"
+        op: remove
+        path: fail_open
+      type: type.googleapis.com/envoy.config.listener.v3.Listener
+    - name: network/external-gateway/https-quic
+      operation:
+        jsonPath: "..http_filters[?(@.name=='envoy.filters.http.wasm/envoyextensionpolicy/network/crowdsec/wasm/0')].typed_config.config"
+        op: add
+        path: failure_policy
+        value: FAIL_RELOAD
+      type: type.googleapis.com/envoy.config.listener.v3.Listener
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: external-gateway
+  type: JSONPatch

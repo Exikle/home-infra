@@ -1,0 +1,84 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app towonel
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 1.16.0
+      url: oci://git.ow-ops.eu/towonel/charts/towonel-node
+  interval: 1h
+  values:
+    global:
+      fullnameOverride: *app
+
+    hub:
+      enabled: true
+    edge:
+      enabled: true
+
+    controllers:
+      main:
+        containers:
+          main:
+            env:
+              TOWONEL_HUB_PUBLIC_URL: https://hub.frostlink.dev
+              TOWONEL_EDGE_ADVERTISED_ADDRESSES: edge.frostlink.dev:443
+              TOWONEL_EDGE_IROH_PORT: "51820"
+              TOWONEL_EDGE_MAX_UDP_SESSIONS_PER_LISTENER: "128"
+              TOWONEL_HUB_DB_DRIVER: sqlite
+            probes:
+              liveness:
+                spec:
+                  timeoutSeconds: 5
+                  periodSeconds: 30
+                  failureThreshold: 6
+              readiness:
+                spec:
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+
+    persistence:
+      data:
+        type: persistentVolumeClaim
+        existingClaim: *app
+
+    route:
+      hub:
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            url: "http://towonel.towonel.svc.cluster.local:8443/v1/readyz"
+            conditions: ["[STATUS] == 200"]
+            client:
+              dns-resolver: ""
+        hostnames:
+          - hub.frostlink.dev
+        parentRefs:
+          - name: external-gateway
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: main
+                port: 8443
+
+    serviceMonitor:
+      main:
+        enabled: true
+
+    monitoring:
+      prometheusRule:
+        enabled: true

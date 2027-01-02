@@ -1,0 +1,215 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: paperless
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.2
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+
+    controllers:
+      paperless:
+        type: statefulset
+        annotations:
+          reloader.stakater.com/auto: "true"
+        statefulset:
+          podManagementPolicy: Parallel
+          volumeClaimTemplates:
+            - name: config
+              accessMode: ReadWriteOnce
+              dataSourceRef:
+                apiGroup: kopiur.home-operations.com
+                kind: Restore
+                name: "{{ .Release.Name }}"
+              size: 2Gi
+              storageClass: miroir
+              globalMounts:
+                - path: /data
+        initContainers:
+          init-run:
+            image:
+              repository: ghcr.io/paperless-ngx/paperless-ngx
+              tag: 3.6.3@sha256:51992fd0d2b070a52c55b389025ee13d80991f05828f3c07b360e15d6a58b517
+            command: ["/bin/mkdir", "-p", "-m", "0755", "/vol/run"]
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
+              readOnlyRootFilesystem: true
+        containers:
+          app:
+            image:
+              repository: ghcr.io/paperless-ngx/paperless-ngx
+              tag: 3.6.3@sha256:51992fd0d2b070a52c55b389025ee13d80991f05828f3c07b360e15d6a58b517
+            env:
+              PAPERLESS_URL: "https://paperless.dcunha.io"
+              PAPERLESS_REDIS: "redis://dragonfly.database.svc.cluster.local:6379/1"
+              PAPERLESS_DBHOST: postgres-19-rw.database.svc.cluster.local
+              PAPERLESS_DBNAME: paperless
+              PAPERLESS_DBUSER: paperless
+              PAPERLESS_DBPASS:
+                valueFrom:
+                  secretKeyRef:
+                    key: POSTGRES_PASSWORD
+                    name: paperless-postgres
+              PAPERLESS_DBSSLMODE: verify-full
+              PAPERLESS_DBSSLROOTCERT: /var/run/secrets/postgres-server-ca/ca.crt
+              PGSSLMODE: verify-full
+              PGSSLROOTCERT: /var/run/secrets/postgres-server-ca/ca.crt
+              PAPERLESS_TIKA_ENABLED: "1"
+              PAPERLESS_TIKA_ENDPOINT: "http://paperless-tika.media.svc.cluster.local:9998"
+              PAPERLESS_TIKA_GOTENBERG_ENDPOINT: "http://paperless-gotenberg.media.svc.cluster.local:3000"
+              PAPERLESS_DATA_DIR: /data
+              PAPERLESS_CONSUMPTION_DIR: /ingest
+              PAPERLESS_MEDIA_ROOT: /documents
+              PAPERLESS_EXPORT_DIR: /export
+              PAPERLESS_OCR_LANGUAGE: eng
+              PAPERLESS_CONSUMER_POLLING_INTERVAL: "60"
+              PAPERLESS_APPS: allauth.socialaccount.providers.openid_connect
+              OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: paperless-zitadel-oidc
+                    key: client_id
+              OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: paperless-zitadel-oidc
+                    key: client_secret
+              PAPERLESS_SOCIALACCOUNT_PROVIDERS: '{"openid_connect": {"EMAIL_AUTHENTICATION": true, "APPS": [{"provider_id": "sso", "name": "SSO", "client_id": "$(OIDC_CLIENT_ID)", "secret": "$(OIDC_CLIENT_SECRET)", "settings": {"server_url": "https://sso.dcunha.io", "oauth_pkce_enabled": true}}]}}'
+              PAPERLESS_ACCOUNT_ALLOW_SIGNUPS: "false"
+              PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS: "true"
+              PAPERLESS_CONSUMER_RECURSIVE: "true"
+              PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS: "true"
+              PAPERLESS_CONSUMER_DELETE_DUPLICATES: "true"
+              PAPERLESS_OCR_MODE: auto
+              PAPERLESS_OCR_CLEAN: clean
+              PAPERLESS_FILENAME_FORMAT: "{created_year}/{correspondent}/{document_type}/{title}"
+              PAPERLESS_FILENAME_DATE_ORDER: YMD
+              PAPERLESS_TASK_WORKERS: "1"
+              PAPERLESS_THREADS_PER_WORKER: "2"
+              S6_READ_ONLY_ROOT: "1"
+            envFrom:
+              - externalSecretRef:
+                  identifier: env
+              - externalSecretRef:
+                  identifier: generated
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  failureThreshold: 5
+                  httpGet:
+                    httpHeaders:
+                      - name: Host
+                        value: localhost
+                    path: /
+                    port: &port 8000
+                  initialDelaySeconds: 30
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  failureThreshold: 5
+                  httpGet:
+                    httpHeaders:
+                      - name: Host
+                        value: localhost
+                    path: /
+                    port: *port
+                  initialDelaySeconds: 30
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+            resources:
+              requests:
+                cpu: 100m
+                memory: 768Mi
+              limits:
+                memory: 3Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
+              readOnlyRootFilesystem: true
+
+    externalSecrets:
+      env:
+        dataFrom:
+          - extract:
+              key: paperless
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          template:
+            data:
+              PAPERLESS_ADMIN_USER: "{{ .PAPERLESS_ADMIN_USER }}"
+              PAPERLESS_ADMIN_PASSWORD: "{{ .PAPERLESS_ADMIN_PASSWORD }}"
+      generated:
+        dataFrom:
+          - sourceRef:
+              generatorRef:
+                apiVersion: generators.external-secrets.io/v1alpha1
+                kind: Password
+                name: paperless
+        refreshPolicy: CreatedOnce
+    persistence:
+      ocr:
+        type: nfs
+        path: /mnt/atlas/media/scanned-documents
+        server: 10.10.99.100
+        globalMounts:
+          - path: /ingest
+            subPath: ingest
+          - path: /documents
+            subPath: documents
+          - path: /export
+            subPath: export
+      run:
+        type: emptyDir
+        advancedMounts:
+          paperless:
+            init-run:
+              - path: /vol
+            app:
+              - path: /run
+                subPath: run
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          paperless:
+            app:
+              - path: /tmp
+                subPath: tmp
+
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.dcunha.io"
+        parentRefs:
+          - name: edge-gateway
+            namespace: network
+
+    service:
+      app:
+        ports:
+          http:
+            port: *port

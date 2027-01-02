@@ -1,0 +1,245 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/core/service_v1.json
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-backhaul
+spec:
+  selector:
+    app.kubernetes.io/instance: towonel
+    app.kubernetes.io/name: towonel-node
+  ports:
+    - name: https
+      port: 443
+      targetPort: 15001
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/core/service_v1.json
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-backhaul-apex
+spec:
+  selector:
+    app.kubernetes.io/instance: towonel
+    app.kubernetes.io/name: towonel-node
+  ports:
+    - name: https
+      port: 443
+      targetPort: 15001
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/backendtlspolicy_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: artemis-backhaul
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: artemis-backhaul
+  validation:
+    hostname: edge.dcunha.io
+    wellKnownCACertificates: System
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/backendtlspolicy_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: artemis-backhaul-apex
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: artemis-backhaul-apex
+  validation:
+    hostname: dcunha.io
+    wellKnownCACertificates: System
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: artemis
+  annotations:
+    external-dns.kubernetes.io/controller: none
+    gatus.home-operations.com/enabled: "false"
+spec:
+  parentRefs:
+    - name: external-gateway
+      namespace: network
+      sectionName: https
+  hostnames:
+    - "*.dcunha.io"
+  rules:
+    - backendRefs:
+        - name: artemis-backhaul
+          port: 443
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: artemis-apex
+  annotations:
+    external-dns.kubernetes.io/controller: none
+    gatus.home-operations.com/enabled: "false"
+spec:
+  parentRefs:
+    - name: external-gateway
+      namespace: network
+      sectionName: https
+  hostnames:
+    - dcunha.io
+  rules:
+    - backendRefs:
+        - name: artemis-backhaul-apex
+          port: 443
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/backendtrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: artemis
+spec:
+  healthCheck:
+    active:
+      interval: 5s
+      tcp: {}
+      timeout: 2s
+      type: TCP
+      unhealthyThreshold: 2
+  http1: {}
+  mergeType: StrategicMerge
+  responseOverride:
+    - match:
+        statusCodes:
+          - range:
+              end: 504
+              start: 502
+            type: Range
+      response:
+        body:
+          type: ValueRef
+          valueRef:
+            group: ""
+            kind: ConfigMap
+            name: home-down
+        contentType: text/html; charset=utf-8
+        statusCode: 503
+      source: Local
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: artemis
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: artemis-apex
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: artemis-git
+  timeout:
+    tcp:
+      connectTimeout: 3s
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: artemis-garage
+  annotations:
+    external-dns.kubernetes.io/controller: none
+    gatus.home-operations.com/enabled: "false"
+spec:
+  parentRefs:
+    - name: external-gateway
+      namespace: network
+      sectionName: https
+  hostnames:
+    - garage.dcunha.io
+  rules:
+    - backendRefs:
+        - name: artemis-backhaul
+          port: 443
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/backendtrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: artemis-garage
+spec:
+  connection:
+    bufferLimit: 8Mi
+  healthCheck:
+    active:
+      interval: 5s
+      tcp: {}
+      timeout: 2s
+      type: TCP
+      unhealthyThreshold: 2
+  http1: {}
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: artemis-garage
+  tcpKeepalive: {}
+  timeout:
+    http:
+      requestTimeout: 0s
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: artemis-git
+  annotations:
+    external-dns.kubernetes.io/controller: none
+    gatus.home-operations.com/enabled: "false"
+spec:
+  parentRefs:
+    - name: external-gateway
+      namespace: network
+      sectionName: https
+  hostnames:
+    - git.dcunha.io
+  rules:
+    - name: crawlers
+      matches:
+        - headers:
+            - name: User-Agent
+              type: RegularExpression
+              value: .* (Chrome/(118|119|120)\.0\.0\.0|Firefox/12[01]\.0)( .*)?
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: git-crawlers
+    - name: git
+      backendRefs:
+        - name: artemis-backhaul
+          port: 443
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/httproutefilter_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: git-crawlers
+spec:
+  directResponse:
+    body:
+      type: Inline
+      inline: This browser version is blocked because crawlers use it. Please update your browser.
+    contentType: text/plain
+    statusCode: 403
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/envoyextensionpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyExtensionPolicy
+metadata:
+  name: git-crawlers
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: artemis-git
+      sectionName: crawlers

@@ -1,0 +1,93 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: immich-microservices
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.2
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+
+    controllers:
+      app:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/immich-app/immich-server
+              tag: v4.0.1@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
+            env:
+              DB_URL:
+                valueFrom:
+                  secretKeyRef:
+                    name: immich-postgres
+                    key: url
+              IMMICH_CONFIG_FILE: /config/immich.json
+              IMMICH_MACHINE_LEARNING_URL: http://immich-ml.media.svc.cluster.local:3003
+              IMMICH_WORKERS_EXCLUDE: api
+              REDIS_DBINDEX: "2"
+              REDIS_HOSTNAME: dragonfly.database.svc.cluster.local
+            envFrom:
+              - secretRef:
+                  name: immich
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 4Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              readOnlyRootFilesystem: true
+
+    persistence:
+      postgres-server-ca:
+        type: secret
+        defaultMode: 0440
+        name: postgres-server-trust
+        globalMounts:
+          - path: /var/run/secrets/postgres-server-ca
+      library:
+        type: nfs
+        path: /mnt/atlas/media/photos
+        server: 10.10.99.100
+        advancedMounts:
+          app:
+            app:
+              - path: /usr/src/app/upload
+      config:
+        type: secret
+        name: immich
+        advancedMounts:
+          app:
+            app:
+              - path: /config/immich.json
+                subPath: immich.json
+                readOnly: true
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          app:
+            app:
+              - path: /tmp
+                subPath: tmp

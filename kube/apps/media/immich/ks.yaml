@@ -1,0 +1,66 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: immich-app
+spec:
+  targetNamespace: media
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: immich
+  path: ./kube/apps/media/immich/artemis/app
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: immich
+  interval: 1h
+  components:
+    - ../../../../../components/postgres
+    - ../../../../../components/oidc/app
+  postBuild:
+    substitute:
+      APP: immich
+      OIDC_CALLBACKS: /auth/login;/api/oauth/mobile-redirect
+      OIDC_GROUPS: app-admin;app-ops
+      OIDC_HOST: photos.dcunha.io
+      OIDC_LOGOUTS: ;/auth/login?autoLaunch=0
+      POSTGRES_EXTENSIONS: cube;earthdistance;pg_trgm;unaccent;uuid-ossp;vector;vchord
+  wait: false
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: immich-microservices
+spec:
+  targetNamespace: media
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: immich
+  path: ./kube/apps/media/immich/artemis/microservices
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: immich
+  interval: 1h
+  wait: false
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: immich-machine-learning
+spec:
+  targetNamespace: media
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: immich
+  path: ./kube/apps/media/immich/artemis/machine-learning
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: immich
+  interval: 1h
+  timeout: 10m
+  wait: false

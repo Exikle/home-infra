@@ -1,0 +1,196 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: shelfmark
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.2
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+    controllers:
+      shelfmark:
+        type: statefulset
+        annotations:
+          reloader.stakater.com/auto: "true"
+        statefulset:
+          podManagementPolicy: Parallel
+          volumeClaimTemplates:
+            - name: config
+              accessMode: ReadWriteOnce
+              dataSourceRef:
+                apiGroup: kopiur.home-operations.com
+                kind: Restore
+                name: "{{ .Release.Name }}"
+              size: 1Gi
+              storageClass: miroir
+        containers:
+          app:
+            image:
+              repository: ghcr.io/calibrain/shelfmark
+              tag: v1.9.2@sha256:09692224dbcb2ad8226256ad7ed9f3731ac5dcc391394bf36beab66a52a195e0
+            env:
+              ABB_ENABLED: "true"
+              ABB_HOSTNAME: audiobookbay.lu
+              AUDIOBOOK_LIBRARY_URL: "https://books.dcunha.io"
+              AUTH_METHOD: oidc
+              BOOKLORE_DESTINATION: bookdrop
+              BOOKLORE_HOST: http://alcove.media.svc.cluster.local:8080
+              BOOKLORE_USERNAME: exikle
+              BOOKS_OUTPUT_MODE: booklore
+              CALIBRE_WEB_URL: "https://books.dcunha.io"
+              DESTINATION_AUDIOBOOK: /media/books/ingest
+              DOCKERMODE: "true"
+              EXT_BYPASSER_TIMEOUT: "120000"
+              EXT_BYPASSER_URL: http://trawl.media.svc.cluster.local:8191
+              FILE_ORGANIZATION: none
+              FILE_ORGANIZATION_AUDIOBOOK: organize
+              FLASK_PORT: &port 8084
+              HARDLINK_TORRENTS_AUDIOBOOK: "false"
+              HIDE_LOCAL_AUTH: "true"
+              INGEST_DIR: /media/book-ingest
+              MAX_CONCURRENT_DOWNLOADS: "8"
+              OIDC_ADMIN_GROUP: app_admin
+              OIDC_AUTO_REDIRECT: "true"
+              OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: shelfmark-zitadel-oidc
+                    key: client_id
+              OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: shelfmark-zitadel-oidc
+                    key: client_secret
+              OIDC_DISCOVERY_URL: "https://sso.dcunha.io/.well-known/openid-configuration"
+              PGID: "1000"
+              PROWLARR_COLLAPSE_DUPLICATES: "false"
+              PROWLARR_URL: http://prowlarr.media.svc.cluster.local:80
+              PROWLARR_USE_SEED_PREFERENCES: "true"
+              PUID: "1000"
+              QBITTORRENT_CATEGORY_AUDIOBOOK: shelfmark-audiobooks
+              QBITTORRENT_URL: http://qbittorrent.media.svc.cluster.local:80
+              SEARCH_PAGE_TITLE: "Book & Audiobook Search"
+              SESSION_COOKIE_SECURE: "true"
+              SUPPORTED_FORMATS: epub
+              TEMPLATE_AUDIOBOOK_ORGANIZE: "{Author} - {Title}/{Title}"
+            envFrom:
+              - externalSecretRef:
+                  identifier: env
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  initialDelaySeconds: 30
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  initialDelaySeconds: 30
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  initialDelaySeconds: 10
+                  periodSeconds: 5
+                  failureThreshold: 30
+            resources:
+              requests:
+                cpu: 15m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              readOnlyRootFilesystem: true
+
+    externalSecrets:
+      env:
+        data:
+          - secretKey: PROWLARR_API_KEY
+            remoteRef:
+              key: prowlarr
+              property: PROWLARR_API_KEY
+          - secretKey: SHELFMARK_API_KEY
+            remoteRef:
+              key: shelfmark
+              property: SHELFMARK_API_KEY
+          - secretKey: SHELFMARK_CLIENT_TOKEN
+            remoteRef:
+              key: alcove
+              property: SHELFMARK_CLIENT_TOKEN
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          template:
+            data:
+              PROWLARR_API_KEY: "{{ .PROWLARR_API_KEY }}"
+              BOOKLORE_PASSWORD: "{{ .SHELFMARK_CLIENT_TOKEN }}"
+              SHELFMARK_API_KEY: "{{ .SHELFMARK_API_KEY }}"
+    persistence:
+      media:
+        type: nfs
+        path: /mnt/atlas/media
+        server: 10.10.99.100
+        globalMounts:
+          - path: /media
+      tmpfs:
+        type: emptyDir
+        advancedMounts:
+          shelfmark:
+            app:
+              - path: /home/shelfmark
+                subPath: home
+              - path: /var/log
+                subPath: log
+              - path: /tmp
+                subPath: tmp
+
+    route:
+      app:
+        hostnames:
+          - "booksearch.dcunha.io"
+        parentRefs:
+          - name: edge-gateway
+            namespace: network
+
+    service:
+      app:
+        ports:
+          http:
+            port: *port

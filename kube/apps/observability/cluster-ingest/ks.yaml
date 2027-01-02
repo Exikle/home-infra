@@ -1,0 +1,34 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app cluster-ingest
+spec:
+  targetNamespace: observability
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kube/apps/observability/cluster-ingest/artemis
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: cluster-ingest
+  interval: 1h
+  timeout: 5m
+  dependsOn:
+    - name: vm-operator
+  wait: true
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1alpha1
+      kind: PushSecret
+      current: status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
+    - apiVersion: operator.victoriametrics.com/v1beta1
+      kind: VMAuth
+      current: status.observedGeneration == metadata.generation && status.updateStatus == 'operational'
+    - apiVersion: operator.victoriametrics.com/v1beta1
+      kind: VMUser
+      current: >-
+        status.conditions.exists(c,
+        c.type == 'cluster-ingest.observability.vmauth.victoriametrics.com/Applied' &&
+        c.status == 'True' && c.observedGeneration == metadata.generation)

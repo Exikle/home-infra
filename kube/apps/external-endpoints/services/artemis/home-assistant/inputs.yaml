@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: home-assistant
+  labels:
+    external-endpoint.dcunha.io/template: http
+spec:
+  type: Static
+  defaultValues:
+    name: home-assistant
+    ip: 10.10.99.25
+    port: 8123
+    backendName: home-assistant
+    backendPort: 8123
+    hostname: ha.dcunha.io
+    protocol: http
+    gatus: https://ha.dcunha.io/manifest.json
+    gateways:
+      - name: edge-gateway
+        namespace: network
+        sectionName: https-dcunha

@@ -1,0 +1,222 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux-instance
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 0.66.0
+      url: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-instance
+  interval: 1h
+  valuesFrom:
+    - kind: ConfigMap
+      name: flux-instance-values
+  values:
+    commonAnnotations:
+      fluxcd.controlplane.io/reconcileArtifactEvery: 1h
+    instance:
+      distribution:
+        artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.66.0
+        version: "2.x"
+      components:
+        - source-controller
+        - kustomize-controller
+        - helm-controller
+        - notification-controller
+        - source-watcher
+      cluster:
+        networkPolicy: false
+      sync:
+        kind: OCIRepository
+        ref: "main"
+      kustomize:
+        patches:
+          - patch: |-
+              - op: add
+                path: /spec/deletionPolicy
+                value: Orphan
+              - op: add
+                path: /spec/commonMetadata
+                value:
+                  annotations:
+                    kustomize.toolkit.fluxcd.io/prune: disabled
+              - op: add
+                path: /spec/patches
+                value:
+                  - patch: |-
+                      apiVersion: kustomize.toolkit.fluxcd.io/v1
+                      kind: Kustomization
+                      metadata:
+                        name: _
+                      spec:
+                        commonMetadata:
+                          annotations:
+                            kustomize.toolkit.fluxcd.io/prune: disabled
+                        deletionPolicy: Orphan
+                        patches:
+                          - patch: |-
+                              apiVersion: helm.toolkit.fluxcd.io/v2
+                              kind: HelmRelease
+                              metadata:
+                                name: _
+                              spec:
+                                driftDetection:
+                                  ignore:
+                                    - paths: ["/spec/replicas"]
+                                      target:
+                                        group: apps
+                                        kind: (Deployment|StatefulSet)
+                                    - paths: ["/spec/suspend"]
+                                      target:
+                                        group: batch
+                                        kind: CronJob
+                                    - paths: ["/webhooks"]
+                                      target:
+                                        group: admissionregistration.k8s.io
+                                        kind: (MutatingWebhookConfiguration|ValidatingWebhookConfiguration)
+                                  mode: enabled
+                                install:
+                                  crds: CreateReplace
+                                  serverSideApply: true
+                                  strategy:
+                                    name: RetryOnFailure
+                                rollback:
+                                  cleanupOnFail: true
+                                  recreate: true
+                                  serverSideApply: enabled
+                                upgrade:
+                                  cleanupOnFail: true
+                                  crds: CreateReplace
+                                  serverSideApply: enabled
+                                  strategy:
+                                    name: RemediateOnFailure
+                                  remediation:
+                                    remediateLastFailure: true
+                                    retries: 2
+                            target:
+                              group: helm.toolkit.fluxcd.io
+                              kind: HelmRelease
+                        retryInterval: 1m
+                    target:
+                      group: kustomize.toolkit.fluxcd.io
+                      kind: Kustomization
+                      labelSelector: home-infra/flux-defaults!=from-component
+            target:
+              group: kustomize.toolkit.fluxcd.io
+              kind: Kustomization
+              name: flux-system
+          - patch: |-
+              - op: add
+                path: /spec/verify
+                value:
+                  provider: cosign
+                  secretRef:
+                    name: cosign-public-key
+            target:
+              kind: OCIRepository
+              name: flux-system
+          - patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: all
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: manager
+                        resources:
+                          limits:
+                            memory: 2Gi
+            target:
+              kind: Deployment
+              name: (kustomize-controller|helm-controller|source-controller)
+          - patch: |-
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --concurrent=10
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --requeue-dependency=5s
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --interval-jitter-percentage=25
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --watch-configs-label-selector=owner!=helm
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --oom-watch-memory-threshold=95
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --oom-watch-interval=500ms
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --feature-gates=CancelHealthCheckOnNewRevision=true,DisableChartDigestTracking=true,OOMWatch=true
+            target:
+              kind: Deployment
+              name: helm-controller
+          - patch: |-
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --concurrent=20
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --requeue-dependency=5s
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --interval-jitter-percentage=25
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --watch-configs-label-selector=owner!=helm
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --feature-gates=CancelHealthCheckOnNewRevision=true
+              - op: replace
+                path: /spec/template/spec/volumes/0
+                value:
+                  name: temp
+                  emptyDir:
+                    medium: Memory
+            target:
+              kind: Deployment
+              name: kustomize-controller
+          - patch: |-
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --concurrent=10
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --requeue-dependency=5s
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --interval-jitter-percentage=25
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --helm-cache-max-size=10
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --helm-cache-ttl=60m
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --helm-cache-purge-interval=5m
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --feature-gates=CacheSecretsAndConfigMaps=true
+            target:
+              kind: Deployment
+              name: source-controller
+          - patch: |-
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --interval-jitter-percentage=25
+            target:
+              kind: Deployment
+              name: source-watcher

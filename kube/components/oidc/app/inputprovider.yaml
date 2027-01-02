@@ -1,0 +1,22 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: ${OIDC_CLIENT:=${APP}}-oidc
+  labels:
+    oidc.dcunha.io/client: "true"
+spec:
+  type: Static
+  defaultValues:
+    callbacks: "${OIDC_CALLBACKS:=/oauth2/callback}"
+    client: ${OIDC_CLIENT:=${APP}}
+    gateway: "${OIDC_GATEWAY:=false}"
+    groups: "${OIDC_GROUPS:=app-admin}"
+    host: ${OIDC_HOST:=${APP}.dcunha.io}
+    idKey: ${OIDC_ID_KEY:=client_id}
+    logouts: "${OIDC_LOGOUTS:=;/}"
+    name: ${OIDC_NAME:=${APP}}
+    route: ${HTTP_ROUTE_TARGET:=${APP}}
+    secret: ${OIDC_SECRET:=${APP}-zitadel-oidc}
+    secretKey: ${OIDC_SECRET_KEY:=client_secret}

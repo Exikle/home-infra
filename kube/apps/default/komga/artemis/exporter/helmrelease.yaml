@@ -1,0 +1,78 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: komga-exporter
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 0.20.2
+      url: oci://ghcr.io/prometheus-community/charts/prometheus-json-exporter
+  interval: 1h
+  values:
+    additionalVolumeMounts:
+      - name: config
+        mountPath: /config/config.yml
+        readOnly: true
+        subPath: config.yml
+    additionalVolumes:
+      - name: config
+        secret:
+          secretName: komga-exporter-secret
+    deploymentAnnotations:
+      reloader.stakater.com/auto: "true"
+    extraArgs:
+      - name: --config.file
+        value: /config/config.yml
+      - name: --log.level
+        value: warn
+    fullnameOverride: komga-exporter
+    image:
+      repository: quay.io/prometheuscommunity/json-exporter
+      tag: v0.8.0@sha256:3aad20d41a0b31dfaaf7ab1a091440e92a82a61ef68b76750eac0ad50a983652
+    livenessProbe: &probe
+      httpGet:
+        path: /metrics
+        port: http
+      initialDelaySeconds: 5
+      periodSeconds: 30
+    podSecurityContext:
+      fsGroup: 1000
+      fsGroupChangePolicy: OnRootMismatch
+      runAsGroup: 1000
+      runAsNonRoot: true
+      runAsUser: 1000
+    readinessProbe: *probe
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+      readOnlyRootFilesystem: true
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: komga-exporter
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: komga-exporter
+              spec:
+                template:
+                  spec:
+                    automountServiceAccountToken: false

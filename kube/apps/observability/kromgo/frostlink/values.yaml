@@ -1,0 +1,11 @@
+httpRoute:
+  annotations:
+    gatus.home-operations.com/endpoint: |-
+      url: "http://kromgo.observability.svc.cluster.local:8080/readyz"
+      conditions: ["[STATUS] == 200"]
+      client:
+        dns-resolver: ""
+  parentRefs:
+    - name: external-gateway
+      namespace: network
+      sectionName: https

@@ -1,0 +1,62 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: paperless-tika
+spec:
+  targetNamespace: media
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: paperless
+  path: ./kube/apps/media/paperless/artemis/tika
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: paperless
+  interval: 1h
+  wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: paperless-gotenberg
+spec:
+  targetNamespace: media
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: paperless
+  path: ./kube/apps/media/paperless/artemis/gotenberg
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: paperless
+  interval: 1h
+  wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: paperless-app
+spec:
+  targetNamespace: media
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: paperless
+  path: ./kube/apps/media/paperless/artemis/app
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: paperless
+  interval: 1h
+  components:
+    - ../../../../../components/kopiur
+    - ../../../../../components/postgres
+    - ../../../../../components/oidc/app
+  postBuild:
+    substitute:
+      APP: paperless
+      OIDC_CALLBACKS: /accounts/oidc/sso/login/callback/
+  wait: false

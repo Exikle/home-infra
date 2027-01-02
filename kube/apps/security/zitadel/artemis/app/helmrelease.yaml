@@ -1,0 +1,122 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: zitadel
+  annotations:
+    postgres.dcunha.io/skip-patch: "true"
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 10.5.0
+      url: oci://ghcr.io/zitadel/zitadel-charts/zitadel
+  interval: 1h
+  values:
+    annotations:
+      reloader.stakater.com/auto: "true"
+    env:
+      - name: ZITADEL_DATABASE_POSTGRES_DSN
+        valueFrom:
+          secretKeyRef:
+            name: zitadel-postgres
+            key: url
+    envVarsSecret: zitadel
+    extraVolumeMounts:
+      - name: postgres-server-ca
+        mountPath: /var/run/secrets/postgres-server-ca
+        readOnly: true
+    extraVolumes:
+      - name: postgres-server-ca
+        secret:
+          defaultMode: 0440
+          secretName: postgres-server-trust
+    gateway:
+      httpRoute:
+        enabled: true
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            url: https://sso.dcunha.io/debug/healthz
+            conditions: ["[STATUS] == 200"]
+        hostnames:
+          - sso.dcunha.io
+        parentRefs:
+          - name: edge-gateway
+            namespace: network
+    image:
+      tag: v4.23.2@sha256:4faf6b9c782592d2292f608baa730b9f93d24bba0104d0eb77475e7f6be95323
+    initJob:
+      command: zitadel
+    login:
+      annotations:
+        reloader.stakater.com/auto: "true"
+      gateway:
+        httpRoute:
+          enabled: true
+          hostnames:
+            - sso.dcunha.io
+          parentRefs:
+            - name: edge-gateway
+              namespace: network
+      image:
+        tag: v4.23.2@sha256:a1fb209813750e6ca03b04d204c90c854d9b41ad3faa9951895ad9dc493873bf
+      resources:
+        requests:
+          cpu: 10m
+          memory: 128Mi
+        limits:
+          memory: 256Mi
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+    zitadel:
+      configmapConfig:
+        DefaultInstance:
+          DomainPolicy:
+            UserLoginMustBeDomain: false
+          LabelPolicy:
+            HideLoginNameSuffix: true
+          LoginPolicy:
+            AllowRegister: false
+        ExternalDomain: sso.dcunha.io
+        ExternalPort: 443
+        ExternalSecure: true
+        FirstInstance:
+          InstanceName: dcunha
+          Org:
+            Machine:
+              Machine:
+                Name: Zitadel Operator
+                Username: zitadel-operator
+              MachineKey: null
+            Name: dcunha.io
+        HTTPClient:
+          DenyList:
+            - localhost
+            - 0.0.0.0/8
+            - 10.0.0.0/11
+            - 10.32.0.0/13
+            - 10.40.0.0/15
+            - 10.44.0.0/14
+            - 10.48.0.0/12
+            - 10.64.0.0/10
+            - 10.128.0.0/9
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 198.18.0.0/15
+            - ::/128
+            - ::1/128
+            - fc00::/7
+            - fe80::/10
+      masterkeySecretName: zitadel

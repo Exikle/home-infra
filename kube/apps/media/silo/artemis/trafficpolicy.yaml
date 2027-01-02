@@ -1,0 +1,35 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/backendtrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: silo
+spec:
+  mergeType: JSONMerge
+  rateLimit:
+    local:
+      rules:
+        - clientSelectors:
+            - methods:
+                - value: POST
+              path:
+                type: RegularExpression
+                value: "^/api/v2/auth/(login|device/start)$"
+              sourceCIDR:
+                type: Distinct
+                value: 0.0.0.0/0
+          limit:
+            requests: 10
+            unit: Minute
+        - clientSelectors:
+            - sourceCIDR:
+                invert: true
+                type: Distinct
+                value: 10.10.0.0/17
+          limit:
+            requests: 1200
+            unit: Minute
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: silo-app

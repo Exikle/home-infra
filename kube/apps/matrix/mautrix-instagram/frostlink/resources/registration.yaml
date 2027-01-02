@@ -1,0 +1,20 @@
+---
+id: instagram
+url: http://mautrix-instagram.matrix.svc:29330
+as_token: "{{ .AS_TOKEN }}"
+hs_token: "{{ .HS_TOKEN }}"
+sender_localpart: instagrambot
+rate_limited: false
+namespaces:
+  users:
+    - regex: '^@instagrambot:frostlink\.dev$'
+      exclusive: true
+    - regex: '^@instagram_.*:frostlink\.dev$'
+      exclusive: true
+  aliases: []
+  rooms: []
+de.sorunome.msc2409.push_ephemeral: true
+io.element.msc4190: true
+push_ephemeral: true
+org.matrix.msc3202: true
+receive_ephemeral: true

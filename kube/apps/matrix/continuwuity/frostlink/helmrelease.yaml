@@ -1,0 +1,165 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app continuwuity
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.2
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+    controllers:
+      continuwuity:
+        type: statefulset
+        annotations:
+          reloader.stakater.com/auto: "true"
+        statefulset:
+          volumeClaimTemplates:
+            - name: config
+              accessMode: ReadWriteOnce
+              dataSourceRef:
+                apiGroup: kopiur.home-operations.com
+                kind: Restore
+                name: "{{ .Release.Name }}"
+              globalMounts:
+                - path: /data
+              size: 10Gi
+              storageClass: openebs-zfs
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: forgejo.ellis.link/continuwuation/continuwuity
+              tag: v26.11.1@sha256:85e6ebbd27532cc71c7be3cd41357fb13c03ddf8cffce348eda396caf45e2fc2
+            env:
+              CONDUWUIT_CONFIG: /etc/conduwuit/conduwuit.toml
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /_matrix/federation/v1/version
+                    port: 8080
+                  timeoutSeconds: 3
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  failureThreshold: 30
+                  httpGet:
+                    path: /_matrix/federation/v1/version
+                    port: 8080
+                  periodSeconds: 5
+            resources:
+              requests:
+                cpu: 150m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - "ALL"
+    externalSecrets:
+      app:
+        dataFrom:
+          - extract:
+              key: continuwuity
+        forceRename: continuwuity
+        refreshInterval: 1m
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          creationPolicy: Owner
+          name: continuwuity
+          template:
+            templateFrom:
+              - configMap:
+                  items:
+                    - key: conduwuit.toml
+                  name: continuwuity-configmap
+    persistence:
+      conduwuit-toml:
+        type: secret
+        name: continuwuity
+        globalMounts:
+          - path: /etc/conduwuit/conduwuit.toml
+            subPath: conduwuit.toml
+            readOnly: true
+      tmp:
+        type: emptyDir
+    route:
+      app:
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            name: continuwuity
+        hostnames:
+          - matrix.frostlink.dev
+        parentRefs:
+          - name: external-gateway
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 8080
+          - filters:
+              - requestRedirect:
+                  path:
+                    replaceFullPath: /
+                    type: ReplaceFullPath
+                  statusCode: 302
+                type: RequestRedirect
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: /_continuwuity/metrics
+      wellknown:
+        hostnames:
+          - frostlink.dev
+        parentRefs:
+          - name: external-gateway
+            namespace: network
+            sectionName: https
+        rules:
+          - matches:
+              - path:
+                  type: Exact
+                  value: /.well-known/matrix/server
+              - path:
+                  type: Exact
+                  value: /.well-known/matrix/client
+            backendRefs:
+              - identifier: app
+                port: 8080
+    service:
+      app:
+        controller: continuwuity
+        ports:
+          http:
+            port: 8080
+    serviceMonitor:
+      app:
+        endpoints:
+          - interval: 1m
+            path: /_continuwuity/metrics
+            port: http

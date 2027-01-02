@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmauth_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: cluster-ingest
+spec:
+  image:
+    repository: docker.io/victoriametrics/vmauth
+    tag: v1.159.0@sha256:67f64c6321c1703cb9c0f80e65c5ba337ff620c2b995c9feb3ccf75281ae3666
+  configReloaderImage: docker.io/victoriametrics/operator:config-reloader-v0.76.0@sha256:9cd445beaa43c3e6481918562c0aaa4e81c0afc9e10e2895f120b553b3079381
+  secrets:
+    - cluster-ingest-tls
+  extraArgs:
+    tls: "true"
+    tlsCertFile: /etc/vm/secrets/cluster-ingest-tls/tls.crt
+    tlsKeyFile: /etc/vm/secrets/cluster-ingest-tls/tls.key
+  userSelector:
+    matchLabels:
+      app.kubernetes.io/name: cluster-ingest
+  port: "8427"
+  internalListenPort: "8426"
+  networkPolicy:
+    ingress:
+      - from:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: network
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: towonel-agent
+        ports:
+          - port: 8427
+            protocol: TCP
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: vmagent
+        ports:
+          - port: 8426
+            protocol: TCP
+          - port: 8435
+            protocol: TCP
+  readinessProbe:
+    periodSeconds: 5
+  useStrictSecurity: true
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

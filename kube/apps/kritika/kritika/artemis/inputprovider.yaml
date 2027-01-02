@@ -1,0 +1,28 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: kritika-postgres
+  labels:
+    postgres.dcunha.io/role: "true"
+spec:
+  type: Static
+  defaultValues:
+    database: kritika
+    extensions: vector;vchord
+    owner: kritika
+    secret: kritika-database-owner
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourcesetinputprovider_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: kritika-app-postgres
+  labels:
+    postgres.dcunha.io/role: "true"
+spec:
+  type: Static
+  defaultValues:
+    owner: kritika_app
+    secret: kritika-database-app

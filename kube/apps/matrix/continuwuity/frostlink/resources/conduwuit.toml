@@ -1,0 +1,47 @@
+[global]
+server_name = "frostlink.dev"
+address = ["::"]
+port = 8080
+
+database_path = "/data"
+
+max_request_size = 20971520
+
+# DNS Optimisation
+dns_timeout = 15
+query_over_tcp_only = true
+ip_lookup_strategy = 1
+
+cache_capacity_modifier = 1.5
+
+allow_prometheus_metrics = true
+
+# User settings
+allow_encryption = true
+allow_federation = true
+allow_registration = false
+forget_forced_upon_leave = true
+new_user_displayname_suffix = ""
+suspend_on_register = false
+
+allow_public_room_directory_over_federation = false
+lockdown_public_room_directory = true
+require_auth_for_profile_requests = true
+
+registration_token = "{{ .registration_token }}"
+
+[global.oauth]
+compatibility_mode = "exclusive"
+
+[global.oauth.oidc]
+discovery_url = "https://sso.dcunha.io"
+client_id = "{{ .zitadel_client_id }}"
+client_secret = "{{ .zitadel_client_secret }}"
+additional_trusted_audiences = ["project-900216cd-960f-4330-b106-952655d04356"]
+
+[global.well_known]
+client = "https://matrix.frostlink.dev"
+server = "matrix.frostlink.dev:443"
+
+[global.matrix_rtc]
+foci = [{ type = "livekit", livekit_service_url = "https://livekit.frostlink.dev" }]

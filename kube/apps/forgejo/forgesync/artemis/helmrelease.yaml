@@ -1,0 +1,98 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgesync
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.2
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 30m
+  values:
+    controllers:
+      forgesync:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+        containers:
+          app:
+            image:
+              repository: git.dcunha.io/nightport/forgesync
+              tag: 0.0.6@sha256:608f6aa4a96c092da50a54f54f9ad14eb8560ad149b7b19b8c4106c5fca89508
+            args:
+              - run
+            env:
+              FORGESYNC_SOURCE_URL: http://forgejo.external-endpoints.svc.cluster.local:3000
+              FORGESYNC_BOT_USERNAME: dawn-bot
+              FORGESYNC_INITIAL_BACKFILL: 24h
+              FORGESYNC_LOG_FORMAT: json
+            envFrom:
+              - secretRef:
+                  name: forgesync-secret
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: &port 8080
+                  initialDelaySeconds: 5
+                  periodSeconds: 30
+            resources:
+              requests:
+                cpu: 5m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    externalSecrets:
+      env:
+        refreshInterval: 5m
+        dataFrom:
+          - extract:
+              key: forgejo
+          - extract:
+              key: github
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          name: forgesync-secret
+          template:
+            data:
+              FORGESYNC_SOURCE_TOKEN: "{{ .DAWN_BOT_FORGESYNC_TOKEN }}"
+              FORGESYNC_GITHUB_TOKEN: "{{ .GITHUB_PAT }}"
+    persistence:
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    serviceMonitor:
+      app:
+        endpoints:
+          - port: http
+            path: /metrics
+            interval: 60s
+            scrapeTimeout: 15s

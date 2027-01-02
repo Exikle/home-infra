@@ -6,6 +6,7 @@ The first run in a new checkout downloads the packages of hooks/python."""
 from pathlib import Path
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -551,6 +552,27 @@ class LandArtifactTests(unittest.TestCase):
 
 
 class PublishedClustersTests(unittest.TestCase):
+    def test_artifact_holds_only_its_own_cluster(self):
+        workflow = (MISE.parent / ".forgejo/workflows/oci-push.yaml").read_text()
+        rules = dict(zip(("artemis", "frostlink"), re.findall(r'ignore-paths: "(.*)"', workflow), strict=True))
+        for cluster, other in (("artemis", "frostlink"), ("frostlink", "artemis")):
+            shipped = ["kube/apps/a/b/ks.yaml", "kube/apps/a/b/base/x.yaml", f"kube/apps/a/b/{cluster}/x.yaml", "kube/apps/a/namespace.yaml",
+                       "kube/components/a/x.yaml", "kube/base/a/b/x.yaml", f"kube/clusters/{cluster}/components/a/x.yaml", f"kube/clusters/{cluster}/apps/a/x.yaml", f"kube/clusters/{cluster}/flux/x.yaml"]
+            left_out = [f"kube/apps/a/b/{other}/x.yaml", f"kube/clusters/{other}/apps/a/x.yaml", f"kube/clusters/{cluster}/talos/x.yaml",
+                        f"kube/clusters/{cluster}/bootstrap/x.yaml", f"kube/clusters/{cluster}/kubeconfig", "kube/clusters/tasks.toml", "AGENTS.md"]
+            with self.subTest(cluster=cluster), tempfile.TemporaryDirectory() as tmp:
+                subprocess.run(["git", "init", "-q", tmp], check=True)
+                Path(tmp, ".gitignore").write_text(rules[cluster].replace(",", "\n") + "\n")
+                found = subprocess.run(["git", "check-ignore", "--no-index", *shipped, *left_out], cwd=tmp, capture_output=True, text=True)
+                self.assertEqual(found.stdout.split(), left_out, found.stderr)
+
+    def test_every_folder_that_flux_reads_starts_a_publish(self):
+        paths = (MISE.parent / ".forgejo/workflows/oci-push.yaml").read_text().split("    paths:\n")[1].split("  workflow_dispatch")[0]
+        shared = [f"kube/{d.name}" for d in (MISE.parent / "kube").iterdir() if d.is_dir() and d.name != "clusters"]
+        own = [f"kube/clusters/*/{d}" for d in ("apps", "components", "flux") if any((MISE.parent / "kube/clusters").glob(f"*/{d}"))]
+        for folder in (*shared, *own):
+            self.assertIn(f"- {folder}/**\n", paths)
+
     def test_picks_the_clusters_that_changed(self):
         workflow = (MISE.parent / ".forgejo/workflows/oci-push.yaml").read_text()
         start = workflow.index("          set -euo pipefail\n")
@@ -580,6 +602,8 @@ class PublishedClustersTests(unittest.TestCase):
             only_frostlink = commit("kube/clusters/frostlink/flux/a", "1")
             shared = commit("kube/base/a", "1")
             docs = commit("README.md", "1")
+            app = commit("kube/apps/n/a/frostlink/a", "1")
+            app_base = commit("kube/apps/n/a/base/a", "1")
             broken = commit(check, "exit 1\n")
             repaired = commit(check, "exit 0\n")
             component = commit("kube/components/b", "1")
@@ -592,6 +616,8 @@ class PublishedClustersTests(unittest.TestCase):
                 ("shared component", "push", repaired, component, 0, both),
                 ("component of one cluster", "push", component, cluster_component, 0, artemis),
                 ("nothing that Flux reads", "push", shared, docs, 0, none),
+                ("app folder of one cluster", "push", docs, app, 0, frostlink),
+                ("base folder of an app", "push", app, app_base, 0, both),
                 ("first push", "push", "0" * 40, docs, 0, both),
                 ("manual run", "workflow_dispatch", "", docs, 0, both),
                 ("unknown commit before", "push", "1" * 40, docs, 0, both),

@@ -1,0 +1,103 @@
+---
+komga:
+  eventListener:
+    enabled: true
+    metadataLibraryFilter: []
+    metadataSeriesExcludeFilter: []
+    notificationsLibraryFilter: []
+  metadataUpdate:
+    default:
+      libraryType: "MANGA"
+      updateModes:
+        - API
+      aggregate: true
+      mergeTags: true
+      mergeGenres: true
+      bookCovers: true
+      seriesCovers: true
+      overrideExistingCovers: true
+      overrideComicInfo: true
+      postProcessing:
+        seriesTitle: true
+        seriesTitleLanguage: "en"
+        fallbackToAltTitle: true
+        alternativeSeriesTitles: true
+        alternativeSeriesTitleLanguages:
+          - "en"
+          - "ja"
+          - "ja-ro"
+          - "ko"
+          - "ko-ro"
+        orderBooks: true
+        scoreTagName: "score"
+        readingDirectionValue:
+        languageValue: "en"
+        originalPublisherTagName:
+        publisherTagNames:
+          - tagName: "English Publisher"
+            language: "en"
+          - tagName: "Japanese Publisher"
+            language: "ja"
+          - tagName: "Korean Publisher"
+            language: "ko"
+          - tagName: "Japanese Publisher (Romaji)"
+            language: "ja-ro"
+          - tagName: "Korean Publisher (Romaji)"
+            language: "ko-ro"
+
+database:
+  file: /config/database.sqlite
+
+# One log line per outbound request (komf's default BASIC) floods the pod log on a full refresh.
+httpLogLevel: NONE
+
+metadataProviders:
+  defaultProviders:
+    mangaUpdates:
+      priority: 10
+      enabled: true
+      mediaType: "MANGA"
+      authorRoles:
+        - "WRITER"
+      artistRoles:
+        - "PENCILLER"
+        - "INKER"
+        - "COLORIST"
+        - "LETTERER"
+        - "COVER"
+    aniList:
+      priority: 40
+      enabled: true
+      mediaType: "MANGA"
+      tagsScoreThreshold: 60
+      tagsSizeLimit: 15
+    yenPress:
+      priority: 50
+      enabled: false
+      mediaType: "MANGA"
+    viz:
+      priority: 70
+      enabled: false
+    bookWalker:
+      priority: 80
+      enabled: true
+      mediaType: "MANGA"
+    mangaDex:
+      priority: 90
+      enabled: true
+      coverLanguages:
+        - "en"
+        - "ja"
+    bangumi:
+      priority: 100
+      enabled: false
+    comicVine:
+      priority: 110
+      enabled: false
+    webtoons:
+      priority: 130
+      enabled: false
+    mangaBaka:
+      priority: 140
+      enabled: false
+      mode: API

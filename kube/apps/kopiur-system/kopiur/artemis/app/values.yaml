@@ -1,0 +1,10 @@
+features:
+  kopiaUi:
+    enabled: true
+monitoring:
+  dashboards:
+    enabled: true
+    grafanaOperator:
+      enabled: true
+      matchLabels:
+        dashboards: grafana

@@ -1,0 +1,49 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/operator.victoriametrics.com/vmrule_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: frostlink
+spec:
+  groups:
+    - name: vmagent.rules
+      rules:
+        - alert: VmagentQueueGrowing
+          annotations:
+            description: >-
+              vmagent on Frostlink has {{ $value | humanize1024 }}B waiting for destination {{ $labels.name }} (1 is the local store, 2 is Artemis). At 1 GB it drops the oldest data. Check that store, and the towonel tunnel for destination 2.
+            summary: Metrics from Frostlink are not reaching a store.
+          expr: vm_persistentqueue_bytes_pending{job="vmagent-vmagent"} > 1e8
+          for: 15m
+          labels:
+            severity: warning
+        - alert: VmagentDataRejected
+          annotations:
+            description: >-
+              Destination {{ $labels.url }} (1 is the local store, 2 is Artemis) rejected data from vmagent on Frostlink, and vmagent dropped it. Check the vmagent logs, and the cluster-ingest VMAuth on Artemis for destination 2.
+            summary: A store is rejecting metrics from Frostlink.
+          expr: increase(vmagent_remotewrite_packets_dropped_total{job="vmagent-vmagent"}[15m]) > 0
+          labels:
+            severity: warning
+    - name: oci.rules
+      rules:
+        - alert: OciEgressBudgetHigh
+          annotations:
+            description: >-
+              {{ printf "%.2f" $value }} TB egressed on the public interface over the last 28 days, past 70% of Oracle's 10 TB Always Free allowance. Check whether Jellyfin streaming is driving it.
+            summary: OCI egress past 70% of the free-tier allowance.
+          expr: >-
+            (sum(increase(node_network_transmit_bytes_total{device="enp0s6"}[28d])) / 1e12 > 7) <= 9
+          for: 1h
+          labels:
+            severity: warning
+        - alert: OciEgressBudgetCritical
+          annotations:
+            description: >-
+              {{ printf "%.2f" $value }} TB egressed on the public interface over the last 28 days, past 90% of Oracle's 10 TB Always Free allowance. Exceeding it starts incurring charges.
+            summary: OCI egress past 90% of the free-tier allowance.
+          expr: >-
+            sum(increase(node_network_transmit_bytes_total{device="enp0s6"}[28d])) / 1e12 > 9
+          for: 1h
+          labels:
+            severity: critical

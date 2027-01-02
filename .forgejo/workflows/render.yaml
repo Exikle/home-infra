@@ -8,6 +8,7 @@ on:
     branches:
       - main
     paths:
+      - kube/apps/**
       - kube/base/**
       - kube/components/**
       - kube/clusters/*/apps/**
@@ -99,6 +100,11 @@ jobs:
           printf 'changed:\n'
           while IFS= read -r -d '' file; do
             printf '%q\n' "$file"
+            if [[ $file =~ ^kube/apps/[^/]+/[^/]+/(artemis|frostlink)/ ]]; then
+              if [ "${BASH_REMATCH[1]}" = artemis ]; then artemis=true; else frostlink=true; fi
+            elif [[ $file == kube/apps/* ]]; then
+              artemis=true; frostlink=true
+            fi
             case "$file" in
               kube/base/*|kube/components/*|.mise/config.toml) artemis=true; frostlink=true ;;
               .forgejo/workflows/render.yaml|scripts/check-schema-report.py|scripts/check-root-lists.sh) artemis=true; frostlink=true ;;

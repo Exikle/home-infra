@@ -1,0 +1,159 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: t3-artemis-claude-opus-5-6
+spec:
+  baseURL: http://cliproxyapi.cortex.svc.cluster.local:8317/v1
+  match:
+    model: cliproxy/claude-opus-5-6
+  parentRefs:
+    - kind: HTTPRoute
+      name: t3-artemis-models
+  policies:
+    auth:
+      secretRef:
+        name: agentgateway-cliproxy
+    finalTransformations:
+      - expression: '"claude-opus-5-6"'
+        field: model
+    health:
+      eviction:
+        consecutiveFailures: 1
+        duration: 5m
+      unhealthyCondition: response.code == 429 || response.code >= 500
+  provider: Anthropic
+  visibility: Internal
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: t3-artemis-claude-sonnet-5-6
+spec:
+  baseURL: http://cliproxyapi.cortex.svc.cluster.local:8317/v1
+  match:
+    model: cliproxy/claude-sonnet-5-6
+  parentRefs:
+    - kind: HTTPRoute
+      name: t3-artemis-models
+  policies:
+    auth:
+      secretRef:
+        name: agentgateway-cliproxy
+    finalTransformations:
+      - expression: '"claude-sonnet-5-6"'
+        field: model
+    health:
+      eviction:
+        consecutiveFailures: 1
+        duration: 5m
+      unhealthyCondition: response.code == 429 || response.code >= 500
+  provider: Anthropic
+  visibility: Internal
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: t3-artemis-gpt-6-2-sol
+spec:
+  baseURL: http://cliproxyapi.cortex.svc.cluster.local:8317/v1
+  match:
+    model: cliproxy/gpt-6.2-sol
+  parentRefs:
+    - kind: HTTPRoute
+      name: t3-artemis-models
+  policies:
+    auth:
+      secretRef:
+        name: agentgateway-cliproxy
+    finalTransformations:
+      - expression: '"gpt-6.2-sol"'
+        field: model
+      - expression: '"default"'
+        field: service_tier
+    health:
+      eviction:
+        consecutiveFailures: 1
+        duration: 5m
+      unhealthyCondition: response.code == 429 || response.code >= 500
+  provider: OpenAI
+  visibility: Internal
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: t3-artemis-lane-lead
+spec:
+  match:
+    model: lane/lead
+  parentRefs:
+    - kind: HTTPRoute
+      name: t3-artemis-models
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: t3-artemis-claude-opus-5-6 }
+          priority: 0
+        - modelRef: { name: t3-artemis-gpt-6-2-sol }
+          priority: 1
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: t3-artemis-lane-build
+spec:
+  match:
+    model: lane/build
+  parentRefs:
+    - kind: HTTPRoute
+      name: t3-artemis-models
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: t3-artemis-gpt-6-2-sol }
+          priority: 0
+        - modelRef: { name: t3-artemis-claude-sonnet-5-6 }
+          priority: 1
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: t3-artemis-lane-review
+spec:
+  match:
+    model: lane/review
+  parentRefs:
+    - kind: HTTPRoute
+      name: t3-artemis-models
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: t3-artemis-claude-opus-5-6 }
+          priority: 0
+        - modelRef: { name: t3-artemis-gpt-6-2-sol }
+          priority: 1
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: t3-artemis-lane-research
+spec:
+  match:
+    model: lane/research
+  parentRefs:
+    - kind: HTTPRoute
+      name: t3-artemis-models
+  virtualModel:
+    failover:
+      targets:
+        - modelRef: { name: t3-artemis-claude-sonnet-5-6 }
+          priority: 0
+        - modelRef: { name: t3-artemis-gpt-6-2-sol }
+          priority: 1

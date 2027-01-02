@@ -1,0 +1,70 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: lldpd
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.2
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      hostNetwork: true
+      securityContext:
+        runAsNonRoot: false
+        runAsUser: 0
+        runAsGroup: 0
+    controllers:
+      lldpd:
+        type: daemonset
+        containers:
+          app:
+            image:
+              repository: ghcr.io/lldpd/lldpd
+              tag: 1.0.23@sha256:cec30dd15b04e15605ba03155f4bff217c61e923b9bb9e8e346d432ceba64b4d
+            args:
+              - -I
+              - "*,!cilium*,!lxc*"
+              - -m
+              - 10.10.99.*
+            resources:
+              requests:
+                cpu: 5m
+              limits:
+                memory: 32Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+                add:
+                  - CHOWN
+                  - DAC_OVERRIDE
+                  - FOWNER
+                  - NET_ADMIN
+                  - NET_RAW
+                  - SETGID
+                  - SETPCAP
+                  - SETUID
+                  - SYS_CHROOT
+    persistence:
+      os-release:
+        type: hostPath
+        hostPath: /etc/os-release
+        hostPathType: File
+        globalMounts:
+          - path: /etc/os-release
+            readOnly: true
+      run:
+        type: emptyDir
+        globalMounts:
+          - path: /run

@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app headscale
+spec:
+  targetNamespace: network
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kube/apps/network/headscale/frostlink
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: headscale
+  interval: 1h
+  components:
+    - ../../../../components/kopiur
+    - ../../../../components/kopiur-deep-verify
+  postBuild:
+    substitute:
+      APP: *app
+      KOPIUR_CLAIM: data
+      KOPIUR_DEEP_VERIFY_CAPACITY: 1Gi
+      KOPIUR_STAGING_STORAGECLASS: openebs-zfs
+  wait: false
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: *app
+      namespace: network

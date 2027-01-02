@@ -1,0 +1,157 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cliproxyapi
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      layerSelector:
+        mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+        operation: copy
+      ref:
+        tag: 5.5.2
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+    controllers:
+      cliproxyapi:
+        type: statefulset
+        annotations:
+          reloader.stakater.com/auto: "true"
+        statefulset:
+          podManagementPolicy: Parallel
+          volumeClaimTemplates:
+            - name: data
+              accessMode: ReadWriteOnce
+              dataSourceRef:
+                apiGroup: kopiur.home-operations.com
+                kind: Restore
+                name: "{{ .Release.Name }}"
+              size: 1Gi
+              storageClass: miroir
+              globalMounts:
+                - path: /data
+        containers:
+          app:
+            image:
+              repository: docker.io/eceasy/cli-proxy-api
+              tag: v8.2.0@sha256:00fd104c159bf7b83825dce2256a39121eecc407088df3819a332b92a86562db
+            args:
+              - --config
+              - /etc/cliproxyapi/config.yaml
+              - --local-model
+            command:
+              - /CLIProxyAPI/CLIProxyAPI
+            env:
+              HOME: /data
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: &port 8317
+                  initialDelaySeconds: 10
+                  periodSeconds: 30
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: *port
+                  periodSeconds: 10
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    externalSecrets:
+      config:
+        dataFrom:
+          - extract:
+              key: cliproxyapi
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          template:
+            data:
+              config.yaml: |
+                config-version: 8
+                server:
+                  host: 0.0.0.0
+                  port: 8317
+                  discovery:
+                    enabled: false
+                  shutdown-timeout: 25
+                management:
+                  allow-remote: true
+                  secret-key: "{{ .CLIPROXYAPI_API_KEY }}"
+                  disable-control-panel: true
+                access:
+                  api-keys:
+                    - "{{ .CLIPROXYAPI_API_KEY }}"
+                oauth:
+                  auth-dir: /data/.cli-proxy-api
+                requests:
+                  payload:
+                    filter:
+                      - models:
+                          - name: "*"
+                            protocol: "codex"
+                        params:
+                          - temperature
+                  streaming:
+                    bootstrap-retries: 1
+                    keepalive-seconds: 15
+                  tls-handshake-timeout-seconds: 15
+                routing:
+                  retry:
+                    request-retry: 2
+                upstream:
+                  claude:
+                    model-level-cooling: true
+                  codex:
+                    model-level-cooling: true
+                models:
+                  catalog: ""
+                  codex-catalog: ""
+                  devin-catalog: ""
+    persistence:
+      config:
+        type: secret
+        name: cliproxyapi
+        globalMounts:
+          - path: /etc/cliproxyapi
+            readOnly: true
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          cliproxyapi:
+            app:
+              - path: /tmp
+                subPath: tmp
+    service:
+      app:
+        ports:
+          http:
+            port: *port
