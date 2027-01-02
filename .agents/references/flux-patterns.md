@@ -254,7 +254,8 @@ What they set, and why:
 
 | Field                                                  | Value                                      | Why                                                                                   |
 | ------------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Kustomization `deletionPolicy`                         | `WaitForTermination`                       | A removed Kustomization waits until its objects are gone.                             |
+| Kustomization `deletionPolicy`                         | `Orphan`                                   | Removing a Kustomization deletes none of its objects. Set for the `kube/` move.       |
+| Kustomization `commonMetadata`                         | `prune: disabled` annotation               | Flux keeps what an app's files stop listing. Set for the `kube/` move.                |
 | Kustomization `retryInterval`                          | `1m`                                       | A failed apply retries soon, not after the full `interval`.                           |
 | `install.strategy` / `upgrade.strategy`                | `RetryOnFailure` / `RemediateOnFailure`    | A failed install retries as an upgrade. A failed upgrade rolls back.                  |
 | `upgrade.remediation`                                  | `retries: 2`, `remediateLastFailure: true` | Two retries, then back to the last good release.                                      |
@@ -264,6 +265,10 @@ What they set, and why:
 | `install.serverSideApply`                              | `true`                                     | The helm-controller default, set so the choice is visible.                            |
 | `upgrade.serverSideApply` / `rollback.serverSideApply` | `enabled`                                  | The default `auto` keeps a release on client-side apply if it was installed that way. |
 | `driftDetection.mode`                                  | `enabled`                                  | Helm puts back any live change to a field the chart sets.                             |
+
+The `prune: disabled` annotation covers only what a Kustomization applies itself. Helm still deletes
+what a chart stops making, and a ResourceSet still deletes what it stops making (for example an
+`external-endpoints` route). `scripts/check-flux-defaults.py` fails if the protection goes missing.
 
 `install.remediation` is not set: it applies only with the `RemediateOnFailure` install strategy,
 and the defaults use `RetryOnFailure`. The `install.remediation.retries` that apps used to set
@@ -356,7 +361,7 @@ This section lists only the differences.
   command in `.agents/instructions/commit-style.md` § Frostlink. That file wins. The same rule
   holds during a rebuild (`oci-rebuild.md`).
 - `prune: false` is set on a few Kustomizations (`grep -rln 'prune: false' kube/clusters/frostlink`).
-  Everything else prunes. Some infrastructure `ks.yaml` files use `interval: 30m`
+  During the `kube/` move, no other Kustomization prunes either (§ Defaults). Some infrastructure `ks.yaml` files use `interval: 30m`
   (`grep -rh 'interval:' kube/clusters/frostlink/apps/*/*/ks.yaml | sort | uniq -c`).
   A few children override the injected `retryInterval: 1m` on purpose.
 - Root patch. Frostlink uses the same FluxInstance as Artemis,

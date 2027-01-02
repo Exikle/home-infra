@@ -5,10 +5,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: towonel
   annotations:
-    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
       storage: 1Gi
+  storageClassName: openebs-zfs

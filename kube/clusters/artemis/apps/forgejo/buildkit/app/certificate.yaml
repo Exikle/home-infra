@@ -4,6 +4,8 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: buildkit-server-cert
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   commonName: buildkit.forgejo.svc.cluster.local
   dnsNames:
@@ -25,6 +27,8 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: buildkit-client-cert
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   commonName: buildkit-client
   issuerRef:

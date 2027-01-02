@@ -105,8 +105,8 @@ and a second mount mounts the volume twice.
 
 ## Why kopiur does not back it up
 
-`app/pvc.yaml` is a plain PVC with `kustomize.toolkit.fluxcd.io/ssa: IfNotPresent`: Flux makes it
-when it is missing and never touches it after. It has no kopiur restore and no backup, on purpose
+`app/pvc.yaml` is a plain PVC with `kustomize.toolkit.fluxcd.io/prune: disabled`: Flux makes it when
+it is missing and never deletes it. It has no kopiur restore and no backup, on purpose
 (2026-12-24, #3997):
 
 - Garage is reached through towonel (`oci-networking.md` § The front door). Whenever this volume is

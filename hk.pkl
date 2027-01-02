@@ -84,7 +84,7 @@ local linters = new Mapping<String, Step> {
 
   // The two copies of the Flux defaults stay equal (#4040, flux-patterns.md § Defaults).
   ["flux-defaults"] {
-    glob = List("kube/components/flux-defaults/kustomization.yaml", "kube/base/flux-system/flux-instance/app/helmrelease.yaml")
+    glob = List("scripts/check-flux-defaults.py", "kube/clusters/*/apps/flux-system/base/ks.yaml", "kube/components/flux-defaults/kustomization.yaml", "kube/base/flux-system/flux-instance/app/helmrelease.yaml")
     check = "hooks/python scripts/check-flux-defaults.py"
   }
   ["render-flux-defaults"] {

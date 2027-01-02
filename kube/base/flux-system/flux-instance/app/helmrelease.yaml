@@ -40,6 +40,14 @@ spec:
         patches:
           - patch: |-
               - op: add
+                path: /spec/deletionPolicy
+                value: Orphan
+              - op: add
+                path: /spec/commonMetadata
+                value:
+                  annotations:
+                    kustomize.toolkit.fluxcd.io/prune: disabled
+              - op: add
                 path: /spec/patches
                 value:
                   - patch: |-
@@ -48,7 +56,10 @@ spec:
                       metadata:
                         name: _
                       spec:
-                        deletionPolicy: WaitForTermination
+                        commonMetadata:
+                          annotations:
+                            kustomize.toolkit.fluxcd.io/prune: disabled
+                        deletionPolicy: Orphan
                         patches:
                           - patch: |-
                               apiVersion: helm.toolkit.fluxcd.io/v2

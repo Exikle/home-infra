@@ -4,6 +4,8 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: ${CLUSTER_DOMAIN/./-}
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   secretName: ${CLUSTER_DOMAIN/./-}-tls
   issuerRef:

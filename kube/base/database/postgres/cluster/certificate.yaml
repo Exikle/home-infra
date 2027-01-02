@@ -4,6 +4,8 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: postgres-replication-cert
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   commonName: streaming_replica
   issuerRef:
@@ -22,6 +24,8 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: postgres-19-server-cert
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   commonName: postgres-19-rw.database.svc.cluster.local
   dnsNames:
