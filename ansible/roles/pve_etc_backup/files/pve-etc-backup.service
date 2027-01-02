@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up /etc and /etc/pve to bulkpool
+OnFailure=alertmanager-notify@%n.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pve-etc-backup
+Nice=10
+IOSchedulingClass=idle

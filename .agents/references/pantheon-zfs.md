@@ -156,7 +156,7 @@ when Forgejo moved to Hestia
 cannot restore. If that stops being true, add a vzdump job for them in ZFS snapshot mode (no
 downtime).
 
-`pve-etc-backup.timer` makes a daily tar of the host configuration in
+`pve-etc-backup.timer` (`roles/pve_etc_backup`) makes a daily tar of the host configuration in
 `/bulkpool/backups/host-etc/`. The tar holds:
 
 - `/etc`
@@ -168,6 +168,15 @@ downtime).
 
 It keeps 30 copies. If it fails, it posts to Alertmanager through `alertmanager-notify@.service`.
 This protects against the loss of the single boot SSD, which is the realistic failure.
+
+The role does not create `/bulkpool/backups/host-etc`, so that a host without the pool does not write
+its backups to the boot disk. Until the directory exists, the job fails and sends an alert. On a new
+pool, create and mount the `bulkpool/backups` dataset, then run this. If the first command fails, the
+dataset is not mounted:
+
+```bash
+findmnt -rn -M /bulkpool/backups -S bulkpool/backups -t zfs && install -d -m 0700 /bulkpool/backups/host-etc
+```
 
 Off-host since 2026-10-10: `offsite-backup.timer` (`roles/offsite_backup`) copies all of
 `/bulkpool/backups` to `atlas:/mnt/atlas/backups/pantheon` nightly at 05:30, after the 02:00
