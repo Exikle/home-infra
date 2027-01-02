@@ -27,14 +27,12 @@ only when no `CLAUDE.md` exists.
 
 `kube/` holds everything that Flux deploys. Every app is one folder, `kube/apps/<ns>/<app>/`:
 `ks.yaml`, `base/` for what both clusters share, and one folder for each cluster that runs it. Every
-namespace lives once, in `kube/apps/<ns>/namespace.yaml`. Lists say what runs where: `kube/base/`
-lists the apps that both clusters run, and `kube/clusters/<cluster>/apps/` lists the apps that only
-that cluster runs. A change to an app's `base/` or `ks.yaml`, or under `kube/base/` or
+namespace lives once, in `kube/apps/<ns>/namespace.yaml`. `kube/clusters/<cluster>/apps/`
+lists everything that the cluster runs. A change to an app's `base/` or `ks.yaml`, or under
 `kube/components/`, reaches both clusters in one push. `app-structure.md` § Shared apps has the
 file shape and the `${CLUSTER}` wiring, and it wins.
 
-CI builds one Flux artifact per cluster. It holds only `kube/apps/`, `kube/base/`,
-`kube/components/` and the Flux folders of that cluster, without the other cluster's app folders. So Flux cannot see `terraform/`, `ansible/`, `talos/`,
+CI builds one Flux artifact per cluster. It holds only `kube/apps/`, `kube/components/` and the Flux folders of that cluster, without the other cluster's app folders. So Flux cannot see `terraform/`, `ansible/`, `talos/`,
 `bootstrap/` or the other cluster. Every `spec.path` is relative to the repo root and names a
 real folder.
 
@@ -199,11 +197,10 @@ symlinks, the `@` imports and this index.
       name are leftovers.
     - Relaxing PodSecurity on `network`. towonel has its own `privileged` namespace.
 - A per-cluster copy of a shared app's Kustomization, `extras/` folders and `<app>-extras` Kustomizations
-  (removed 2026-11-22). A cluster list never names `kube/base/`. Only the `base` Kustomization in
-  `apps/flux-system/base/ks.yaml` links a cluster to it. hk `kube-menus`
+  (removed 2026-11-22). hk `kube-menus`
   (`scripts/check-kube-menus.py`) fails on a Kustomization name that a cluster lists twice and on a
   path outside the app's own cluster folder.
-- App manifests in `kube/base/<ns>/` and `kube/clusters/<cluster>/apps/<ns>/`, and the `components/`
+- The `kube/base/` folder, app manifests in `kube/clusters/<cluster>/apps/<ns>/`, and the `components/`
   folder of each cluster. Apps live in `kube/apps/` and components in `kube/components/`.
 - The `overlays/` folder of each cluster and the `base` ArtifactGenerator (removed 2026-11-23).
   Two generators made artifacts with the same names and deleted each other's.

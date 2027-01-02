@@ -14,7 +14,7 @@ facts matter most for a review:
 
 - Frostlink is one node. A restart of a core pod there (Cilium, CoreDNS, the Envoy gateway, CNPG)
   is an outage of every public site.
-- A change to an app's `base/` or `ks.yaml`, or under `kube/base/`, reaches both clusters in one
+- A change to an app's `base/` or `ks.yaml` reaches both clusters in one
   merge. Say so in the summary, and judge it against each cluster.
 - A change under `kube/components/` reaches every app that lists the component.
 
@@ -128,7 +128,7 @@ flate build hr <name> -n <namespace> --path /tmp/render-artemis --no-progress
 flate build hr <name> -n <namespace> --path /tmp/render-frostlink --no-progress
 ```
 
-For a change to an app's `base/` or `ks.yaml`, or under `kube/base/` or `kube/components/`, render it on
+For a change to an app's `base/` or `ks.yaml`, or under `kube/components/`, render it on
 both clusters.
 
 - A failure that the change causes is a finding on the changed line: a value that the chart schema

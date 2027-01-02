@@ -7,4 +7,5 @@ namespace: security
 components:
   - ../../../../components/alerts
 resources:
+  - ../../../../apps/security/namespace.yaml
   - ../../../../apps/security/crowdsec/ks.yaml

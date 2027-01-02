@@ -17,8 +17,9 @@ wins. Every backed-up app on both clusters uses kopiur against `ClusterRepositor
 bucket `${CLUSTER}-kopiur` on Garage on atlas, at `garage.dcunha.io` (`terraform.md` § Garage on
 atlas). `kubectl get snapshotpolicy -A` lists the backed-up apps on each cluster.
 `grep -rln 'components/kopiur$' --include=ks.yaml kube` lists the files that add the
-component. On Frostlink, `apps/flux-system/base/ks.yaml` patches it into vm-single, and sets the
-apoci schedule and staging class. The move off the old repositories is
+component. On Frostlink, `ks-patch-vm-single.yaml` in `kube/apps/observability/victoria/frostlink/`
+adds it to vm-single, and `kube/apps/fediverse/apoci/frostlink/ks-patch.yaml` sets the apoci
+schedule and staging class. The move off the old repositories is
 #3994.
 
 The old repositories, `ClusterRepository/atlas` (Artemis, NFS `atlas/Kopiur`) and
@@ -271,8 +272,8 @@ suspended, then applied. The recreated one reports `TargetAlreadyBound`. PVC spe
 claim templates must not change.
 
 Do not rename or move a component folder in the same commit that repoints the apps, when a parent
-Kustomization patches `spec.components` into a child (Frostlink
-`apps/flux-system/base/ks.yaml` does this for apoci and vm-single). The child can reconcile the new
+Kustomization patches `spec.components` into a child (the
+Frostlink `ks-patch-vm-single.yaml` does this for vm-single). The child can reconcile the new
 artifact before the parent re-patches it, render with a path that no longer exists, and
 garbage-collect its PVC. On 2026-12-23 this left `fediverse/apoci-data` on Frostlink
 `Terminating`, held only by the running pod. It was recovered by setting the PV to `Retain`,

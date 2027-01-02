@@ -9,6 +9,7 @@ components:
   - ../../../../components/oidc/clients
   - ../../../../components/postgres/roles
 resources:
+  - ../../../../apps/media/namespace.yaml
   - ../../../../apps/media/alcove/ks.yaml
   - ../../../../apps/media/autobrr/ks.yaml
   - ../../../../apps/media/bazarr/ks.yaml

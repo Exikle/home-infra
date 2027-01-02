@@ -9,7 +9,6 @@ on:
       - main
     paths:
       - kube/apps/**
-      - kube/base/**
       - kube/components/**
       - kube/clusters/*/apps/**
       - kube/clusters/*/flux/**
@@ -105,7 +104,7 @@ jobs:
               artemis=true; frostlink=true
             fi
             case "$file" in
-              kube/base/*|kube/components/*|.mise/config.toml) artemis=true; frostlink=true ;;
+              kube/components/*|.mise/config.toml) artemis=true; frostlink=true ;;
               .forgejo/workflows/render.yaml|scripts/check-schema-report.py|scripts/check-root-lists.sh) artemis=true; frostlink=true ;;
               kube/clusters/artemis/apps/*|kube/clusters/artemis/flux/*) artemis=true ;;
               kube/clusters/frostlink/apps/*|kube/clusters/frostlink/flux/*) frostlink=true ;;

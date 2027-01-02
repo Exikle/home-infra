@@ -1,0 +1,11 @@
+---
+- op: add
+  path: /spec/dependsOn/-
+  value:
+    name: apoci
+    namespace: fediverse
+- op: add
+  path: /spec/dependsOn/-
+  value:
+    name: envoy-gateway
+    namespace: network

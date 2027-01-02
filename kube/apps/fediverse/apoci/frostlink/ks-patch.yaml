@@ -1,0 +1,7 @@
+---
+- op: add
+  path: /spec/postBuild/substitute/KOPIUR_SCHEDULE
+  value: H */6 * * *
+- op: add
+  path: /spec/postBuild/substitute/KOPIUR_STAGING_STORAGECLASS
+  value: openebs-zfs

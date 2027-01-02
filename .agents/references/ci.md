@@ -124,7 +124,7 @@ workflow, which is one job with one step. It runs on the `runner-label` that the
 
 1. It shallow-clones the commit. The `path` input names the folder that becomes the artifact
    root, and `ignore-paths` names what to leave out. This repo passes `path: .` and an ignore
-   list per cluster. So each artifact holds `kube/apps/`, `kube/base/`, `kube/components/` and the
+   list per cluster. So each artifact holds `kube/apps/`, `kube/components/` and the
    Flux folders of one cluster. It does not hold the other cluster or its app folders, `talos/` or `bootstrap/`.
 2. In the background, it releases to the Forgejo mirror (`oci://git.dcunha.io/exikle/<cluster>`).
 3. In the foreground, it releases to the standalone registry of the cluster
@@ -155,7 +155,7 @@ costs time).
 
 `.forgejo/workflows/render.yaml` runs in three cases:
 
-- On each push to `main` that changes a folder Flux reads: `kube/apps/`, `kube/base/`,
+- On each push to `main` that changes a folder Flux reads: `kube/apps/`,
   `kube/components/`, or a cluster's `apps/` or `flux/`.
 - On each pull request, whatever it changes.
 - By hand (`workflow_dispatch`).
@@ -164,7 +164,7 @@ It is one job, `Result`, on purpose. Each extra job is a pod and a `needs:` hop 
 The old chain of `changes`, one render job per cluster, and `Result` spent about 20s of an 80s run
 on that.
 
-1. The first step picks the clusters. A change under `kube/base/` or `kube/components/`, or
+1. The first step picks the clusters. A change under `kube/components/`, or
    to the `base/` or `ks.yaml` of an app, reaches both. So does a change to `.mise/config.toml`: its mise-config pin sets the flate version, and a
    new flate must render both clusters before it merges. `render.yaml` itself, which pins
    flux-schema, and `scripts/check-schema-report.py` also reach both. A change under
@@ -227,7 +227,7 @@ flate resolves every `spec.path` from the repo root, and from 0.8.1 it runs the 
 ArtifactGenerator offline, so this view equals what Flux gets. The render still applies the
 per-cluster `valuesFrom` ConfigMaps (`app-structure.md` § Per-cluster values). A full render, not
 flate's `--base` changed-only mode, is deliberate: `--base` skips the root layer, so a change under
-`kube/base/`, `kube/components/` or an app's `base/` would not be checked everywhere.
+`kube/components/` or an app's `base/` would not be checked everywhere.
 
 Branch protection on `main` requires `Render Clusters / Result (pull_request)` beside
 `Kritika / Review`. Forgejo counts a skipped required check as passed, but a check that never

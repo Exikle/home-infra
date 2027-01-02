@@ -7,5 +7,6 @@ namespace: towonel
 components:
   - ../../../../components/alerts
 resources:
+  - ../../../../apps/towonel/namespace.yaml
   - ../../../../apps/towonel/home-backhaul/ks.yaml
   - ../../../../apps/towonel/towonel/ks.yaml

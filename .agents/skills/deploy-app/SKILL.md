@@ -126,8 +126,8 @@ even a cluster that runs nothing there. If the namespace does not exist yet, cre
 
 ```
 kube/apps/<namespace>/namespace.yaml
-kube/base/<namespace>/kustomization.yaml  namespace: <namespace>, resources: ../../apps/<namespace>/namespace.yaml
-kube/base/kustomization.yaml              add - ./<namespace>
+kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml  on both clusters. namespace: <namespace>, resources: ../../../../apps/<namespace>/namespace.yaml
+kube/clusters/<cluster>/apps/kustomization.yaml              on both clusters. add - ./<namespace>
 ```
 
 Use `name: _` in `namespace.yaml`. Kustomize rewrites it from the `namespace:` field:
@@ -150,8 +150,8 @@ metadata:
 `privileged` is the default PodSecurity level for a new namespace (#3393). Do not pick a stricter
 level unless the user asks for it. The file is shared, so it must suit both clusters.
 
-The cluster list `kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml` names the apps that
-only this cluster runs, plus the components of the namespace. It never lists `namespace.yaml`:
+The cluster list `kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml` names the
+namespace, every app that this cluster runs, and the components of the namespace:
 
 ```yaml
 ---
@@ -164,6 +164,7 @@ components:
     - ../../../../components/alerts
 
 resources:
+    - ../../../../apps/<namespace>/namespace.yaml
     - ../../../../apps/<namespace>/<app>/ks.yaml
 ```
 
@@ -192,9 +193,8 @@ All YAML must follow `.agents/instructions/yaml-conventions.md`.
 
 ## Step 6: Add to Namespace Kustomization
 
-For an app that one cluster runs, add `- ../../../../apps/<namespace>/<app>/ks.yaml` to the resources
-in `kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml`. For an app that both clusters run,
-add `- ../../apps/<namespace>/<app>/ks.yaml` to `kube/base/<namespace>/kustomization.yaml` instead.
+Add `- ../../../../apps/<namespace>/<app>/ks.yaml` to the resources in
+`kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml` of each cluster that runs the app.
 Keep the list in alphabetical order.
 
 ---

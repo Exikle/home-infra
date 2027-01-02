@@ -1,0 +1,8 @@
+---
+- op: add
+  path: /spec/dependsOn
+  value:
+    - name: vm-agent
+- op: replace
+  path: /spec/wait
+  value: true

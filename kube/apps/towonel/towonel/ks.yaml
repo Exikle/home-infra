@@ -17,7 +17,6 @@ spec:
   interval: 1h
   postBuild:
     substitute:
-      APP: *app
       FROSTLINK_PUBLIC_IP: 40.233.88.33
   wait: false
   healthChecks:

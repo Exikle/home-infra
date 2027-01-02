@@ -43,7 +43,6 @@ rules:
         "kube/apps/*/*/base/**",
         "kube/apps/*/*/ks.yaml",
         "kube/apps/*/namespace.yaml",
-        "kube/base/**",
         "kube/components/**",
       ]
   - id: major-bump-notes
@@ -55,7 +54,6 @@ rules:
     paths:
       - "kube/apps/flux-system/**"
       - "kube/clusters/*/flux/**"
-      - "kube/clusters/*/apps/flux-system/**"
       - "kube/apps/kube-system/**"
       - "kube/apps/network/**"
       - "kube/apps/miroir-system/**"

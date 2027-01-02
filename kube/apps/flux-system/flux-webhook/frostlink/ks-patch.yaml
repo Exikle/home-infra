@@ -1,0 +1,6 @@
+---
+- op: add
+  path: /spec/dependsOn
+  value:
+    - name: external-secrets
+      namespace: external-secrets

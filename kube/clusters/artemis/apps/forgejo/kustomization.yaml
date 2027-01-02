@@ -7,6 +7,7 @@ namespace: forgejo
 components:
   - ../../../../components/alerts
 resources:
+  - ../../../../apps/forgejo/namespace.yaml
   - ../../../../apps/forgejo/buildkit/ks.yaml
   - ../../../../apps/forgejo/forgejo-runner/ks.yaml
   - ../../../../apps/forgejo/forgesync/ks.yaml

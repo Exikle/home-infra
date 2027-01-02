@@ -1,7 +1,6 @@
 ---
 paths:
     - "kube/apps/**/*.yaml"
-    - "kube/base/**/*.yaml"
     - "kube/components/**/*.yaml"
     - "kube/clusters/*/apps/**/*.yaml"
     - "kube/clusters/*/flux/**/*.yaml"

@@ -8,5 +8,14 @@ components:
   - ../../../../components/alerts
   - ../../../../components/postgres/roles
 resources:
+  - ../../../../apps/fediverse/namespace.yaml
+  - ../../../../apps/fediverse/apoci/ks.yaml
+  - ../../../../apps/fediverse/fingerjoin/ks.yaml
   - ../../../../apps/fediverse/gotosocial/ks.yaml
   - ../../../../apps/fediverse/phanpy/ks.yaml
+patches:
+  - path: ../../../../apps/fediverse/apoci/frostlink/ks-patch.yaml
+    target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization
+      name: apoci

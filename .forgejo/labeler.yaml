@@ -42,7 +42,6 @@ area/flux:
           - kube/apps/flux-system/**/*
           - kube/clusters/artemis/flux/**/*
           - kube/clusters/frostlink/flux/**/*
-          - kube/clusters/*/apps/flux-system/**/*
 area/home-automation:
   - changed-files:
       - any-glob-to-any-file:
@@ -58,7 +57,6 @@ area/kubernetes:
   - changed-files:
       - any-glob-to-any-file:
           - kube/apps/**/*
-          - kube/base/**/*
           - kube/clusters/*/**/*
           - kube/components/**/*
 area/media:

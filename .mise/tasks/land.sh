@@ -110,9 +110,9 @@ find_overlap() {
     for t in "${targets[@]}"; do
         c="${t%%:*}"; nsks="${t#*:}"
         shared+="|${nsks%/*}"
-        patterns+=("kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/flux-system/base/" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml")
+        patterns+=("kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml")
         if [[ "$nsks" == flux-system/flux-system || "$nsks" == flux-system/base ]]; then
-            patterns+=("kube/clusters/$c/apps/" kube/base/)
+            patterns+=("kube/clusters/$c/apps/")
             other=artemis; [[ "$c" != artemis ]] || other=frostlink
             whole+="${whole:+ }$other"
             continue
@@ -129,7 +129,7 @@ find_overlap() {
     # check-kube-menus.py keeps each app in its own kube/apps/<ns>/<app>/.
     # Above those folders, the list of another namespace cannot change what was tested.
     overlap="$(printf '%s\n' "$changed" | while read -r f; do
-        if [[ "$f" =~ ^kube/(apps|base)/(($shared)/)?[^/]+$ ]] || grep -qxF -- "$f" <<<"$gone"; then echo "$f"; continue; fi
+        if [[ "$f" =~ ^kube/apps/(($shared)/)?[^/]+$ ]] || grep -qxF -- "$f" <<<"$gone"; then echo "$f"; continue; fi
         for p in "${patterns[@]}"; do [[ "$f" == "$p"* ]] && echo "$f" && continue 2; done
         # The root and base reach every app, but not the folders of the other cluster.
         for other in $whole; do [[ "$f" == kube/apps/* && ! "$f" =~ ^kube/apps/[^/]+/[^/]+/$other/ ]] && echo "$f" && break; done
@@ -185,7 +185,7 @@ resume_hint() { for c in $clusters; do echo "  mise run //kube/clusters/$c:resum
 declare -A unchanged=()
 for c in $clusters; do
     other=artemis; [[ "$c" != artemis ]] || other=frostlink
-    if [[ -z "$(git_main diff --no-renames --name-only "$before" "$sha" -- kube/apps/ kube/base/ kube/components/ "kube/clusters/$c/"{apps,flux}/ ":(exclude,glob)kube/apps/*/*/$other/**")" ]]; then
+    if [[ -z "$(git_main diff --no-renames --name-only "$before" "$sha" -- kube/apps/ kube/components/ "kube/clusters/$c/"{apps,flux}/ ":(exclude,glob)kube/apps/*/*/$other/**")" ]]; then
         unchanged["$c"]=yes
         mise run //:log info "Commit changes nothing in the artifact, skipping the wait" cluster "$c"
         continue

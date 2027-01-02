@@ -7,4 +7,5 @@ namespace: agentgateway-system
 components:
   - ../../../../components/alerts
 resources:
+  - ../../../../apps/agentgateway-system/namespace.yaml
   - ../../../../apps/agentgateway-system/agentgateway/ks.yaml

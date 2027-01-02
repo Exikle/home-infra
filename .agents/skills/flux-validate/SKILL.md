@@ -101,11 +101,6 @@ flate build all -n <namespace> --no-progress --path kube/clusters/artemis \
 
 This prints the chart output with the values of the cluster.
 
-`flate build hr <helmrelease-name>` works only for an app that `kube/base` lists
-(for example `metrics-server`). For an app in the namespace list of a cluster (for example
-`towonel` or `sonarr`), flate 0.8.1 stops with `no HelmRelease named "<name>" in --path`. So use
-the command above for every app.
-
 ## Validate Workflow (pre-commit checklist)
 
 1. Render the changed kustomization: `mise run //kube/clusters/artemis:render-ks <ns> <ks>`.

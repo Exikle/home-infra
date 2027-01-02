@@ -8,4 +8,5 @@ components:
   - ../../../../components/alerts
   - ../../../../components/postgres/roles
 resources:
+  - ../../../../apps/security/namespace.yaml
   - ../../../../apps/security/zitadel/ks.yaml

@@ -6,3 +6,9 @@ namespace: cert-manager
 
 components:
   - ../../../../components/alerts
+resources:
+  - ../../../../apps/cert-manager/namespace.yaml
+  - ../../../../apps/cert-manager/cert-manager/ks.yaml
+  - ../../../../apps/cert-manager/issuers/ks.yaml
+  - ../../../../apps/cert-manager/postgres-ca/ks.yaml
+  - ../../../../apps/cert-manager/trust-manager/ks.yaml

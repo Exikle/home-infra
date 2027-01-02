@@ -8,6 +8,9 @@ components:
   - ../../../../components/alerts
   - ../../../../components/oidc/clients
 resources:
+  - ../../../../apps/flux-system/namespace.yaml
+  - ../../../../apps/flux-system/artifactgenerator.yaml
+  - ../../../../apps/flux-system/flux-instance/ks.yaml
   - ../../../../apps/flux-system/flux-operator/artemis/ks.yaml
-  - ./base/cluster-vars.yaml
-  - ./base/ks.yaml
+  - ../../../../apps/flux-system/flux-operator/ks.yaml
+  - ../../../../apps/flux-system/flux-webhook/ks.yaml

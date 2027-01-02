@@ -13,12 +13,12 @@ It stops with "main moved under your test, re-test" when the new commits touch:
 
 - the `ks.yaml`, path or namespace `kustomization.yaml` of a tested Kustomization, or the `base/` of
   its app
-- `flux/`, `apps/kustomization.yaml` or `apps/flux-system/base/` of a target's cluster
+- `flux/` or `apps/kustomization.yaml` of a target's cluster
 - `kube/components/`, or the `ks.yaml` or `base/` of `kube/apps/flux-system/flux-instance/`, which patches every Kustomization
-- a file directly in `kube/apps/` or `kube/base/`, or in their folder for `flux-system` or for the
+- a file directly in `kube/apps/`, or in its folder for `flux-system` or for the
   namespace of a target
 - a file under `kube/` that your branch deleted or moved
-- anything in `kube/base/`, `kube/clusters/<cluster>/apps/` or `kube/apps/` when a target is the root
+- anything in `kube/clusters/<cluster>/apps/` or `kube/apps/` when a target is the root
   or `base`, except the app folders of the other cluster
 
 A change to another app, to the other cluster's folder of the same app, or to the list of another

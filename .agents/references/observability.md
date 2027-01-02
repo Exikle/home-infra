@@ -209,8 +209,8 @@ Grafana has one datasource per cluster, all on the same store. Each sets the fil
 - `prometheus-hestia`: only `cluster="hestia"`.
 
 If Frostlink stops sending, keep these filters until its data expires from the Artemis store. Remove
-the `artemis-ingest` ExternalSecret together with the `vm-agent` health check in the Frostlink
-`flux-system/base/ks.yaml`, or `vm-agent` fails.
+the `artemis-ingest` ExternalSecret together with the `vm-agent` health check in
+`kube/apps/observability/victoria/frostlink/ks-patch-vm-agent.yaml`, or `vm-agent` fails.
 
 A filtered label lookup with no metric name has to scan every matching series, so
 `search.maxLabelsAPISeries` is raised above its default of 1000000. If Grafana label menus fail with

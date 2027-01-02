@@ -5,7 +5,7 @@ import "package://github.com/jdx/hk/releases/download/v2.17.0/hk@2.17.0#/Builtin
 // `hk check --all` / `hk fix --all` run the same steps by hand. Steps run in parallel, so
 // anything that rewrites a file another step also rewrites is ordered with `depends`.
 
-local yaml_k8s = List("kube/apps/**/*.{yml,yaml}", "kube/base/**/*.{yml,yaml}", "kube/components/**/*.{yml,yaml}", "kube/clusters/artemis/apps/**/*.{yml,yaml}", "kube/clusters/artemis/flux/**/*.{yml,yaml}", "kube/clusters/frostlink/apps/**/*.{yml,yaml}", "kube/clusters/frostlink/flux/**/*.{yml,yaml}")
+local yaml_k8s = List("kube/apps/**/*.{yml,yaml}", "kube/components/**/*.{yml,yaml}", "kube/clusters/artemis/apps/**/*.{yml,yaml}", "kube/clusters/artemis/flux/**/*.{yml,yaml}", "kube/clusters/frostlink/apps/**/*.{yml,yaml}", "kube/clusters/frostlink/flux/**/*.{yml,yaml}")
 
 local linters = new Mapping<String, Step> {
   // --- Hygiene ---------------------------------------------------------------------------
@@ -71,7 +71,7 @@ local linters = new Mapping<String, Step> {
 
   // No prose comments in manifests (AGENTS.md, yaml-conventions.md § No Comments in Manifests).
   ["yaml-comments"] {
-    glob = List("kube/apps/**/*.yaml", "kube/base/**/*.yaml", "kube/components/**/*.yaml", "kube/clusters/*/apps/**/*.yaml", "kube/clusters/*/flux/**/*.yaml")
+    glob = List("kube/apps/**/*.yaml", "kube/components/**/*.yaml", "kube/clusters/*/apps/**/*.yaml", "kube/clusters/*/flux/**/*.yaml")
     check = "python3 scripts/check-yaml-comments.py {{files}}"
   }
 
@@ -88,12 +88,18 @@ local linters = new Mapping<String, Step> {
 
   // The two copies of the Flux defaults stay equal (#4040, flux-patterns.md § Defaults).
   ["flux-defaults"] {
-    glob = List("scripts/check-flux-defaults.py", "kube/clusters/*/apps/flux-system/base/ks.yaml", "kube/components/flux-defaults/kustomization.yaml", "kube/apps/flux-system/flux-instance/base/helmrelease.yaml")
+    glob = List("scripts/check-flux-defaults.py", "kube/clusters/*/flux/ks.yaml", "kube/components/flux-defaults/kustomization.yaml", "kube/apps/flux-system/flux-instance/base/helmrelease.yaml")
     check = "hooks/python scripts/check-flux-defaults.py"
   }
   ["render-flux-defaults"] {
-    glob = List("kube/clusters/tasks.toml", "scripts/*render-flux-ks.sh", "kube/components/flux-defaults/kustomization.yaml", "kube/apps/flux-system/flux-instance/base/helmrelease.yaml")
+    glob = List("kube/clusters/tasks.toml", "scripts/*render-flux-ks.sh", "kube/components/{cluster-vars,flux-defaults,kopiur/pvc}/*.yaml", "kube/clusters/*/flux/*.yaml", "kube/apps/**/ks.yaml", "kube/apps/flux-system/flux-instance/base/helmrelease.yaml")
     check = "bash scripts/test-render-flux-ks.sh"
+  }
+
+  // The tests build their own repos, so they must not see the Git variables of the commit hook.
+  ["land-tests"] {
+    glob = List("scripts/test-land.py", "scripts/check-kube-menus.py", "scripts/check-root-lists.sh", ".mise/tasks/land.sh", ".forgejo/workflows/oci-push.yaml")
+    check = "env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX python3 scripts/test-land.py"
   }
 
   // CI runs the check itself on the full Frostlink render (ci.md § render).

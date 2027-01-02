@@ -7,5 +7,33 @@ namespace: observability
 components:
   - ../../../../components/alerts
 resources:
-  - ../../../../apps/observability/fluent-bit/frostlink/ks.yaml
-  - ../../../../apps/observability/gatus-sidecar/frostlink/ks.yaml
+  - ../../../../apps/observability/namespace.yaml
+  - ../../../../apps/observability/alertmanager/ks.yaml
+  - ../../../../apps/observability/chaski/ks.yaml
+  - ../../../../apps/observability/fluent-bit/ks.yaml
+  - ../../../../apps/observability/gatus-sidecar/ks.yaml
+  - ../../../../apps/observability/kromgo/ks.yaml
+  - ../../../../apps/observability/kube-state-metrics/ks.yaml
+  - ../../../../apps/observability/node-exporter/ks.yaml
+  - ../../../../apps/observability/victoria/ks.yaml
+patches:
+  - path: ../../../../apps/observability/alertmanager/frostlink/ks-patch.yaml
+    target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization
+      name: alertmanager
+  - path: ../../../../apps/observability/victoria/frostlink/ks-patch-vm-single.yaml
+    target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization
+      name: vm-single
+  - path: ../../../../apps/observability/victoria/frostlink/ks-patch-vm-agent.yaml
+    target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization
+      name: vm-agent
+  - path: ../../../../apps/observability/fluent-bit/frostlink/ks-patch.yaml
+    target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization
+      name: fluent-bit

@@ -8,4 +8,5 @@ components:
   - ../../../../components/alerts
   - ../../../../components/oidc/clients
 resources:
+  - ../../../../apps/home-automation/namespace.yaml
   - ../../../../apps/home-automation/homebridge/ks.yaml

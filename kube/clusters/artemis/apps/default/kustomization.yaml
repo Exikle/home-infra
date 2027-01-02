@@ -9,6 +9,7 @@ components:
   - ../../../../components/oidc/clients
   - ../../../../components/postgres/roles
 resources:
+  - ../../../../apps/default/namespace.yaml
   - ../../../../apps/default/atuin/ks.yaml
   - ../../../../apps/default/glance/ks.yaml
   - ../../../../apps/default/komga/ks.yaml

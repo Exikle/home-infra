@@ -6,3 +6,13 @@ namespace: external-secrets
 
 components:
   - ../../../../components/alerts
+resources:
+  - ../../../../apps/external-secrets/namespace.yaml
+  - ../../../../apps/external-secrets/external-secrets/ks.yaml
+  - ../../../../apps/external-secrets/onepassword-connect/ks.yaml
+patches:
+  - path: ../../../../apps/external-secrets/onepassword-connect/artemis/ks-patch.yaml
+    target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization
+      name: onepassword-connect

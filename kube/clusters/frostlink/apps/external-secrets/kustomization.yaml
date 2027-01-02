@@ -6,3 +6,7 @@ namespace: external-secrets
 
 components:
   - ../../../../components/alerts
+resources:
+  - ../../../../apps/external-secrets/namespace.yaml
+  - ../../../../apps/external-secrets/external-secrets/ks.yaml
+  - ../../../../apps/external-secrets/onepassword-connect/ks.yaml

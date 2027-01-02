@@ -7,5 +7,11 @@ namespace: kube-system
 components:
   - ../../../../components/alerts
 resources:
-  - ../../../../apps/kube-system/cilium/frostlink/ks.yaml
-  - ../../../../apps/kube-system/coredns/frostlink/ks.yaml
+  - ../../../../apps/kube-system/namespace.yaml
+  - ../../../../apps/kube-system/cilium/ks.yaml
+  - ../../../../apps/kube-system/coredns/ks.yaml
+  - ../../../../apps/kube-system/etcd-defrag/ks.yaml
+  - ../../../../apps/kube-system/k8tz/ks.yaml
+  - ../../../../apps/kube-system/ksgate/ks.yaml
+  - ../../../../apps/kube-system/metrics-server/ks.yaml
+  - ../../../../apps/kube-system/reloader/ks.yaml

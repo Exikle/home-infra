@@ -74,7 +74,7 @@ applies a flake from Git) runs on the host and pulls that flake from `main`.
 ```
 
 CI builds one Flux artifact per cluster from the repo root. So Flux on a cluster sees only
-`kube/apps/`, `kube/base/`, `kube/components/` and the `apps/` and `flux/` of its own cluster, without
+`kube/apps/`, `kube/components/` and the `apps/` and `flux/` of its own cluster, without
 the app folders of the other cluster. Hestia pulls `nix/` itself through comin. You run `talos/`, `ansible/` and `terraform/` by hand through
 mise tasks.
 

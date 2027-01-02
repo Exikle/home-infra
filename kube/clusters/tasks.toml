@@ -43,14 +43,14 @@ kubectl --context "$KUBE_CONTEXT" debug "node/$usage_node" -n default -it --imag
 '''
 
 [delete-ks]
-description = "Delete only the objects one Kustomization renders from local files, never the root — run suspend-ks first"
+description = "Delete only the objects one Kustomization renders from local files, never the root or base — run suspend-ks first"
 usage = '''
 arg "<ns>" help="Namespace of the Flux Kustomization"
 arg "<ks>" help="Name of the Flux Kustomization"
 '''
 run = '''
-[[ "$usage_ns/$usage_ks" != "flux-system/flux-system" ]] \
-    || mise run //:log fatal "Refusing the root, it owns every other Kustomization" ns "$usage_ns" ks "$usage_ks"
+[[ "$usage_ns/$usage_ks" != flux-system/flux-system && "$usage_ns/$usage_ks" != flux-system/base ]] \
+    || mise run //:log fatal "Refusing the root and base, they own every namespace and app" ns "$usage_ns" ks "$usage_ks"
 mise run //:log warn "Deleting" ns "$usage_ns" ks "$usage_ks"
 mise run :render-ks "$usage_ns" "$usage_ks" \
     | yq "select(.metadata.labels.\"kustomize.toolkit.fluxcd.io/name\" == \"$usage_ks\" and .metadata.labels.\"kustomize.toolkit.fluxcd.io/namespace\" == \"$usage_ns\")" \
@@ -333,8 +333,8 @@ if [[ "$usage_ns/$usage_ks" == "flux-system/flux-system" ]]; then
     exit 0
 fi
 if [[ "$usage_ns/$usage_ks" == "flux-system/base" ]]; then
-    flux build kustomization base -n flux-system --path "$MISE_MONOREPO_ROOT/kube/base" \
-        --kustomization-file <(cd "$MISE_CONFIG_ROOT/apps/flux-system/base" \
+    flux build kustomization base -n flux-system --path "$MISE_CONFIG_ROOT/apps" \
+        --kustomization-file <(cd "$MISE_CONFIG_ROOT/flux" \
             && yq 'select(load("cluster-vars.yaml").data.CLUSTER) | .spec.postBuild.substitute = load("cluster-vars.yaml").data | del(.spec.postBuild.substituteFrom)' ks.yaml) --dry-run
     exit 0
 fi

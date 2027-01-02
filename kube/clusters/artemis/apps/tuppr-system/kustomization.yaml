@@ -6,3 +6,6 @@ namespace: tuppr-system
 
 components:
   - ../../../../components/alerts
+resources:
+  - ../../../../apps/tuppr-system/namespace.yaml
+  - ../../../../apps/tuppr-system/tuppr/ks.yaml

@@ -12,7 +12,7 @@ instance="$repo/kube/apps/flux-system/flux-instance/base/helmrelease.yaml"
 work="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf -- "$work"' EXIT
 git -C "$repo" ls-files --cached --others --exclude-standard -z -- \
-    kube/apps kube/base kube/components "$cluster_path/apps" "$cluster_path/flux" \
+    kube/apps kube/components "$cluster_path/apps" "$cluster_path/flux" \
     | while IFS= read -r -d '' path; do
         [[ -f "$repo/$path" ]] || continue
         mkdir -p "$work/$(dirname "$path")"

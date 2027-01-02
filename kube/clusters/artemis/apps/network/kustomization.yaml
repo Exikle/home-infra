@@ -7,9 +7,12 @@ namespace: network
 components:
   - ../../../../components/alerts
 resources:
+  - ../../../../apps/network/namespace.yaml
+  - ../../../../apps/network/certificates/ks.yaml
+  - ../../../../apps/network/cloudflare-dns/ks.yaml
   - ../../../../apps/network/echo/ks.yaml
   - ../../../../apps/network/edge-dns/ks.yaml
-  - ../../../../apps/network/envoy-gateway/artemis/ks.yaml
+  - ../../../../apps/network/envoy-gateway/ks.yaml
   - ../../../../apps/network/frostlink-dns/ks.yaml
   - ../../../../apps/network/gofinger/ks.yaml
   - ../../../../apps/network/towonel-agent/ks.yaml

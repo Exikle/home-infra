@@ -9,6 +9,7 @@ components:
   - ../../../../components/oidc/clients
   - ../../../../components/postgres/roles
 resources:
+  - ../../../../apps/cortex/namespace.yaml
   - ../../../../apps/cortex/agentgateway/ks.yaml
   - ../../../../apps/cortex/cliproxyapi/ks.yaml
   - ../../../../apps/cortex/limitrange.yaml

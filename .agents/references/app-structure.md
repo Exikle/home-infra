@@ -127,44 +127,39 @@ ConfigMaps and secrets all differ.
 
 ### Shared apps
 
-An app that both clusters run is a shared app. What a cluster runs is in lists, and the apps are in
-`kube/apps/`:
+An app that both clusters run is a shared app. What a cluster runs is in its lists, and the apps are
+in `kube/apps/`:
 
 ```text
 kube/apps/<ns>/
   namespace.yaml               the namespace, once for both clusters
   <app>/                       one folder per app
-kube/base/
-  kustomization.yaml           lists every <ns>/ folder below
-  <ns>/kustomization.yaml      lists the namespace and the ks.yaml of every app that both clusters run
 kube/clusters/<cluster>/
-  flux/kustomization.yaml      where Flux starts: lists ../apps
+  flux/                        where Flux starts
+    ks.yaml                    the Flux Kustomization `base`, path ./kube/clusters/<cluster>/apps
+    cluster-vars.yaml          the variables of this cluster, such as CLUSTER_DOMAIN
   apps/kustomization.yaml      lists every <ns>/ folder below
-  apps/<ns>/kustomization.yaml lists the ks.yaml of every app that only this cluster runs, and the
-                               components of the namespace
-  apps/flux-system/base/       ks.yaml: the Flux Kustomization `base`, path ./kube/base
-                               cluster-vars.yaml: the variables of this cluster, such as CLUSTER_DOMAIN
+  apps/<ns>/kustomization.yaml lists the namespace, the ks.yaml of every app that this cluster runs,
+                               and the components of the namespace
 ```
 
-The folders in `kube/base/` and `kube/clusters/<cluster>/apps/` hold lists and no manifests, apart
-from `apps/flux-system/base/`. An entry names the real file, for example
-`../../apps/kube-system/reloader/ks.yaml`.
+`kube/clusters/<cluster>/apps/` holds lists and no manifests. It shows everything that the cluster
+runs. An entry names the real file, for example `../../../../apps/kube-system/reloader/ks.yaml`. A
+shared app is in the lists of both clusters.
 
-The Flux Kustomization `base` in `apps/flux-system/base/ks.yaml` is the only link from a cluster to
-`kube/base/`. The `flux-system` list of the cluster names it, and `base` then applies every shared
-app.
+The root Kustomization applies only `flux/`. The Flux Kustomization `base` in `flux/ks.yaml` then
+applies every app.
 
-The global variables are in the ConfigMap `cluster-vars`
-(`apps/flux-system/base/cluster-vars.yaml`), one file per cluster. `base` reads it with
-`postBuild.substituteFrom`, and the patch in `kube/base/kustomization.yaml` hands every variable to
-every Kustomization that `base` applies. So a file of a shared app can use `${CLUSTER}`, `${CLUSTER_DOMAIN}` and
-`${CLUSTER_POD_CIDR}`, unless the file or its Kustomization opts out as below. An app that only one
-cluster runs does not get them, so its `ks.yaml` names the cluster in its path. A per-cluster patch in `base/ks.yaml` must merge into
-`postBuild.substitute`, because replacing `/spec/postBuild` drops them. To add a variable, put it
-in both `cluster-vars.yaml` files and in the patch. `check-kube-menus.py` fails when they differ.
-Land it before the first file that uses it, or an app can briefly apply an empty value.
+The global variables are in the ConfigMap `cluster-vars` (`flux/cluster-vars.yaml`), one file per
+cluster. `base` reads it with `postBuild.substituteFrom`, and the component
+`kube/components/cluster-vars` hands every variable to every app. So a file of an app can use
+`${CLUSTER}`, `${CLUSTER_DOMAIN}` and `${CLUSTER_POD_CIDR}`, unless the file or its Kustomization
+opts out as below. A per-cluster patch must merge into `postBuild.substitute`, because replacing
+`/spec/postBuild` drops them. To add a variable, put it in both `cluster-vars.yaml` files and in the
+component. `check-kube-menus.py` fails when they differ. Land it before the first file that uses it,
+or an app can briefly apply an empty value.
 
-Flux therefore fills in variables in every shared app, and an unknown `${NAME}` becomes empty.
+Flux therefore fills in variables in every app, and an unknown `${NAME}` becomes empty.
 An expression that Flux cannot parse, such as `${{ x }}` or `${a.b}`, fails the build. A file that
 needs a literal `${NAME}` carries `kustomize.toolkit.fluxcd.io/substitute: disabled`. If
 you cannot annotate it, because it comes from another repo, put the label
@@ -182,28 +177,22 @@ defaults (`crds: CreateReplace`, the remediation settings). That patch replaces 
 - The root patch skips every Kustomization with the label
   `home-infra/flux-defaults: from-component`. The `base` Kustomization carries that label, so its
   own per-cluster patches stay.
-- `kube/base/kustomization.yaml` uses the component `kube/components/flux-defaults`, which sets
-  the same defaults on every shared Kustomization. If you change the defaults, change both the
+- The `apps/kustomization.yaml` of each cluster uses the component `kube/components/flux-defaults`,
+  which sets the same defaults on every app. If you change the defaults, change both the
   component and the FluxInstance patch in `kube/apps/flux-system/flux-instance/base/helmrelease.yaml`. The hk step
   `flux-defaults` fails when they differ (`flux-patterns.md` § Defaults).
 
-Every namespace lives once, in `kube/apps/<ns>/namespace.yaml`, and its list in `kube/base/<ns>/`
-names it. Both clusters get every namespace, so a cluster can hold a namespace that it runs nothing in. Where the
+Every namespace lives once, in `kube/apps/<ns>/namespace.yaml`, and the list of
+each cluster names it. Both clusters get every namespace, so a cluster can hold a namespace that it runs nothing in. Where the
 two clusters used to label a namespace differently, the file carries the labels of both
 (2026-11-22), so no namespace lost a label. Every namespace carries
-`kustomize.toolkit.fluxcd.io/prune: disabled`. A list of one cluster never names a
-`namespace.yaml`.
+`kustomize.toolkit.fluxcd.io/prune: disabled`.
 
 Every `spec.path` is a folder inside the app's own cluster folder:
 
 - `./kube/apps/<ns>/<app>/${CLUSTER}` for an app that both clusters run, or `.../${CLUSTER}/<part>`
   for one part of it.
-- `./kube/apps/<ns>/<app>/artemis` (or `frostlink`) for an app that one cluster runs. The root fills
-  in no variables, so that path is literal.
-
-Five shared apps differ per cluster in the Kustomization itself: `cilium`, `coredns`,
-`envoy-gateway`, `gatus-sidecar` and `fluent-bit`. Each has one `ks.yaml` in each cluster folder
-instead of one at the top, and each cluster's own list names it.
+- `./kube/apps/<ns>/<app>/artemis` (or `frostlink`) for an app that one cluster runs.
 
 `scripts/check-kube-menus.py` (an `hk` step) enforces the shape. It follows the same lists as Flux:
 
@@ -216,12 +205,12 @@ instead of one at the top, and each cluster's own list names it.
 - No app reads another app or the folder of another cluster, `base/` reads no cluster folder, and no
   component reads an app. `land` relies on this. A Flux patch adds only paths in `kube/components/`.
 - Every Kustomize file is named `kustomization.yaml`.
-- Both `cluster-vars.yaml` files set exactly the variables that the patch in
-  `kube/base/kustomization.yaml` hands on.
+- Both `cluster-vars.yaml` files set exactly the variables that `kube/components/cluster-vars` hands
+  on.
 - `kube/clusters/<cluster>/apps/` holds only lists.
 
-`scripts/check-root-lists.sh` checks that `flux/kustomization.yaml` lists `../apps`, and that
-`apps/kustomization.yaml` lists every namespace folder. Flux skips one that is not listed.
+`scripts/check-root-lists.sh` checks that `flux/kustomization.yaml` lists its two files, and that
+`apps/kustomization.yaml` has both components and lists every namespace folder. Flux skips one that is not listed.
 
 A change to an app's `base/` or `ks.yaml`, or to `kube/components/`, reaches both clusters in one
 push, so test it on both before you commit. A change in a cluster folder reaches that cluster only.
@@ -253,8 +242,8 @@ The ConfigMap and the HelmRelease come from one Kustomization, so they need no `
 them.
 
 A Kustomization field that differs per cluster, for example an extra `dependsOn`, cannot go in the
-shared `ks.yaml`. It goes in a `patches:` entry of the `base` Kustomization in
-`apps/flux-system/base/ks.yaml` of that cluster.
+shared `ks.yaml`. It goes in `ks-patch.yaml` in the cluster folder of the app. The namespace list of
+that cluster names it under `patches:`. To list them, run `fd ks-patch kube/apps`.
 Artemis adds `dependsOn: cert-manager` to `k8tz`. Frostlink adds `fediverse/apoci` and
 `network/envoy-gateway` to `flux-instance`. An extra part of a shared app that
 only one cluster runs gets its own Kustomization in a `ks.yaml` in that cluster's folder of the app,
@@ -274,8 +263,7 @@ ConfigMap carries `reconcile.fluxcd.io/watch: Enabled`, so a change to it starts
 not show the values that a HelmRelease gets. To see the chart output with the values of a
 cluster, run `flate build all -n <namespace> --path kube/clusters/<cluster>`. Then select the
 objects that carry the label `helm.toolkit.fluxcd.io/name: <name>`. That render applies the
-`valuesFrom` ConfigMap of the cluster. `flate build hr` finds only the apps that `kube/base`
-lists (`flux-validate` skill § Build a Specific HelmRelease).
+`valuesFrom` ConfigMap of the cluster.
 
 ### Per-app artifacts
 

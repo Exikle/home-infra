@@ -1,0 +1,6 @@
+---
+- op: add
+  path: /spec/dependsOn
+  value:
+    - name: cert-manager
+      namespace: cert-manager

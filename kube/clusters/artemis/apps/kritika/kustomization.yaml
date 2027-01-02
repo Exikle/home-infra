@@ -9,4 +9,5 @@ components:
   - ../../../../components/oidc/clients
   - ../../../../components/postgres/roles
 resources:
+  - ../../../../apps/kritika/namespace.yaml
   - ../../../../apps/kritika/kritika/ks.yaml

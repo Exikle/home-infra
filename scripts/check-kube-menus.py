@@ -2,12 +2,12 @@
 """Check the lists and app folders under kube/ (issue #3333).
 
 An app is one folder, kube/apps/<ns>/<app>/:
-- ks.yaml holds its Flux Kustomizations. An extra part that only one cluster runs, and an app whose
-  Kustomization differs per cluster, has its ks.yaml in <cluster>/ instead.
+- ks.yaml holds its Flux Kustomizations. An extra part that only one cluster runs has its ks.yaml in
+  <cluster>/ instead.
 - base/ holds what the clusters share. <cluster>/ exists for each cluster that runs the app.
 
 What a cluster runs is what Flux reaches from kube/clusters/<c>/flux/kustomization.yaml and from the
-path of the Flux Kustomization `base`. This script follows the same lists:
+path of the Flux Kustomization `base`, kube/clusters/<c>/apps. This script follows the same lists:
 
 - Every entry exists, is listed once, and is not commented out.
 - Every ks.yaml and every loose file in kube/apps/<ns>/ is listed by a list of its own namespace.
@@ -17,14 +17,17 @@ path of the Flux Kustomization `base`. This script follows the same lists:
   and a cluster reads every folder and file of an app that is not a component.
 - A Kustomization name is used once per namespace and cluster. Its path is a folder inside
   <app>/<cluster>/ and its source is the artifact of the app, because that holds no other app.
-  The root fills in no variables, so a Kustomization that it applies has a literal path.
-- cluster-vars.yaml sets exactly the variables that the patch beside the list of `base` hands to the
+- cluster-vars.yaml sets exactly the variables that kube/components/cluster-vars hands to the
   apps (Flux fills a missing one in as an empty value), with CLUSTER equal to the folder name. No
   per-cluster patch replaces the whole postBuild of an app.
 - No app reads another app or the folder of another cluster, base/ reads no cluster folder, and no
   component reads an app. `land` relies on this: a change to another app does not stop a landing.
   A Flux patch adds only paths in kube/components/.
-- kube/base/ and kube/clusters/<c>/apps/ hold lists only, and every Kustomize file is named kustomization.yaml.
+- Everything in the dependsOn of a Kustomization, or of a patch on one, runs on the same cluster.
+- Every namespace, volume claim, database cluster, certificate and CRD keeps its prune: disabled.
+- A Kustomization and its components use only ${NAME}s that it or the cluster sets, because Flux fills
+  in any other as empty. It sets none that nothing uses, because that is a typing mistake.
+- kube/clusters/<c>/apps/ holds lists only, and every Kustomize file is named kustomization.yaml.
 """
 import collections
 import os
@@ -38,17 +41,20 @@ ROOT = Path(__file__).resolve().parent.parent
 KUBE = ROOT / "kube"
 APPS = KUBE / "apps"
 COMPONENTS = KUBE / "components"
-LINK = "apps/flux-system/base/ks.yaml"
-LINK_PATH = "./kube/base"
+LINK = "flux/ks.yaml"
+LINK_PATH = "./kube/clusters/{cluster}/apps"
+VARS = COMPONENTS / "cluster-vars/kustomization.yaml"
 PARENT_PATH = re.compile(r"(?<![^\s\"',=\[{])(?:[^\s\"',=\[\]{}]*/)?\.\.(?:/[^\s\"',\[\]{}]*)?(?![^\s\"',\]}])")
 VARS_TARGET = {
     "group": "kustomize.toolkit.fluxcd.io",
     "kind": "Kustomization",
     "labelSelector": "home-infra/cluster-vars!=disabled",
 }
+KEEP = re.compile(r"^kind: *[\"']?(Namespace|PersistentVolumeClaim|Cluster|Certificate|CustomResourceDefinition)\b", re.M)
 CLUSTERS = sorted(p.parent.name for p in KUBE.glob("clusters/*/flux"))
 
 errors: list = []
+literal: set = set()
 
 
 def name(path: Path) -> str:
@@ -86,7 +92,7 @@ def walk(menu: Path, found: list) -> None:
 
 
 def follow(folder: Path, seen: set) -> None:
-    """Add every folder and file in kube/apps/ that the kustomization.yaml in this folder reads."""
+    """Add every folder and file that the kustomization.yaml in this folder reads."""
     menu = folder / "kustomization.yaml"
     if folder in seen or not menu.is_file():
         return
@@ -100,11 +106,16 @@ def follow(folder: Path, seen: set) -> None:
             errors.append(f"{name(menu)}: entry does not exist: {entry}")
         elif target.is_file():
             seen.add(target)
-        elif target.is_relative_to(APPS):
+        else:
             follow(target, seen)
     files = [p["path"] for p in doc.get("patches") or [] if "path" in p]
     for made in [*(doc.get("configMapGenerator") or []), *(doc.get("secretGenerator") or [])]:
-        files += [str(f).split("=", 1)[-1] for f in [*(made.get("files") or []), *(made.get("envs") or [])]]
+        inputs = [str(f).split("=", 1)[-1] for f in [*(made.get("files") or []), *(made.get("envs") or [])]]
+        files += inputs
+        # Flux fills in nothing in a Secret, because its data is encoded, or in an object that opts out.
+        notes = [(o or {}).get("annotations") or {} for o in (doc.get("generatorOptions"), made.get("options"))]
+        if made in (doc.get("secretGenerator") or []) or any(n.get("kustomize.toolkit.fluxcd.io/substitute") == "disabled" for n in notes):
+            literal.update(join(folder, f) for f in inputs)
     for entry in files:
         seen.add(join(folder, entry))
         if not join(folder, entry).is_file():
@@ -128,7 +139,10 @@ def check_cluster(cluster: str, read: set) -> set:
     home = KUBE / "clusters" / cluster
     link = home / LINK
     wanted = LINK_PATH.format(cluster=cluster)
-    spec = load(link)[0]["spec"] if link.is_file() else {}
+    doc = load(link)[0] if link.is_file() else {}
+    spec = doc.get("spec") or {}
+    if doc.get("metadata", {}).get("name") != "base" or spec.get("prune") is not True or spec.get("suspend"):
+        errors.append(f"{name(link)}: must be the Kustomization base, with prune: true and not suspended")
     if spec.get("path") != wanted:
         errors.append(f"{name(link)}: the base Kustomization must exist with path {wanted}")
         return set()
@@ -146,26 +160,27 @@ def check_cluster(cluster: str, read: set) -> set:
             errors.append(f"{name(target)}: {cluster} lists it {count} times")
 
     handed_on: set = set()
-    for _, target, text in patches(menu):
+    for _, target, text in patches(VARS):
         if target == VARS_TARGET:
             handed_on = {k for k, v in YAML(typ="safe").load(text)["spec"]["postBuild"]["substitute"].items() if v == f"${{{k}}}"}
     if not handed_on:
-        errors.append(f"{name(menu)}: no patch with the target {VARS_TARGET} hands on the cluster variables")
+        errors.append(f"{name(VARS)}: no patch with the target {VARS_TARGET} hands on the cluster variables")
     config = load(vars_file)[0] if vars_file.is_file() else {"metadata": {}}
     data = config.get("data") or {}
     if data.get("CLUSTER") != cluster or config["metadata"].get("name") != "cluster-vars":
         errors.append(f"{name(vars_file)}: must be the ConfigMap cluster-vars with CLUSTER: {cluster}")
     if {k for k, v in data.items() if v} != handed_on:
-        errors.append(f"{name(vars_file)}: sets {sorted(data)}, but {name(menu)} hands on {sorted(handed_on)}")
+        errors.append(f"{name(vars_file)}: sets {sorted(data)}, but {name(VARS)} hands on {sorted(handed_on)}")
     if spec.get("postBuild") != {"substituteFrom": [{"kind": "ConfigMap", "name": "cluster-vars"}]}:
         errors.append(f"{name(link)}: postBuild must be only substituteFrom the ConfigMap cluster-vars")
 
-    names: dict = {}
+    names: dict = {("flux-system", "base"): (link, None)}
     runs = set()
-    for owner, listed in (("root", by_root), ("base", by_base)):
-        for _, file in listed:
-            if file.name != "ks.yaml" or not file.is_relative_to(APPS):
-                continue
+    needs: list = []
+    fills: dict = {}
+    filled = {target for _, target in by_base}
+    for _, file in by_root + by_base:
+        if file.name == "ks.yaml" and file.is_relative_to(APPS):
             ns, app, *side = file.relative_to(APPS).parts[:-1]
             if side and side != [cluster]:
                 errors.append(f"{name(file)}: {cluster} lists the ks.yaml of another cluster")
@@ -175,13 +190,35 @@ def check_cluster(cluster: str, read: set) -> set:
                 where = f"{name(file)}: {ks}"
                 if (ns, ks) in names:
                     errors.append(f"{where} is already a Kustomization in {name(names[ns, ks][0])}")
-                path = check_source(where, doc["spec"], APPS / ns / app, cluster, owner)
+                path = check_source(where, doc["spec"], APPS / ns / app, cluster)
                 names[ns, ks] = (file, path)
+                needs += [(where, ns, d) for d in doc["spec"].get("dependsOn") or []]
+                if path:
+                    fills[ks, path] = (where, [join(path, c) for c in doc["spec"].get("components") or []],
+                                       {k: v or "" for k, v in ((doc["spec"].get("postBuild") or {}).get("substitute") or {}).items()},
+                                       (doc["metadata"].get("labels") or {}).get("home-infra/cluster-vars") == "disabled")
 
-    for file, target, text in [p for m in {menu, link, *(m for m, _ in by_root + by_base)} for p in patches(m)]:
+    for source, file, target, text in [(m, *p) for m in {menu, link, *(m for m, _ in by_root + by_base)} for p in patches(m)]:
         read.add(file)
+        filled.add(file)
         if re.search(r"path: /spec/postBuild(/substitute)?$", text, re.M):
             errors.append(f"{name(file)}: a patch replaces a whole postBuild and drops the cluster variables; use a merge patch")
+        body = YAML(typ="safe").load(text)
+        if isinstance(body, list):
+            added = [op.get("value") for op in body if op["path"].startswith("/spec/dependsOn")]
+        else:
+            added = [(body.get("spec") or {}).get("dependsOn")]
+        for value in added:
+            needs += [(name(file), source.parent.name, d) for d in (value if isinstance(value, list) else [value]) if d]
+        if isinstance(body, list):
+            sets = {op["path"].rpartition("/")[2]: None if op["op"] == "remove" else op.get("value", "")
+                    for op in body if op["path"].startswith("/spec/postBuild/substitute/")}
+        else:
+            sets = ((body.get("spec") or {}).get("postBuild") or {}).get("substitute") or {}
+        for (ks, path), (_, parts, own, _) in fills.items():
+            if ks == target.get("name"):
+                own.update(sets)
+                parts += [join(path, ref) for ref in PARENT_PATH.findall(text)]
         refs = PARENT_PATH.findall(text) + re.findall(r"\S*kube/apps\S*", text)
         hits = [path for (_, ks), (_, path) in names.items() if ks == target.get("name")]
         if target.get("name") and len(hits) != 1:
@@ -190,8 +227,20 @@ def check_cluster(cluster: str, read: set) -> set:
             real = [join(path, ref) for path in hits if path]
             if not real or not all(p.is_relative_to(COMPONENTS) and (p / "kustomization.yaml").is_file() for p in real):
                 errors.append(f"{name(file)}: a patch adds the path {ref}; only a folder in kube/components/ is allowed there")
+    for where, ns, need in needs:
+        if (need.get("namespace", ns), need["name"]) not in names:
+            errors.append(f"{where}: dependsOn {need.get('namespace', ns)}/{need['name']}, which {cluster} does not run")
+    for (_, path), (where, parts, own, plain) in fills.items():
+        for key in sorted(key for key, value in own.items() if value is not None and not str(value).strip()):
+            errors.append(f"{where}: sets {key} to nothing")
+        own = {key for key, value in own.items() if value is not None}
+        if not plain or own:
+            check_variables(where, [path, *parts], own, set() if plain else handed_on)
+    for file in sorted(filled):
+        for key in sorted({key for key, default in variables(file) if not default} - set(data)) if file.suffix == ".yaml" else []:
+            errors.append(f"{name(file)}: base fills in ${{{key}}}, but {name(vars_file)} does not set it")
     for stray in sorted(home.glob("apps/**/*")):
-        if stray.is_file() and stray.name not in ("kustomization.yaml", ".DS_Store") and stray not in (link, vars_file):
+        if stray.is_file() and stray.name not in ("kustomization.yaml", ".DS_Store"):
             errors.append(f"{name(stray)}: kube/clusters/{cluster}/apps/ holds lists only; apps live in kube/apps/")
     for old in ("components", "overlays"):
         if (home / old).exists():
@@ -218,7 +267,7 @@ def check_cluster(cluster: str, read: set) -> set:
     return files
 
 
-def check_source(where: str, spec: dict, home: Path, cluster: str, owner: str) -> "Path | None":
+def check_source(where: str, spec: dict, home: Path, cluster: str) -> "Path | None":
     source = spec.get("sourceRef") or {}
     if (source.get("kind"), source.get("name")) != ("ExternalArtifact", home.name) or source.get("namespace", home.parent.name) != home.parent.name:
         # An artifact that the app itself makes from an outside source, such as the CNPG catalogue, has its own folders.
@@ -227,8 +276,6 @@ def check_source(where: str, spec: dict, home: Path, cluster: str, owner: str) -
             return None
         errors.append(f"{where}: sourceRef must be the ExternalArtifact {home.name}")
     path = str(spec.get("path") or ".")
-    if owner == "root" and "${" in path:
-        errors.append(f"{where}: the root fills in no variables, so path {path} must name {cluster}")
     real = join(ROOT, path.replace("${CLUSTER}", cluster))
     if not real.is_dir() or not real.is_relative_to(home / cluster):
         errors.append(f"{where}: path {path} is not a folder inside {name(home / cluster)}")
@@ -264,6 +311,40 @@ def check_reads() -> None:
                 errors.append(f"{name(file)}: reads {ref}; only its own folder, its base/ and kube/components/ are allowed")
 
 
+def variables(file: Path) -> list:
+    """Return (name, has a default) for each ${NAME} that Flux fills in."""
+    docs = [d for d in re.split(r"^---", file.read_text(errors="replace"), flags=re.M) if "kustomize.toolkit.fluxcd.io/substitute: disabled" not in d]
+    return [(key, bool(default)) for d in docs for key, default in re.findall(r"(?<!\$)\$\{(\w+)\b(:?[-=])?", d)]
+
+
+def check_variables(where: str, folders: list, own: set, given: set) -> None:
+    """Every variable that the files of a Kustomization use is set, and every one that it sets is used."""
+    seen: set = set()
+    for folder in folders:
+        follow(folder, seen)
+    files = sorted(p / "kustomization.yaml" if p.is_dir() else p for p in seen)
+    used = {file: variables(file) for file in files if file.is_file() and file not in literal}
+    for file, found in used.items():
+        for key in sorted({key for key, default in found if not default} - own - given):
+            errors.append(f"{where}: nothing sets ${{{key}}}, which {name(file)} uses, so Flux fills in an empty value; write $${{{key}}} to keep the text")
+    for key in sorted(own - {key for found in used.values() for key, _ in found}):
+        errors.append(f"{where}: sets {key}, but no file of it or its components uses that; is it misspelled?")
+
+
+def check_manifests() -> None:
+    for file in sorted([*APPS.glob("**/*.yaml"), *COMPONENTS.glob("**/*.yaml")]):
+        text = file.read_text()
+        for doc in load(file) if KEEP.search(text) and file.name != "kustomization.yaml" else []:
+            meta = doc.get("metadata") or {}
+            kept = (meta.get("annotations") or {}).get("kustomize.toolkit.fluxcd.io/prune") == "disabled"
+            if KEEP.fullmatch(f"kind: {doc['kind']}") and not kept:
+                errors.append(f"{name(file)}: {doc['kind']} {meta.get('name')} needs the annotation kustomize.toolkit.fluxcd.io/prune: disabled")
+    given = {key for file in KUBE.glob("clusters/*/flux/cluster-vars.yaml") for key in load(file)[0].get("data") or {}}
+    for file in sorted(p for p in COMPONENTS.glob("**/*.yaml") if "resources" not in p.parts):
+        for key in sorted({key for key, default in variables(file) if not default} - given - {"APP"}):
+            errors.append(f"{name(file)}: ${{{key}}} has no default; a component may leave only APP and the cluster variables without one")
+
+
 def main() -> int:
     listed: set = set()
     read: set = set()
@@ -279,9 +360,8 @@ def main() -> int:
     for file in sorted(p for p in APPS.glob("*/*/*/**/*") if p.is_file() and p not in read):
         if file.name not in ("kustomization.yaml", "ks.yaml", ".DS_Store") and not waiting & set(file.parents):
             errors.append(f"{name(file)}: no kustomization.yaml reads this file")
-    for stray in sorted((KUBE / "base").glob("**/*")):
-        if stray.is_file() and stray.name not in ("kustomization.yaml", ".DS_Store"):
-            errors.append(f"{name(stray)}: kube/base/ holds lists only; apps live in kube/apps/")
+    if (KUBE / "base").exists():
+        errors.append("kube/base: must not exist; apps live in kube/apps/")
     for app in sorted(p for p in APPS.glob("*/*") if p.is_dir()):
         sides = {p.name for p in app.iterdir()}
         if sides - {"ks.yaml", "base", *CLUSTERS}:
@@ -295,6 +375,7 @@ def main() -> int:
         if not (folder / "namespace.yaml").is_file():
             errors.append(f"{name(folder)}: no namespace.yaml")
     check_reads()
+    check_manifests()
 
     for e in dict.fromkeys(errors):
         print(e)

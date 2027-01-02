@@ -8,13 +8,25 @@ components:
   - ../../../../components/alerts
   - ../../../../components/oidc/clients
 resources:
-  - ../../../../apps/kube-system/cilium/artemis/ks.yaml
-  - ../../../../apps/kube-system/coredns/artemis/ks.yaml
+  - ../../../../apps/kube-system/namespace.yaml
+  - ../../../../apps/kube-system/cilium/ks.yaml
+  - ../../../../apps/kube-system/coredns/ks.yaml
   - ../../../../apps/kube-system/descheduler/ks.yaml
+  - ../../../../apps/kube-system/etcd-defrag/ks.yaml
   - ../../../../apps/kube-system/intel-gpu-resource-driver/ks.yaml
+  - ../../../../apps/kube-system/k8tz/ks.yaml
   - ../../../../apps/kube-system/kata-containers/ks.yaml
+  - ../../../../apps/kube-system/ksgate/ks.yaml
   - ../../../../apps/kube-system/lldpd/ks.yaml
+  - ../../../../apps/kube-system/metrics-server/ks.yaml
   - ../../../../apps/kube-system/multus/ks.yaml
+  - ../../../../apps/kube-system/reloader/ks.yaml
   - ../../../../apps/kube-system/renovate-operator/ks.yaml
   - ../../../../apps/kube-system/snapshot-controller/ks.yaml
   - ../../../../apps/kube-system/spegel/ks.yaml
+patches:
+  - path: ../../../../apps/kube-system/k8tz/artemis/ks-patch.yaml
+    target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization
+      name: k8tz

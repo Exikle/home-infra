@@ -22,7 +22,7 @@ from ruamel.yaml import YAML  # type: ignore[import-untyped]
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENT = ROOT / "kube/components/flux-defaults/kustomization.yaml"
 INSTANCE = ROOT / "kube/apps/flux-system/flux-instance/base/helmrelease.yaml"
-BASES = [ROOT / f"kube/clusters/{c}/apps/flux-system/base/ks.yaml" for c in ("artemis", "frostlink")]
+BASES = [ROOT / f"kube/clusters/{c}/flux/ks.yaml" for c in ("artemis", "frostlink")]
 LABEL = "home-infra/flux-defaults!=from-component"
 PRUNE = "kustomize.toolkit.fluxcd.io/prune"
 

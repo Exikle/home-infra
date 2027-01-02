@@ -9,13 +9,19 @@ components:
   - ../../../../components/oidc/clients
   - ../../../../components/postgres/roles
 resources:
+  - ../../../../apps/observability/namespace.yaml
+  - ../../../../apps/observability/alertmanager/ks.yaml
   - ../../../../apps/observability/blackbox-exporter/ks.yaml
+  - ../../../../apps/observability/chaski/ks.yaml
   - ../../../../apps/observability/cluster-ingest/ks.yaml
   - ../../../../apps/observability/drm-exporter/ks.yaml
-  - ../../../../apps/observability/fluent-bit/artemis/ks.yaml
-  - ../../../../apps/observability/gatus-sidecar/artemis/ks.yaml
+  - ../../../../apps/observability/fluent-bit/ks.yaml
+  - ../../../../apps/observability/gatus-sidecar/ks.yaml
   - ../../../../apps/observability/grafana/ks.yaml
+  - ../../../../apps/observability/kromgo/ks.yaml
+  - ../../../../apps/observability/kube-state-metrics/ks.yaml
   - ../../../../apps/observability/mktxp/ks.yaml
+  - ../../../../apps/observability/node-exporter/ks.yaml
   - ../../../../apps/observability/prometheus-adapter/ks.yaml
   - ../../../../apps/observability/pve-exporter/ks.yaml
   - ../../../../apps/observability/siren/ks.yaml
@@ -23,3 +29,4 @@ resources:
   - ../../../../apps/observability/talos-logs/ks.yaml
   - ../../../../apps/observability/unpoller/ks.yaml
   - ../../../../apps/observability/victoria-logs/ks.yaml
+  - ../../../../apps/observability/victoria/ks.yaml

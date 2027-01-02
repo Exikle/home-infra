@@ -1,7 +1,6 @@
 ---
 paths:
     - "kube/apps/**"
-    - "kube/base/**"
     - "kube/components/**"
     - "kube/clusters/*/apps/**"
     - "kube/clusters/*/flux/**"
@@ -19,9 +18,8 @@ holds the differences of Frostlink, and it wins on `kube/apps/*/*/frostlink/**` 
 An app is one folder, `kube/apps/<ns>/<app>/`, directly under its namespace, with no grouping
 directory between them. It holds `ks.yaml`, `base/` if the clusters share something, and one folder
 for each cluster that runs it. The `ks.yaml` can hold several Flux Kustomization documents, one per
-sub-directory of the cluster folder. List the `ks.yaml` in alphabetical position: in
-`kube/base/<ns>/kustomization.yaml` if both clusters run the app, else in
-`kube/clusters/<cluster>/apps/<ns>/kustomization.yaml`. The `spec.path` is
+sub-directory of the cluster folder. List the `ks.yaml` in alphabetical position in
+`kube/clusters/<cluster>/apps/<ns>/kustomization.yaml` of each cluster that runs the app. The `spec.path` is
 `./kube/apps/<ns>/<app>/${CLUSTER}` if both clusters run the app, else
 `./kube/apps/<ns>/<app>/<cluster>` with the name of the cluster. `app-structure.md` has the canonical
 shapes and § Shared apps, and it wins.

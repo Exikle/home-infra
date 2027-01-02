@@ -8,6 +8,7 @@ components:
   - ../../../../components/alerts
   - ../../../../components/postgres/roles
 resources:
+  - ../../../../apps/matrix/namespace.yaml
   - ../../../../apps/matrix/continuwuity/ks.yaml
   - ../../../../apps/matrix/livekit-server/ks.yaml
   - ../../../../apps/matrix/lk-jwt-service/ks.yaml

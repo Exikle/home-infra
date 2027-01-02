@@ -62,7 +62,7 @@ Derive the root path: `kube/apps/<namespace>/<app>/`
 
 ```bash
 find kube/apps/<namespace>/<app> -type f | sort
-cat kube/base/<namespace>/kustomization.yaml kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml
+cat kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml
 cat kube/apps/<namespace>/<app>/ks.yaml
 ```
 
