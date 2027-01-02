@@ -172,7 +172,8 @@ resources:
 kopiur needs no namespace entry: movers read the repository secret through
 `credentialProjection`. Shared Postgres needs no namespace entry either.
 
-Flux discovers the new namespace directory automatically. No other wiring is necessary.
+Add `- ./<ns>` to `kube/clusters/<cluster>/apps/kustomization.yaml`, in alphabetical position. Flux
+skips a namespace folder that is not listed there.
 
 ---
 

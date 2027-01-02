@@ -128,7 +128,9 @@ kube/base/kube-system/
     ks.yaml              path: ./kube/clusters/${CLUSTER}/apps/kube-system/k8tz/app
     app/
 kube/base/kustomization.yaml   lists every kube/base/<ns>/ menu
+kube/clusters/<cluster>/flux/kustomization.yaml   lists ../apps
 kube/clusters/<cluster>/apps/
+  kustomization.yaml           lists every <ns>/ folder of this cluster
   flux-system/base/ks.yaml     the Flux Kustomization `base`: path ./kube/base
   flux-system/base/cluster-vars.yaml   the variables of this cluster, such as CLUSTER_DOMAIN
   kube-system/k8tz/app/        the differences of this cluster, no ks.yaml
@@ -198,8 +200,9 @@ Every `spec.path` of a shared app points at a real folder in git:
 - Every shared app has a `ks.yaml`, and its base menu lists it.
 - `kube/base/kustomization.yaml` lists every base menu.
 - `apps/flux-system/base/ks.yaml` has `path: ./kube/base`, and no cluster menu lists `kube/base/`.
-- Every namespace folder in a cluster's `apps/` has a `kustomization.yaml`. Without one, the
-  root would walk into the folder and apply the files of a shared app directly.
+- Every namespace folder in a cluster's `apps/` has a `kustomization.yaml`, and
+  `apps/kustomization.yaml` lists the folder. Flux skips a namespace that is not listed.
+- `flux/kustomization.yaml` of each cluster lists `../apps`. `scripts/check-root-lists.sh` checks both lists.
 - Every `spec.path` of a shared app exists for every cluster, with `${CLUSTER}` filled in.
 - No app reads the `kube/base/` folder of another app, and no component reads `kube/base/`. `land`
   relies on this. A Flux patch adds only paths in `kube/components/` or the cluster's

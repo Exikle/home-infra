@@ -115,7 +115,10 @@ a workflow that uses a new label, do these steps:
 
 The caller in this repo (`.forgejo/workflows/oci-push.yaml`) first runs a `changes` job. That job
 picks the clusters that the push reaches (`commit-style.md` § Frostlink). Then it runs one job per
-picked cluster. Each of these jobs calls the shared `oci-push`
+picked cluster. Before that, it runs `scripts/check-root-lists.sh` on the commit that ships, and a
+missing namespace stops the publish on both clusters. Render cannot do that alone: a PR can merge with
+checks from an older `main`. After a stopped publish, the push that repairs the list or the script
+publishes both clusters, because the commit before it fails its own copy of the check. Each of these jobs calls the shared `oci-push`
 workflow, which is one job with one step. It runs on the `runner-label` that the caller passes
 (`cluster-release`) with the `ci-toolbox` image. The step does this:
 
@@ -153,7 +156,7 @@ costs time).
 `.forgejo/workflows/render.yaml` runs in three cases:
 
 - On each push to `main` that changes a folder Flux reads: `kube/base/`, `kube/components/`, or a
-  cluster's `apps/` or `components/`.
+  cluster's `apps/`, `components/` or `flux/`.
 - On each pull request, whatever it changes.
 - By hand (`workflow_dispatch`).
 
@@ -165,8 +168,8 @@ on that.
    both. So does a change to `.mise/config.toml`: its mise-config pin sets the flate version, and a
    new flate must render both clusters before it merges. `render.yaml` itself, which pins
    flux-schema, and `scripts/check-schema-report.py` also reach both. A change under
-   `kube/clusters/<cluster>/apps/` or `components/` reaches only that one. A manual run, a push with
-   no previous commit, or a file list it cannot read renders both. For a pull request, it reads the
+   `kube/clusters/<cluster>/apps/`, `components/` or `flux/` reaches only that one. A manual run, a
+   push with no previous commit, or a file list it cannot read renders both. For a pull request, it reads the
    file list of the PR from the API. The `pull_request.base.sha` of the event is `main` at the time
    that the PR opened, not the merge base, so a diff against it would also hold everything that
    merged since. If no cluster is picked, every later step is skipped and the job passes. Otherwise
@@ -179,7 +182,9 @@ on that.
 3. `actions/cache` restores the flate binary, the flux-schema archive and the chart cache
    (`FLATE_CACHE_DIR`). The key is both tool versions, the picked clusters and the chart hash. A miss falls back to the closest older
    key, so a single chart bump pulls only that chart.
-4. It runs `flate build all --path kube/clusters/<cluster>` for each picked cluster, one after the
+4. It runs `scripts/check-root-lists.sh`. `apps/kustomization.yaml` of each cluster must list every
+   namespace folder, and `flux/kustomization.yaml` only `../apps`. Flux skips a folder that is not
+   listed, with no error. Then it runs `flate build all --path kube/clusters/<cluster>` for each picked cluster, one after the
    other, with `FLATE_ALLOW_MISSING_KINDS=Secret` (a Secret that 1Password creates exists only
    live) and `FLATE_DISABLE_CHART_DIGEST_TRACKING=true` (an exact chart version stays cached).
    `FLATE_API_VERSIONS` names the HTTPRoute and APIService versions that the clusters serve, because

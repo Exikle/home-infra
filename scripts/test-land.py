@@ -25,6 +25,7 @@ MOVED = LAND[LAND.index("# Set overlap"):LAND.index('\nif [[ -n "${usage_pr:-}" 
 SIGNED = LAND[LAND.index("    # The rebase above"):LAND.index('\n    sha="$(git_main rev-parse HEAD)"')]
 TO_MAIN = LAND[LAND.index("git_main fetch origin\n"):LAND.index('\nmise run //:log info "On main"')]
 CLEANUP = LAND[LAND.index('cd "$main"\n'):]
+ARTIFACT = LAND[LAND.index("declare -A unchanged=()"):LAND.index("    fi\n", LAND.index("declare -A unchanged=()"))] + "    fi\ndone"
 RESUME_START = "# Resume the tested Kustomizations."
 RESUME = LAND[LAND.index(RESUME_START):LAND.index('\ncd "$main"')]
 
@@ -412,6 +413,10 @@ class LandMovedMainTests(unittest.TestCase):
             (f"artemis:{own}", "kube/clusters/frostlink/apps/media/kustomization.yaml", False),
             (f"artemis:{own}", "kube/clusters/artemis/components/oidc/app/a.yaml", True),
             (f"artemis:{own}", "kube/clusters/frostlink/components/envoy/a.yaml", False),
+            (f"artemis:{own}", "kube/clusters/artemis/flux/kustomization.yaml", True),
+            (f"artemis:{own}", "kube/clusters/frostlink/flux/kustomization.yaml", False),
+            (f"artemis:{own}", "kube/clusters/artemis/apps/kustomization.yaml", True),
+            (f"artemis:{own}", "kube/clusters/frostlink/apps/kustomization.yaml", False),
             (f"artemis:{own}", "kube/base/media/other/app/a.yaml", False),
             (f"artemis:{own}", "kube/base/kustomization.yaml", True),
             (f"artemis:{own}", "kube/base/flux-system/artifactgenerator.yaml", True),
@@ -469,6 +474,75 @@ class LandMovedMainTests(unittest.TestCase):
         result = self.land("artemis:media/missing", moved)
         self.assertEqual(result.returncode, 1)
         self.assertIn("Cannot find the path of the Kustomization", result.stderr)
+
+
+class RootListTests(unittest.TestCase):
+    def test_every_namespace_reaches_flux(self):
+        root = Path(__file__).resolve().parent.parent
+        apps, flux = "frostlink/apps/kustomization.yaml", "artemis/flux/kustomization.yaml"
+        with tempfile.TemporaryDirectory() as tmp:
+            kube = Path(tmp, "kube/clusters")
+            shutil.copytree(root / "kube/clusters", kube, ignore=shutil.ignore_patterns("kubeconfig", "talosconfig", "talos", "bootstrap", ".*"))
+            Path(tmp, ".gitignore").write_text(".DS_Store\n")
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            for path, old, new, message in (
+                (apps, "", "", ""),
+                ("artemis/apps/.DS_Store", None, "x", ""),
+                (apps, "  - ./matrix\n", "", "kustomization.yaml must hold exactly"),
+                (apps, "  - ./matrix\n", "  - ./matrix\n  - ./matrix\n", "kustomization.yaml must hold exactly"),
+                (apps, "  - ./matrix\n", "---\n  - ./matrix\n", "kustomization.yaml must hold exactly"),
+                (apps, "resources:\n", "namespace: default\nresources:\n", "kustomization.yaml must hold exactly"),
+                (apps, None, "", "kustomization.yaml must hold exactly"),
+                ("frostlink/apps/new/kustomization.yaml", None, "kind: Kustomization\n", "frostlink/apps/kustomization.yaml must hold exactly"),
+                (flux, "  - ../apps\n", "", "kustomization.yaml must hold exactly"),
+                (flux, "  - ../apps\n", "  - ../apps\n  - ../../../base\n", "kustomization.yaml must hold exactly"),
+                (flux, "resources:\n", "namespace: default\nresources:\n", "kustomization.yaml must hold exactly"),
+                ("artemis/apps/loose.yaml", None, "kind: ConfigMap\n", "loose.yaml: nothing lists this"),
+                ("artemis/flux/loose.yaml", None, "kind: ConfigMap\n", "loose.yaml: nothing lists this"),
+            ):
+                with self.subTest(path=path, new=new):
+                    file = kube / path
+                    before = file.read_text() if file.exists() else None
+                    if old:
+                        self.assertEqual(before.count(old), 1)
+                    file.parent.mkdir(exist_ok=True)
+                    file.write_text(new if old is None else before.replace(old, new) if old else before)
+                    subprocess.run(["git", "add", "-A"], cwd=tmp, check=True)
+                    result = subprocess.run(["bash", root / "scripts/check-root-lists.sh"], cwd=tmp, capture_output=True, text=True, timeout=60)
+                    self.assertIn(message, result.stdout, result.stderr)
+                    self.assertEqual(result.returncode, 1 if message else 0, result.stdout + result.stderr)
+                    tree = subprocess.run(["git", "write-tree"], cwd=tmp, check=True, capture_output=True, text=True).stdout.strip()
+                    subprocess.run(["git", "read-tree", "--empty"], cwd=tmp, check=True)
+                    shipped = subprocess.run(["bash", root / "scripts/check-root-lists.sh", tree], cwd=tmp, capture_output=True, text=True, timeout=60)
+                    self.assertEqual((shipped.returncode, shipped.stdout), (result.returncode, result.stdout), shipped.stderr)
+                    if before is None:
+                        file.unlink()
+                    else:
+                        file.write_text(before)
+
+
+class LandArtifactTests(unittest.TestCase):
+    def test_waits_for_each_cluster_whose_artifact_changes(self):
+        for path, waits in (
+            ("kube/clusters/artemis/flux/kustomization.yaml", "artemis"),
+            ("kube/clusters/frostlink/flux/kustomization.yaml", "frostlink"),
+            ("kube/clusters/artemis/apps/media/a.yaml", "artemis"),
+            ("kube/clusters/frostlink/components/a.yaml", "frostlink"),
+            ("kube/base/media/a.yaml", "artemis frostlink"),
+            ("kube/components/a.yaml", "artemis frostlink"),
+            ("kube/clusters/artemis/talos/a.yaml", ""),
+        ):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as tmp:
+                script = "\n".join((
+                    "export GIT_AUTHOR_NAME=Me GIT_AUTHOR_EMAIL=me@example.com GIT_COMMITTER_NAME=Me GIT_COMMITTER_EMAIL=me@example.com",
+                    "git init -q; git commit -q --allow-empty -m one; before=$(git rev-parse HEAD)",
+                    f"mkdir -p {Path(path).parent}; echo a > {path}; git add .; git commit -q -m two; sha=$(git rev-parse HEAD)",
+                    'git_main() { git "$@"; }; mise() { :; }; clusters="artemis frostlink"', ARTIFACT,
+                    'for c in $clusters; do [[ "${unchanged[$c]:-}" == yes ]] || echo "$c"; done'))
+                env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+                result = subprocess.run(["bash", "-euo", "pipefail", "-c", script], cwd=tmp, env=env, capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.stdout.split(), waits.split(), result.stderr)
+                self.assertEqual(result.returncode, 0, result.stderr)
 
 
 class BaseFolderReadTests(unittest.TestCase):

@@ -5,7 +5,7 @@ import "package://github.com/jdx/hk/releases/download/v2.17.0/hk@2.17.0#/Builtin
 // `hk check --all` / `hk fix --all` run the same steps by hand. Steps run in parallel, so
 // anything that rewrites a file another step also rewrites is ordered with `depends`.
 
-local yaml_k8s = List("kube/base/**/*.{yml,yaml}", "kube/components/**/*.{yml,yaml}", "kube/clusters/artemis/apps/**/*.{yml,yaml}", "kube/clusters/artemis/components/**/*.{yml,yaml}", "kube/clusters/frostlink/apps/**/*.{yml,yaml}", "kube/clusters/frostlink/components/**/*.{yml,yaml}")
+local yaml_k8s = List("kube/base/**/*.{yml,yaml}", "kube/components/**/*.{yml,yaml}", "kube/clusters/artemis/apps/**/*.{yml,yaml}", "kube/clusters/artemis/components/**/*.{yml,yaml}", "kube/clusters/artemis/flux/**/*.{yml,yaml}", "kube/clusters/frostlink/apps/**/*.{yml,yaml}", "kube/clusters/frostlink/components/**/*.{yml,yaml}", "kube/clusters/frostlink/flux/**/*.{yml,yaml}")
 
 local linters = new Mapping<String, Step> {
   // --- Hygiene ---------------------------------------------------------------------------
@@ -71,7 +71,7 @@ local linters = new Mapping<String, Step> {
 
   // No prose comments in manifests (AGENTS.md, yaml-conventions.md § No Comments in Manifests).
   ["yaml-comments"] {
-    glob = List("kube/base/**/*.yaml", "kube/components/**/*.yaml", "kube/clusters/*/apps/**/*.yaml", "kube/clusters/*/components/**/*.yaml")
+    glob = List("kube/base/**/*.yaml", "kube/components/**/*.yaml", "kube/clusters/*/apps/**/*.yaml", "kube/clusters/*/components/**/*.yaml", "kube/clusters/*/flux/**/*.yaml")
     check = "python3 scripts/check-yaml-comments.py {{files}}"
   }
 
@@ -80,6 +80,11 @@ local linters = new Mapping<String, Step> {
   ["kube-menus"] {
     glob = List("kube/**/kustomization.yaml", "kube/**/kustomization.yml", "kube/**/Kustomization", "kube/**/ks.yaml", "kube/**/cluster-vars.yaml")
     check = "hooks/python scripts/check-kube-menus.py"
+  }
+
+  // Render and oci-push run the same script. No glob, because hk skips a glob step when a commit only deletes files.
+  ["root-lists"] {
+    check = "scripts/check-root-lists.sh"
   }
 
   // The two copies of the Flux defaults stay equal (#4040, flux-patterns.md § Defaults).

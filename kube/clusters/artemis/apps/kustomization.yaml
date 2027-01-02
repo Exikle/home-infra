@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.config.k8s.io/kustomization_v1beta1.json
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./agentgateway-system
+  - ./cert-manager
+  - ./cortex
+  - ./database
+  - ./default
+  - ./external-endpoints
+  - ./external-secrets
+  - ./fediverse
+  - ./flux-system
+  - ./forgejo
+  - ./home-automation
+  - ./kopiur-system
+  - ./kritika
+  - ./kube-system
+  - ./media
+  - ./miroir-system
+  - ./network
+  - ./observability
+  - ./security
+  - ./tuppr-system

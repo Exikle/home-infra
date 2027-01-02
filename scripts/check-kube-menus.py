@@ -9,8 +9,9 @@ kube/clusters/<c>/apps/<ns>/<app>/ holds every app that a cluster runs with its 
 A shared app with no differences has no cluster folder: its ks.yaml points at ./kube/base/... and
 reads the whole flux-system OCIRepository.
 
-- Every kube/clusters/<c>/apps/<ns>/ has a kustomization.yaml (else the root would walk into it),
-  and it lists every <app>/ks.yaml in that folder.
+- Every kube/clusters/<c>/apps/<ns>/ has a kustomization.yaml, and it lists every <app>/ks.yaml in that
+  folder. kube/clusters/<c>/apps/kustomization.yaml lists every <ns>/, because Flux skips one that is
+  not listed (scripts/check-root-lists.sh checks that list).
 - Every kube/base/<ns>/<app>/ has a ks.yaml, listed by kube/base/<ns>/kustomization.yaml.
 - Every kube/base/<ns>/ menu is listed by kube/base/kustomization.yaml.
 - Every menu entry points at a file or folder that exists.
@@ -133,7 +134,7 @@ def main() -> int:
         for ns_dir in sorted(p for p in apps.iterdir() if p.is_dir()):
             menu = ns_dir / "kustomization.yaml"
             if not menu.is_file():
-                errors.append(f"{ns_dir.relative_to(ROOT)}: no kustomization.yaml; the root would apply its files directly")
+                errors.append(f"{ns_dir.relative_to(ROOT)}: no kustomization.yaml, so the cluster cannot build")
                 continue
             if not (BASE / ns_dir.name / "namespace.yaml").is_file():
                 errors.append(f"{ns_dir.relative_to(ROOT)}: no kube/base/{ns_dir.name}/namespace.yaml")

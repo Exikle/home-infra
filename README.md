@@ -61,11 +61,12 @@ applies a flake from Git) runs on the host and pulls that flake from `main`.
     ├── 📁 artemis
     │   ├── 📁 apps        # Flux-managed applications, one directory per namespace
     │   ├── 📁 components  # Kustomize components only Artemis uses
+    │   ├── 📁 flux        # Lists apps. Flux starts here after the next step; today it starts in apps
     │   ├── 📁 talos
     │   │   ├── 📁 nodes       # Per-node machine config as Jinja2 templates
     │   │   └── 📁 schematics  # Image schematics: extensions and kernel args per node type
     │   └── 📁 bootstrap   # Rebuild the cluster from nothing (helmfile and seed resources)
-    └── 📁 frostlink       # Same folders: apps, components, talos (one node), bootstrap
+    └── 📁 frostlink       # Same folders: apps, components, flux, talos (one node), bootstrap
 
 📁 ansible                 # Host config for what is not in Kubernetes (see ansible/README.md)
 📁 nix                     # NixOS flake for hosts outside Kubernetes (see nix/README.md)
@@ -73,7 +74,7 @@ applies a flake from Git) runs on the host and pulls that flake from `main`.
 ```
 
 CI builds one Flux artifact per cluster from the repo root. So Flux on a cluster sees only
-`kube/base/`, `kube/components/` and the `apps/` and `components/` of its own cluster. Hestia
+`kube/base/`, `kube/components/` and the `apps/`, `components/` and `flux/` of its own cluster. Hestia
 pulls `nix/` itself through comin. You run `talos/`, `ansible/` and `terraform/` by hand through
 mise tasks.
 

@@ -13,7 +13,7 @@ It stops with "main moved under your test, re-test" when the new commits touch:
 
 - the `ks.yaml`, path or namespace `kustomization.yaml` of a tested Kustomization, or its
   `kube/base/<ns>/<app>/` folder if it is a shared app
-- `components/` or `apps/flux-system/base/` of a target's cluster
+- `components/`, `flux/`, `apps/kustomization.yaml` or `apps/flux-system/base/` of a target's cluster
 - `kube/components/`, or `kube/base/flux-system/flux-instance/`, which patches every Kustomization
 - a file directly in `kube/base/`, `kube/base/flux-system/` or a target's `kube/base/<ns>/`
 - a file under `kube/` that your branch deleted or moved
@@ -127,7 +127,7 @@ After step 5, run `mise run //:wt:rm <type>/<slug>`.
 ## Step 5. Wait for the artifact, then resume
 
 Wait for the `Push OCI Artifact` run on your commit to go green. It is one workflow with an
-`Artemis` job and a `Frostlink` job. A cluster's job runs when its `apps/` or `components/`
+`Artemis` job and a `Frostlink` job. A cluster's job runs when its `apps/`, `components/` or `flux/`
 changed, and both run when `kube/base/` or `kube/components/` changed. A skipped job did not
 run. Then run `mise run //kube/clusters/artemis:sync-flux ocirepo flux-system` until the
 artifact carries your commit:

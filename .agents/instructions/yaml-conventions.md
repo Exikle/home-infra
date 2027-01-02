@@ -4,6 +4,7 @@ paths:
     - "kube/components/**/*.yaml"
     - "kube/clusters/*/apps/**/*.yaml"
     - "kube/clusters/*/components/**/*.yaml"
+    - "kube/clusters/*/flux/**/*.yaml"
 ---
 
 # YAML Conventions — home-infra

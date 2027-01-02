@@ -41,6 +41,7 @@ rules:
     rule: Changes to flux-system, kube-system, network, storage or Talos are infrastructure. Say so in the summary.
     paths:
       - "kube/clusters/*/apps/flux-system/**"
+      - "kube/clusters/*/flux/**"
       - "kube/clusters/*/apps/kube-system/**"
       - "kube/clusters/*/apps/network/**"
       - "kube/clusters/*/apps/miroir-system/**"

@@ -109,7 +109,7 @@ find_overlap() {
     for t in "${targets[@]}"; do
         c="${t%%:*}"; nsks="${t#*:}"
         shared+="|${nsks%/*}"
-        patterns+=("kube/clusters/$c/components/" "kube/clusters/$c/apps/flux-system/base/" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml")
+        patterns+=("kube/clusters/$c/components/" "kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/flux-system/base/" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml")
         if [[ "$nsks" == flux-system/flux-system ]]; then
             patterns+=("kube/clusters/$c/apps/" kube/base/)
             continue
@@ -180,7 +180,7 @@ mise run //:log info "On main" sha "$sha"
 resume_hint() { for c in $clusters; do echo "  mise run //kube/clusters/$c:resume-ks <ns> <ks> for each target, after the root and base applied $sha or a later commit"; done; }
 declare -A unchanged=()
 for c in $clusters; do
-    if [[ -z "$(git_main diff --no-renames --name-only "$before" "$sha" -- kube/base/ kube/components/ "kube/clusters/$c/"{apps,components}/)" ]]; then
+    if [[ -z "$(git_main diff --no-renames --name-only "$before" "$sha" -- kube/base/ kube/components/ "kube/clusters/$c/"{apps,components,flux}/)" ]]; then
         unchanged["$c"]=yes
         mise run //:log info "Commit changes nothing in the artifact, skipping the wait" cluster "$c"
         continue

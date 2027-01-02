@@ -40,7 +40,9 @@ area/flux:
   - changed-files:
       - any-glob-to-any-file:
           - kube/clusters/artemis/apps/flux-system/**/*
+          - kube/clusters/artemis/flux/**/*
           - kube/clusters/frostlink/apps/flux-system/**/*
+          - kube/clusters/frostlink/flux/**/*
 area/home-automation:
   - changed-files:
       - any-glob-to-any-file:

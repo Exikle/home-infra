@@ -12,6 +12,7 @@ on:
       - kube/components/**
       - kube/clusters/*/apps/**
       - kube/clusters/*/components/**
+      - kube/clusters/*/flux/**
   workflow_dispatch:
 
 # permissions: unsupported in Forgejo — grant via repo Settings → Actions → Authorized Integrations
@@ -37,7 +38,7 @@ jobs:
       FLUX_SCHEMA_SHA256: 35cc7d9f48defb6f433af6583604ee426a25572aedbb9614cbc6b40856f58057
     steps:
       # Same rule as oci-push.yaml: kube/base and kube/components reach both clusters, a cluster's
-      # apps and components reach only that cluster. .mise/config.toml also reaches both, because its
+      # apps, components and flux reach only that cluster. .mise/config.toml also reaches both, because its
       # mise-config pin sets the flate version. So do this file, which pins flux-schema, and the script
       # that reads its report. A manual run renders both. When a cluster is picked,
       # the commit is checked out here, the flate pin is read from mise-config, and the chart cache
@@ -100,9 +101,9 @@ jobs:
             printf '%q\n' "$file"
             case "$file" in
               kube/base/*|kube/components/*|.mise/config.toml) artemis=true; frostlink=true ;;
-              .forgejo/workflows/render.yaml|scripts/check-schema-report.py) artemis=true; frostlink=true ;;
-              kube/clusters/artemis/apps/*|kube/clusters/artemis/components/*) artemis=true ;;
-              kube/clusters/frostlink/apps/*|kube/clusters/frostlink/components/*) frostlink=true ;;
+              .forgejo/workflows/render.yaml|scripts/check-schema-report.py|scripts/check-root-lists.sh) artemis=true; frostlink=true ;;
+              kube/clusters/artemis/apps/*|kube/clusters/artemis/components/*|kube/clusters/artemis/flux/*) artemis=true ;;
+              kube/clusters/frostlink/apps/*|kube/clusters/frostlink/components/*|kube/clusters/frostlink/flux/*) frostlink=true ;;
             esac
             if [[ $file =~ ^kube/clusters/frostlink/(apps/tuppr-system/tuppr/upgrades/(talos|kubernetes)upgrade|talos/patches/controlplane)\.yaml$ ]]; then
               check_pins=true
@@ -200,6 +201,8 @@ jobs:
             tar -xzf "$dl/$archive" -C "${bin%/*}" flate
           fi
           fail=0
+          # Flux skips a folder that the root lists do not name, and the render still passes.
+          scripts/check-root-lists.sh HEAD || fail=1
           for c in $CLUSTERS; do
             echo "Rendering $c"
             # Now and then flate finds no objects, prints nothing and still exits 0. A retry works.

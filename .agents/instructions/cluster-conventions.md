@@ -4,6 +4,7 @@ paths:
     - "kube/components/**"
     - "kube/clusters/*/apps/**"
     - "kube/clusters/*/components/**"
+    - "kube/clusters/*/flux/**"
 ---
 
 # Cluster Conventions — home-infra
