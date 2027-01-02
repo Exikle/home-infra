@@ -11,7 +11,6 @@ on:
       - kube/base/**
       - kube/components/**
       - kube/clusters/*/apps/**
-      - kube/clusters/*/components/**
       - kube/clusters/*/flux/**
       - scripts/check-root-lists.sh
   workflow_dispatch:
@@ -84,7 +83,7 @@ jobs:
             local other=artemis
             [[ "$cluster" != artemis ]] || other=frostlink
             files=$(git diff --no-renames --name-only "$BEFORE" "$SHA" -- \
-              kube/apps/ kube/base/ kube/components/ "kube/clusters/$cluster/"{apps,components,flux}/ \
+              kube/apps/ kube/base/ kube/components/ "kube/clusters/$cluster/"{apps,flux}/ \
               ":(exclude,glob)kube/apps/*/*/$other/**") || return
             if [[ -n "$files" ]]; then echo true; else echo false; fi
           }

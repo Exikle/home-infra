@@ -610,14 +610,12 @@ class PublishedClustersTests(unittest.TestCase):
             broken = commit(check, "exit 1\n")
             repaired = commit(check, "exit 0\n")
             component = commit("kube/components/b", "1")
-            cluster_component = commit("kube/clusters/artemis/components/b", "1")
             for name, event, before, sha, code, want in (
                 ("artemis", "push", start, only_artemis, 0, artemis),
                 ("frostlink", "push", only_artemis, only_frostlink, 0, frostlink),
                 ("two pushed commits", "push", start, only_frostlink, 0, both),
                 ("shared", "push", only_frostlink, shared, 0, both),
                 ("shared component", "push", repaired, component, 0, both),
-                ("component of one cluster", "push", component, cluster_component, 0, artemis),
                 ("nothing that Flux reads", "push", shared, docs, 0, none),
                 ("app folder of one cluster", "push", docs, app, 0, frostlink),
                 ("base folder of an app", "push", app, app_base, 0, both),
@@ -693,9 +691,12 @@ class LayoutTests(unittest.TestCase):
         self.rejects("namespace.yaml: exists but frostlink does not list it", ("apps/new/namespace.yaml", "kind: Namespace\n"))
         self.rejects("new: no namespace.yaml", ("apps/new/app/ks.yaml", "{}\n"))
         self.rejects("loose.yaml: exists but no cluster lists it", ("apps/kube-system/loose.yaml", "kind: ConfigMap\n"))
+        self.rejects("holds lists only", ("clusters/frostlink/apps/kube-system/reloader/values.yaml", "a: 1\n"))
+        self.rejects("base/kube-system/new/ks.yaml: kube/base/ holds lists only", ("base/kube-system/new/ks.yaml", "{}\n"))
         media, clients = "clusters/artemis/apps/media/kustomization.yaml", "  - ../../../../components/oidc/clients\n"
         for ref in ("../../components/oidc/clients", "../../../../components/gone", "../../../../components/oidc"):
             self.rejects(f"component {ref} is not a folder", (media, (clients, f"  - {ref}\n")))
+        self.rejects("components: must not exist", ("clusters/frostlink/components/x/kustomization.yaml", "kind: Component\n"))
 
     def test_cluster_folders(self):
         self.rejects("frostlink lists this app, but it has no frostlink/ folder", (f"{self.RELOADER}/frostlink", None))
@@ -863,7 +864,7 @@ class PathTests(unittest.TestCase):
         rules = dict(zip(("artemis", "frostlink"), re.findall(r'ignore-paths: "(.*)"', workflow), strict=True))
         for cluster, other in (("artemis", "frostlink"), ("frostlink", "artemis")):
             shipped = ["kube/apps/a/b/ks.yaml", "kube/apps/a/b/base/x.yaml", f"kube/apps/a/b/{cluster}/x.yaml", "kube/apps/a/namespace.yaml",
-                       "kube/components/a/x.yaml", "kube/base/a/b/x.yaml", f"kube/clusters/{cluster}/components/a/x.yaml", f"kube/clusters/{cluster}/apps/a/x.yaml", f"kube/clusters/{cluster}/flux/x.yaml"]
+                       "kube/components/a/x.yaml", f"kube/clusters/{cluster}/apps/a/x.yaml", f"kube/clusters/{cluster}/flux/x.yaml"]
             left_out = [f"kube/apps/a/b/{other}/x.yaml", f"kube/clusters/{other}/apps/a/x.yaml", f"kube/clusters/{cluster}/talos/x.yaml",
                         f"kube/clusters/{cluster}/bootstrap/x.yaml", f"kube/clusters/{cluster}/kubeconfig", "kube/clusters/tasks.toml", "AGENTS.md"]
             with self.subTest(cluster=cluster), tempfile.TemporaryDirectory() as tmp:

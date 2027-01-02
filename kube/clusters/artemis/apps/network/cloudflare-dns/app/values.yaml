@@ -1,5 +1,0 @@
-extraArgs:
-  cloudflare-proxied: true
-txtOwnerId: artemis-cluster
-domainFilters:
-  - dcunha.io

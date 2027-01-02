@@ -1,3 +1,0 @@
-monitoring:
-  prometheusRule:
-    backupStaleAfterSeconds: 93600

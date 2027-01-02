@@ -190,6 +190,12 @@ def check_cluster(cluster: str, read: set) -> set:
             real = [join(path, ref) for path in hits if path]
             if not real or not all(p.is_relative_to(COMPONENTS) and (p / "kustomization.yaml").is_file() for p in real):
                 errors.append(f"{name(file)}: a patch adds the path {ref}; only a folder in kube/components/ is allowed there")
+    for stray in sorted(home.glob("apps/**/*")):
+        if stray.is_file() and stray.name not in ("kustomization.yaml", ".DS_Store") and stray not in (link, vars_file):
+            errors.append(f"{name(stray)}: kube/clusters/{cluster}/apps/ holds lists only; apps live in kube/apps/")
+    for old in ("components", "overlays"):
+        if (home / old).exists():
+            errors.append(f"{name(home / old)}: must not exist; use kube/components/ and kube/apps/")
 
     for folder in sorted(APPS.glob(f"*/*/{cluster}")):
         if folder.relative_to(APPS).parts[:2] not in runs:
@@ -273,6 +279,9 @@ def main() -> int:
     for file in sorted(p for p in APPS.glob("*/*/*/**/*") if p.is_file() and p not in read):
         if file.name not in ("kustomization.yaml", "ks.yaml", ".DS_Store") and not waiting & set(file.parents):
             errors.append(f"{name(file)}: no kustomization.yaml reads this file")
+    for stray in sorted((KUBE / "base").glob("**/*")):
+        if stray.is_file() and stray.name not in ("kustomization.yaml", ".DS_Store"):
+            errors.append(f"{name(stray)}: kube/base/ holds lists only; apps live in kube/apps/")
     for app in sorted(p for p in APPS.glob("*/*") if p.is_dir()):
         sides = {p.name for p in app.iterdir()}
         if sides - {"ks.yaml", "base", *CLUSTERS}:

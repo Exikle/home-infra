@@ -1,7 +1,0 @@
-web:
-  httpRoute:
-    hostnames:
-      - flux.frostlink.dev
-    parentRefs:
-      - name: external-gateway
-        namespace: network
