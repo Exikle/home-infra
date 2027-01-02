@@ -119,17 +119,19 @@ The checkout holds only the head version. Its `.git` is empty, and the run has n
 itself with `read_diff`. Render from
 the repo root. flate must not see the other cluster's folder, which the Flux artifact of each
 cluster leaves out. So make one copy of the checkout for each cluster, and remove the other
-cluster's folder from each copy. Then render each copy:
+cluster's folder from each copy. flate also needs a Git folder to find the repo root, so give each copy an
+empty one. Then render each copy:
 
 ```
-cp -r . /tmp/render-artemis && rm -rf /tmp/render-artemis/kube/clusters/frostlink
-cp -r . /tmp/render-frostlink && rm -rf /tmp/render-frostlink/kube/clusters/artemis
-flate build hr <name> -n <namespace> --path /tmp/render-artemis --no-progress
-flate build hr <name> -n <namespace> --path /tmp/render-frostlink --no-progress
+cp -r . /tmp/render-artemis && rm -rf /tmp/render-artemis/kube/clusters/frostlink /tmp/render-artemis/kube/apps/*/*/frostlink
+cp -r . /tmp/render-frostlink && rm -rf /tmp/render-frostlink/kube/clusters/artemis /tmp/render-frostlink/kube/apps/*/*/artemis
+for c in artemis frostlink; do mkdir -p /tmp/render-$c/.git/objects /tmp/render-$c/.git/refs && echo 'ref: refs/heads/main' > /tmp/render-$c/.git/HEAD; done
+flate build hr <name> -n <namespace> --path /tmp/render-artemis/kube/clusters/artemis --no-progress
+flate build hr <name> -n <namespace> --path /tmp/render-frostlink/kube/clusters/frostlink --no-progress
 ```
 
 For a change to an app's `base/` or `ks.yaml`, or under `kube/components/`, render it on
-both clusters.
+each cluster that lists the app in `kube/clusters/<cluster>/apps/`.
 
 - A failure that the change causes is a finding on the changed line: a value that the chart schema
   rejects, or a template that errors on the values of this repo.

@@ -29,8 +29,8 @@ It does three jobs:
 | Clusters and key  | `components/envoy/crowdsec/kustomization.yaml`         | Patches `EnvoyProxy/envoy` so Envoy can reach LAPI and AppSec       |
 | Key               | 1Password item `crowdsec`, field `BOUNCER_KEY_ENVOY`   | `ExternalSecret/crowdsec-wasm` in `network`, from the component     |
 
-The filter is `aarnaud/crowdsec-wasm-bouncer`. `envoy-gateway/artemis/kustomization.yaml` pulls in the
-component. The filter does not cover two listeners. The `http` listener only sends redirects. The
+The filter is `aarnaud/crowdsec-wasm-bouncer`. `kube/apps/network/envoy-gateway/frostlink/kustomization.yaml`
+pulls in the component. The filter does not cover two listeners. The `http` listener only sends redirects. The
 `headscale` TLS-passthrough listener is never decrypted.
 
 ## What is never challenged

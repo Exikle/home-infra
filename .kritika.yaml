@@ -22,7 +22,7 @@ rules:
     rule: A container image tag under kube/ without an @sha256 digest is a blocker.
     paths: ["kube/**"]
   - id: storage-class
-    rule: A StorageClass other than miroir or miroir-local is a blocker on Artemis. miroir-local is for kopiur caches only, never app data. Any reference to Rook-Ceph or VolSync is a blocker.
+    rule: A StorageClass other than miroir or miroir-local is a blocker in an app that Artemis runs (its lists in kube/clusters/artemis/apps/ say which). A frostlink/ folder, and an app that only Frostlink runs, uses openebs-zfs. miroir-local is for kopiur caches only, never app data. Any reference to Rook-Ceph or VolSync is a blocker.
     paths:
       [
         "kube/clusters/artemis/**",
@@ -54,6 +54,7 @@ rules:
     paths:
       - "kube/apps/flux-system/**"
       - "kube/clusters/*/flux/**"
+      - "kube/clusters/*/apps/{flux-system,kube-system,network,miroir-system}/**"
       - "kube/apps/kube-system/**"
       - "kube/apps/network/**"
       - "kube/apps/miroir-system/**"

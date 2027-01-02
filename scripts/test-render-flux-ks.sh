@@ -7,6 +7,7 @@ for target in 'artemis miroir-system miroir timeout 20m' 'frostlink observabilit
     printf '%s\n' "$rendered" | NAME="$name" NS="$namespace" KEY="$key" VALUE="$value" yq -e '
         select(.kind == "HelmRelease" and .metadata.name == strenv(NAME)) |
         (.metadata.namespace == strenv(NS)) and
+        (.metadata.annotations["kustomize.toolkit.fluxcd.io/prune"] != "disabled") and
         (.spec.driftDetection.mode == "enabled") and
         (.spec.install.strategy.name == "RetryOnFailure") and
         (.spec.rollback.cleanupOnFail == true) and
@@ -24,11 +25,12 @@ own_dollar='agentgateway agentgateway-crds cnpg-catalog-signed crowdsec fluent-b
 for cluster in artemis frostlink; do
     rendered="$(mise run "//kube/clusters/$cluster:render-ks" flux-system base)"
     got="$(printf '%s\n' "$rendered" | yq -N 'select(.kind == "Kustomization") |
-        [.metadata.name, .spec.deletionPolicy, (.spec.retryInterval // "none"), (.spec.patches | length), (.spec.postBuild.substitute.CLUSTER // "none")] | join(" ")' | sed '/^$/d')"
+        [.metadata.name, .spec.deletionPolicy, (.spec.retryInterval // "none"), (.spec.patches | length), (.spec.postBuild.substitute | [.CLUSTER // "none", .CLUSTER_DOMAIN // "none", .CLUSTER_POD_CIDR // "none"] | join(","))] | join(" ")' | sed '/^$/d')"
+    all="$(yq '.data | [.CLUSTER, .CLUSTER_DOMAIN, .CLUSTER_POD_CIDR] | join(",")' "kube/clusters/$cluster/flux/cluster-vars.yaml")"
     count=0
     while read -r name policy retry patches variable; do
-        want="$cluster"
-        [[ " $own_dollar " != *" $name "* ]] || want=none
+        want="$all"
+        [[ " $own_dollar " != *" $name "* ]] || want=none,none,none
         [[ "$policy $retry $patches $variable" == "WaitForTermination 1m 1 $want" ]] \
             || { printf '%s/%s: wrong defaults or variables (an app with its own $ belongs in own_dollar): %s %s %s %s\n' "$cluster" "$name" "$policy" "$retry" "$patches" "$variable"; exit 1; }
         count=$((count + 1))
@@ -47,5 +49,5 @@ done
 
 # Removing an app must not delete its volume.
 mise run //kube/clusters/frostlink:render-ks observability vm-single \
-    | yq -e 'select(.kind == "PersistentVolumeClaim") | .metadata.annotations["kustomize.toolkit.fluxcd.io/prune"] == "disabled"' > /dev/null \
+    | yq -e 'select(.kind == "PersistentVolumeClaim" and .metadata.name == "server-volume-victoria-metrics-server-0") | .metadata.annotations["kustomize.toolkit.fluxcd.io/prune"] == "disabled"' > /dev/null \
     || { echo 'frostlink/observability/vm-single: its PVC lost prune: disabled'; exit 1; }

@@ -148,7 +148,7 @@ first. It wins where it differs from the shared conventions.
 - Never add `spec.patches` to the `ks.yaml` of an app. The component `flux-defaults` sets
   `spec.patches` as a whole, so it overwrites the block of the app. `flate` still renders as though it worked,
   and every offline check passes. No validation catches this change. Put per-app kustomize
-  overrides in the `kustomization.yaml` of the cluster folder instead, except a HelmRelease field that the defaults set
+  overrides in the `kustomization.yaml` at the `spec.path` of the Kustomization instead, except a HelmRelease field that the defaults set
   (`references/flux-patterns.md` § Defaults). See `references/flux-patterns.md` § The defaults
   overwrite every app's `spec.patches`.
 - Back up the data and get the user's go-ahead before you remove a component. When the ks has

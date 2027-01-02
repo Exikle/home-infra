@@ -77,7 +77,7 @@ To recover, do these steps:
 
 Metrics are VictoriaMetrics, put together piece by piece. Both clusters run the same stack. It
 is a shared app in `kube/apps/observability/victoria/base/`, and each cluster keeps its differences in
-`kube/apps/observability/victoria/` (no `ks.yaml`). The VM operator watches
+`kube/apps/observability/victoria/<cluster>/`. The VM operator watches
 `ServiceMonitor`, `PodMonitor` and `PrometheusRule`. It copies each one into its own
 `VMServiceScrape`, `VMPodScrape` or `VMRule`. So both APIs are live, and a chart that ships
 either one works with no change.
@@ -98,7 +98,7 @@ The pod logs of both clusters, the Talos logs of Artemis and the journal of hest
 field. Search `{cluster="frostlink"}`, `{cluster="artemis"}` or `{cluster="hestia"}`. The field replaces
 any `cluster` field that the app wrote. Older logs and syslog have no `cluster` field.
 
-`victoria-logs/app/persistentvolumeclaim.yaml` sets the size of the log volume. The chart still says
+`kube/apps/observability/victoria-logs/artemis/persistentvolumeclaim.yaml` sets the size of the log volume. The chart still says
 `size: 8Gi`, because the claim template of a StatefulSet cannot change. To grow the volume, change
 only the claim file. It can never shrink.
 

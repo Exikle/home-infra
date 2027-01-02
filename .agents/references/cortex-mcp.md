@@ -37,18 +37,18 @@ A Flux Operator `ResourceSet` makes these objects. Each server is one
 `ResourceSetInputProvider` (`mcp-<name>`) with the label `mcp.dcunha.io/server: "true"`. Its
 `defaultValues` hold `name`, `host`, `port` and `key`, and for some servers `secret`,
 `secretKey` (the upstream token) and `sni`. The ResourceSet `agentgateway-mcp`
-(`agentgateway/mcp/resourceset.yaml`) selects every provider with that label. For each one, it
+(`agentgateway/artemis/mcp/resourceset.yaml`) selects every provider with that label. For each one, it
 makes the backend, the route and a key policy (`mcp-<name>-key`). If you remove a provider, Flux
 deletes its three objects.
 
 The provider of a server with a workload in `cortex` sits next to that workload, in
 `mcp/artemis/<name>/resourcesetinputprovider.yaml`. context7, kubesearch, sparkyfitness and trawl
 have no workload in `cortex`, so their providers are in
-`agentgateway/mcp/resourcesetinputprovider.yaml`. To render the objects offline, give
+`agentgateway/artemis/mcp/resourcesetinputprovider.yaml`. To render the objects offline, give
 `flux-operator build resourceset` the ResourceSet and all provider files
 (`--inputs-from-provider`).
 
-`agentgateway/mcp/agentgatewaypolicy.yaml` holds the policies that the template does not make:
+`agentgateway/artemis/mcp/agentgatewaypolicy.yaml` holds the policies that the template does not make:
 the shared policy, and the tool rules of the two servers that have them (`mcp-forgejo-tools`,
 `mcp-arr-tools`). Each tool rule targets the backend of its server.
 
@@ -143,14 +143,14 @@ keep a cached list. To make sure that the filter works, start a new session and 
    `mcp.dcunha.io/server: "true"`. If the server has a workload in `cortex`, put the provider in
    `mcp/artemis/<name>/resourcesetinputprovider.yaml` and list it in that folder's
    `kustomization.yaml`. If it has none, add it to
-   `agentgateway/mcp/resourcesetinputprovider.yaml`. The `name` input becomes the public path and
+   `agentgateway/artemis/mcp/resourcesetinputprovider.yaml`. The `name` input becomes the public path and
    the client registration name. Choose it one time.
 3. Set `key` to `ops` or `general`.
 4. If the server needs an upstream token, set `secret` and `secretKey` to the Secret that holds it.
    Make that Secret with an ExternalSecret in the HelmRelease of the workload, or in
-   `agentgateway/mcp/externalsecret.yaml`. Never depend on the client to send the token.
+   `agentgateway/artemis/mcp/externalsecret.yaml`. Never depend on the client to send the token.
 5. If the server needs tool rules, add a policy `mcp-<name>-tools` that targets its backend in
-   `agentgateway/mcp/agentgatewaypolicy.yaml`.
+   `agentgateway/artemis/mcp/agentgatewaypolicy.yaml`.
 6. If a client needs its own key, store it in the item of that client. Then add a labelled
    Secret in `gateway/externalsecret.yaml` with an explicit `remoteRef.property`. The `opencode`
    item and its `AGENTGATEWAY_API_KEY` field are an example.

@@ -240,8 +240,8 @@ anything else. ext_authz intercepts every request on the route. The rule:
 Find the callers. Do not reason about them from memory:
 
 ```bash
-grep -rn '<app>\.dcunha\.io' kube/apps/ .agents/
-grep -rn '<app>\.<ns>\.svc' kube/apps/
+grep -rn '<app>\.dcunha\.io' kube/apps/ kube/components/ .agents/
+grep -rn '<app>\.<ns>\.svc' kube/apps/ kube/components/
 ```
 
 Then look where grep cannot reach, because the highest-risk callers are not in the tree:

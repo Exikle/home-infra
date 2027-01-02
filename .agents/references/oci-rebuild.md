@@ -199,7 +199,7 @@ These three are not in `kube/clusters/frostlink/bootstrap/helmfile.d/01-apps.yam
 `mise run //kube/clusters/frostlink/bootstrap:cni` installs all three directly with
 `helm upgrade --install`, one per iteration. `phase2` runs it between `base` and `apps`. The task
 reads `chart` and `version` from `spec.chart.spec` in the `helmrelease.yaml` of each app. It looks in
-the `base/` folder of the app first, then in `frostlink/`. It reads `values` from the `helmrelease.yaml` of the app,
+the `frostlink/` folder of the app first, then in `base/`. It reads `values` from the `helmrelease.yaml` of the app,
 merged with the `values.yaml` of its `frostlink/` folder if that file exists. So the install at bootstrap always matches
 what is checked in. Nothing is hard-coded, so nothing goes stale.
 

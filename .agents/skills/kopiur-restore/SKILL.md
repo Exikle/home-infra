@@ -129,8 +129,8 @@ claim or the running app.
 
 ### 1. Stage the objects locally
 
-1. Create `recovery/` beside the `ks.yaml` of the app, in
-   `kube/apps/<ns>/<app>/`. A shared app has its `ks.yaml` there too.
+1. Create `kube/apps/<ns>/<app>/artemis/recovery/`. Flux sees only files in `base/` and the cluster
+   folder of an app.
 2. Put the two objects below in `recovery/recovery.yaml`.
 3. Add a `kustomization.yaml` in `recovery/` that lists `recovery.yaml`.
 
@@ -165,7 +165,8 @@ spec:
 
 `credentialProjection` is required. See § Credentials.
 
-Then add a Kustomization document to the `ks.yaml` of the app that points at `./recovery`.
+Then add a Kustomization document to the `ks.yaml` of the app with
+`path: ./kube/apps/<ns>/<app>/artemis/recovery` and the same `sourceRef` as the app.
 
 ### 2. Apply and watch
 

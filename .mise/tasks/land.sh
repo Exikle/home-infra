@@ -100,7 +100,7 @@ fi
 
 # Set overlap to the files that changed between two commits and belong to what was tested.
 find_overlap() {
-    local changed gone patterns shared whole t c other nsks found ksfile kpath
+    local changed gone patterns shared whole t c other nsks found ksfile kpath app
     changed="$(git_main diff --no-renames --name-only "$1" "$2")"
     # Git carries an edit on main along to the new place of a file that the branch moved.
     gone="$(git_main diff --no-renames --diff-filter=D --name-only "$base" "$usage_branch" -- kube/)"
@@ -110,7 +110,7 @@ find_overlap() {
     for t in "${targets[@]}"; do
         c="${t%%:*}"; nsks="${t#*:}"
         shared+="|${nsks%/*}"
-        patterns+=("kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml")
+        patterns+=("kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml" "kube/apps/flux-system/flux-instance/$c/" kube/apps/flux-system/flux-instance/base/helmrelease.yaml)
         if [[ "$nsks" == flux-system/flux-system || "$nsks" == flux-system/base ]]; then
             patterns+=("kube/clusters/$c/apps/")
             other=artemis; [[ "$c" != artemis ]] || other=frostlink
@@ -124,7 +124,8 @@ find_overlap() {
         ksfile="${found% *}"; kpath="${found##* }"
         kpath="${kpath//\$\{CLUSTER\}/$c}"
         ksfile="${ksfile#"$dir"/}"
-        patterns+=("$ksfile" "${ksfile%"${ksfile#kube/apps/*/*/}"}base/" "${kpath#./}/")
+        app="${ksfile%"${ksfile#kube/apps/*/*/}"}"
+        patterns+=("$ksfile" "${app}base/" "${app}$c/ks-patch" "${kpath#./}/")
     done
     # check-kube-menus.py keeps each app in its own kube/apps/<ns>/<app>/.
     # Above those folders, the list of another namespace cannot change what was tested.
@@ -139,10 +140,20 @@ find_overlap() {
 seen="$(git_main rev-parse origin/main)"
 base="$(git_main merge-base "$usage_branch" origin/main)"
 
+find_overlap "$base" "$seen"
+if [[ -n "$overlap" && "${usage_force:-}" != "true" ]]; then
+    printf '%s\n' "$overlap"
+    mise run //:log fatal "main moved under your test, re-test (or use --force)" branch "$usage_branch"
+fi
+if [[ "$base" != "$seen" && -z "${usage_pr:-}" ]]; then
+    mise run //:log info "Rebasing onto origin/main" branch "$usage_branch"
+    git -C "$dir" rebase "$seen" || { git -C "$dir" rebase --abort; mise run //:log fatal "Rebase failed, resolve it by hand" branch "$usage_branch"; }
+fi
+
 # Flux or Helm deletes an object that leaves its owner, also after a rename or a move. Helm also installs a release again when its chart name, release name or namespace changes. So each one that holds data or makes other objects must be named.
-listed() {
-    local tree c out found
-    tree="$(mktemp -d)"
+listed() (
+    tree="$(mktemp -d)" || return 1
+    trap 'rm -rf "$tree"' EXIT
     out="$tree/render.yaml"
     git_main archive "$1" kube | tar -x -C "$tree" || return 1
     git -C "$tree" init -q || return 1
@@ -158,31 +169,30 @@ listed() {
         found="$(yq -N -o=json -I0 'select(.kind)' "$out" | jq -r --arg c "${c##*/}" '
             (.metadata.labels // {}) as $l
             | (["kustomize", "helm"] | map(. + ".toolkit.fluxcd.io/") | map(select($l[. + "name"])) | map("@" + ($l[. + "namespace"] // "-") + "/" + $l[. + "name"]) | first // "") as $owner
-            | select($l["kustomize.toolkit.fluxcd.io/name"] == "base" or (.kind | test("^(Cluster|ClusterRepository|ClusterSecretStore|CustomResourceDefinition|Database|DatabaseRole|Dragonfly|ExternalSecret|HelmRelease|Kustomization|Namespace|ObjectStore|Password|PersistentVolumeClaim|ResourceSet|ScheduledBackup|SnapshotPolicy|SnapshotSchedule|Zitadel.*)$")))
+            | select($l["kustomize.toolkit.fluxcd.io/name"] == "base" or (.kind | test("^(Cluster|ClusterRepository|ClusterSecretStore|CustomResourceDefinition|Database|DatabaseRole|Dragonfly|ExternalSecret|Gateway|HelmRelease|Kustomization|Namespace|ObjectStore|Password|PersistentVolumeClaim|ResourceSet|ScheduledBackup|SnapshotPolicy|SnapshotSchedule|Zitadel.*)$")))
             | $c + ":" + (if .kind == "Kustomization" then "" else .kind + "/" end) + (.metadata.namespace // "-") + "/" + .metadata.name + $owner
-                + (if .kind == "HelmRelease" then [(.spec.chart.spec | .url // .chart // empty | split("/") | last), (.spec // {} | to_entries[] | select(.key | test("^(releaseName|storageNamespace|targetNamespace)$")) | .key + "=" + .value)] | map("#" + .) | join("") else "" end)')" || return 1
-        printf '%s\n' "$found" | sort -u
+                + (if .kind == "HelmRelease" then [(.spec.chart.spec | .url // .chart // empty | split("/") | last), (.spec // {} | to_entries | sort_by(.key)[] | select(.key | test("^(releaseName|storageNamespace|targetNamespace)$")) | .key + "=" + .value)] | map("#" + .) | join("") else "" end)')" || return 1
+        printf '%s\n' "$found" | sort -u || return 1
     done
-    rm -rf "$tree"
-}
+)
 removes=()
 eval "removes=(${usage_remove:-})"
-if ! was="$(listed "$base")" || ! now="$(listed "$usage_branch")"; then
+# A direct push lands the rebased branch. A squash merge lands the branch together with what main got since it started.
+lands="$usage_branch"
+if [[ -n "${usage_pr:-}" ]]; then
+    lands="$(git_main merge-tree --write-tree "$seen" "$usage_branch")" \
+        || mise run //:log fatal "The branch does not merge with origin/main, nothing was merged" branch "$usage_branch"
+fi
+if ! was="$(listed "$seen")" || ! now="$(listed "$lands")"; then
     mise run //:log fatal "Could not list the objects, nothing was pushed" branch "$usage_branch"
 fi
-gone="$(grep -vxF -f <(printf '%s\n' "$now" "${removes[@]}" | sed '/^$/d') <<<"$was" | sed '/^$/d' || true)"
-if [[ -n "$gone" ]]; then
-    printf '%s\n' "$gone"
+declare -A kept=()
+while read -r object; do [[ -z "$object" ]] || kept["$object"]=yes; done < <(printf '%s\n' "$now" "${removes[@]}")
+gone=()
+while read -r object; do [[ -z "$object" || -n "${kept["$object"]:-}" ]] || gone+=("$object"); done <<<"$was"
+if (( ${#gone[@]} )); then
+    printf '%s\n' "${gone[@]}"
     mise run //:log fatal "The branch removes or renames these, moves them to another owner, or makes Helm install them again, and Flux or Helm can then delete them with their objects and data. Read app-structure.md, Remove an app and Rename or move an app. Then pass --remove for each" branch "$usage_branch"
-fi
-find_overlap "$base" "$seen"
-if [[ -n "$overlap" && "${usage_force:-}" != "true" ]]; then
-    printf '%s\n' "$overlap"
-    mise run //:log fatal "main moved under your test, re-test (or use --force)" branch "$usage_branch"
-fi
-if [[ "$base" != "$seen" && -z "${usage_pr:-}" ]]; then
-    mise run //:log info "Rebasing onto origin/main" branch "$usage_branch"
-    git -C "$dir" rebase origin/main || { git -C "$dir" rebase --abort; mise run //:log fatal "Rebase failed, resolve it by hand" branch "$usage_branch"; }
 fi
 
 if [[ -n "${usage_pr:-}" ]]; then

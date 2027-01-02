@@ -194,7 +194,8 @@ All YAML must follow `.agents/instructions/yaml-conventions.md`.
 ## Step 6: Add to Namespace Kustomization
 
 Add `- ../../../../apps/<namespace>/<app>/ks.yaml` to the resources in
-`kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml` of each cluster that runs the app.
+`kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml` of each cluster that runs the app. If each
+cluster folder has its own `ks.yaml`, list that file (`<app>/<cluster>/ks.yaml`) instead.
 Keep the list in alphabetical order.
 
 ---
