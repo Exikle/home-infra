@@ -253,7 +253,7 @@ To add or change an extension:
 ## Talos + Kubernetes Upgrades — owned by tuppr
 
 Upgrades are declarative. Edit the version in
-`kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/talosupgrade.yaml` (or
+`kube/apps/tuppr-system/tuppr/frostlink/upgrades/talosupgrade.yaml` (or
 `kubernetesupgrade.yaml`), then commit and push. tuppr then does the upgrade.
 
 Frostlink is a single node, so every upgrade is full cluster downtime. tuppr skips draining

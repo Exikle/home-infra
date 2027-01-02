@@ -6,9 +6,8 @@ namespace: flux-system
 
 components:
   - ../../../../components/alerts
-  - ../../components/oidc/clients
-
+  - ../../../../components/oidc/clients
 resources:
+  - ../../../../apps/flux-system/flux-operator/artemis/ks.yaml
   - ./base/cluster-vars.yaml
   - ./base/ks.yaml
-  - ./flux-operator/ks.yaml

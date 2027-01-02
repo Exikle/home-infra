@@ -23,7 +23,7 @@ move.
 
 | Source                                           | What                                                                                   | Alerts                       |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------- |
-| Frostlink `app/resources/cluster-endpoints.yaml` | Hand-written: core (ping, status-page, headscale), the heartbeats                      | Pushover                     |
+| Frostlink `resources/cluster-endpoints.yaml`     | Hand-written: core (ping, status-page, headscale), the heartbeats                      | Pushover                     |
 | Frostlink `gatus-sidecar` container              | Generated from Frostlink's own HTTPRoutes and Services                                 | none                         |
 | Artemis Gatus, pushed to Frostlink (`home.yaml`) | Generated from Artemis's HTTPRoutes and Services, plus the two agentgateway MCP checks | MCP checks page from Artemis |
 
@@ -41,12 +41,12 @@ The checks for public sites (group `edge`) use the resolver `1.1.1.1`. They get 
 leave the house and come back through the front door of Frostlink. This is the same path that a
 visitor takes. Internal checks use cluster DNS, which forwards `dcunha.io` to the UCG.
 
-Every minute, the `push` container (`app/resources/push.sh` on Artemis) reads the newest result of
+Every minute, the `push` container (`artemis/resources/push.sh`) reads the newest result of
 every check from the local Gatus API. It sends the whole list in one POST to
 `https://status.dcunha.io/api/v1/home-push`, with the token `HOME_PUSH_TOKEN`. The token is in the
 1Password item `infrastructure/gatus`, and both clusters read it.
 
-On Frostlink, the `home-push` container (`app/resources/receiver.py`) answers that path through
+On Frostlink, the `home-push` container (`frostlink/resources/receiver.py`) answers that path through
 Service `gatus-home-push`. It does three things:
 
 1. It refuses any request without the token.
@@ -96,7 +96,7 @@ itself is down.
 
 ## Metrics and badges
 
-Artemis scrapes `https://status.dcunha.io/metrics` (`kube/clusters/artemis/apps/observability/victoria/agent/vmstaticscrape.yaml`,
+Artemis scrapes `https://status.dcunha.io/metrics` (`kube/apps/observability/victoria/artemis/agent/vmstaticscrape.yaml`,
 `job=gatus`, `instance=frostlink`). The kromgo of Artemis renders the `core_*` badges from that
 data. If the scrape stops, the badges keep the last value.
 

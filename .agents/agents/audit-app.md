@@ -34,13 +34,9 @@ the app, and the upstream behaviour of the app.
 ## Inputs
 
 - App name and namespace. If you get only a namespace, audit each app in it in turn
-  (`ls kube/clusters/artemis/apps/<ns>/`). Never work from a remembered app list.
-- An app that only Artemis runs has its `ks.yaml` in `kube/clusters/artemis/apps/<ns>/<app>/`.
-  An app that both clusters run has its `ks.yaml` and manifests in `kube/base/<ns>/<app>/`, and
-  the differences of Artemis, if any, in `kube/clusters/artemis/apps/<ns>/<app>/`. That folder has
-  a `ks.yaml` only for an extra part that Artemis alone runs. Find all of them with
-  `ls -d kube/clusters/artemis/apps/*/<app> kube/base/*/<app>`.
-  Below, `<app-dir>` is each path that this command prints. Read all of them.
+  (`ls -d kube/apps/<ns>/*/artemis`). Never work from a remembered app list.
+- `<app-dir>` below is `kube/apps/<ns>/<app>/`. Artemis runs its `artemis/` folder, which reads
+  `base/` if the app has one. Ignore `frostlink/`.
 
 ## Reading
 
@@ -48,18 +44,18 @@ Always read `.agents/instructions/cluster-conventions.md` and
 `.agents/instructions/yaml-conventions.md`. Then load only the files that apply. These files are
 on-demand for a reason:
 
-| If the app has…                      | Read                                                                                                                                |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| any component wired in `ks.yaml`     | the component's own files under `kube/clusters/artemis/components/<name>/` or `kube/components/<name>/` (the definition, not a doc) |
-| a PVC or kopiur                      | `.agents/references/kopiur.md`, `.agents/references/storage.md`                                                                     |
-| Postgres, Redis, or any cache        | `.agents/references/postgres-dragonfly.md` (mandatory, especially § Onboarding an app onto shared Postgres)                         |
-| an HTTPRoute                         | `.agents/references/networking.md`                                                                                                  |
-| OIDC, or a SecurityPolicy            | `.agents/references/identity-stack.md`                                                                                              |
-| zeroscaler, or metrics/scrape config | `.agents/references/observability.md`                                                                                               |
-| a `frostlink.dev` hostname           | `.agents/references/towonel-agent.md`                                                                                               |
-| namespace `media`                    | `.agents/references/media-stack.md`                                                                                                 |
-| an MCP server that reaches it        | `.agents/references/cortex-mcp.md`, `.agents/references/memory-config.md`                                                           |
-| a stuck or odd reconciliation        | `.agents/references/flux-patterns.md`                                                                                               |
+| If the app has…                      | Read                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| any component wired in `ks.yaml`     | the component's own files under `kube/components/<name>/` or `kube/components/<name>/` (the definition, not a doc) |
+| a PVC or kopiur                      | `.agents/references/kopiur.md`, `.agents/references/storage.md`                                                    |
+| Postgres, Redis, or any cache        | `.agents/references/postgres-dragonfly.md` (mandatory, especially § Onboarding an app onto shared Postgres)        |
+| an HTTPRoute                         | `.agents/references/networking.md`                                                                                 |
+| OIDC, or a SecurityPolicy            | `.agents/references/identity-stack.md`                                                                             |
+| zeroscaler, or metrics/scrape config | `.agents/references/observability.md`                                                                              |
+| a `frostlink.dev` hostname           | `.agents/references/towonel-agent.md`                                                                              |
+| namespace `media`                    | `.agents/references/media-stack.md`                                                                                |
+| an MCP server that reaches it        | `.agents/references/cortex-mcp.md`, `.agents/references/memory-config.md`                                          |
+| a stuck or odd reconciliation        | `.agents/references/flux-patterns.md`                                                                              |
 
 The advisory codes below (A2, A10, A18) are rows in
 `.agents/skills/modules/checklists/advisory.md`. H20 is a row in
@@ -106,7 +102,7 @@ component reads, including the `:=` and `:-` defaults. Then compare each one wit
 actually is.
 
 ```bash
-grep -rn '\${' kube/clusters/artemis/components/<name>/
+grep -rn '\${' kube/components/<name>/
 ```
 
 | Component      | Precondition to verify                                                                                                                                                                                                                                                                                                        | How                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -244,8 +240,8 @@ anything else. ext_authz intercepts every request on the route. The rule:
 Find the callers. Do not reason about them from memory:
 
 ```bash
-grep -rn '<app>\.dcunha\.io' kube/clusters/artemis/ .agents/
-grep -rn '<app>\.<ns>\.svc' kube/clusters/artemis/
+grep -rn '<app>\.dcunha\.io' kube/apps/ .agents/
+grep -rn '<app>\.<ns>\.svc' kube/apps/
 ```
 
 Then look where grep cannot reach, because the highest-risk callers are not in the tree:

@@ -22,9 +22,8 @@ CoreDNS → Spegel → cert-manager → external-secrets → onepassword-connect
 flux-instance.
 
 Each release reads its chart, version and values from the app that Flux runs. The helmfile
-templates look in `kube/clusters/<cluster>/apps/<ns>/<app>/app/` first, then in
-`kube/base/<ns>/<app>/app/`. For a shared app they also merge
-`kube/clusters/<cluster>/apps/<ns>/<app>/app/values.yaml`, if it exists. The base values win, in
+templates look in `kube/apps/<ns>/<app>/`: first in `base/app/` and `base/`, then in `artemis/app/`
+and `artemis/`. They also merge the `values.yaml` of the `artemis/` folder, if it exists. The base values win, in
 the same order as Flux. So a rebuild installs the versions and values that Flux runs. The `cni`
 task of Frostlink does the same for Cilium, CoreDNS and cert-manager.
 

@@ -1,7 +1,9 @@
 ---
 paths:
+    - "kube/apps/*/*/frostlink/**"
     - "kube/clusters/frostlink/apps/**"
-    - "kube/clusters/frostlink/components/**"
+    - "kube/clusters/frostlink/flux/**"
+    - "kube/components/envoy/**"
 ---
 
 # Frostlink — differences from Artemis
@@ -13,11 +15,10 @@ rules in this file win over any rule that those files label (Artemis). Tasks are
 
 ## Apps
 
-- Every app is `ks.yaml` plus `app/`. The `app/` folder holds `kustomization.yaml`
-  and `helmrelease.yaml`, with the chart inline. Routes and ExternalSecrets are inline in the
-  HelmRelease values.
+- An app has the same shape as on Artemis (`app-structure.md`). What only Frostlink needs is in its
+  `frostlink/` folder. Charts, routes and ExternalSecrets are inline in the HelmRelease.
 - A directory with no HelmRelease also keeps a standalone `externalsecret.yaml`. To list every
-  standalone one, run `find kube/clusters/frostlink -name externalsecret.yaml`. Set `target.name`
+  standalone one, run `find kube/apps/*/*/{base,frostlink} -name externalsecret.yaml`. Set `target.name`
   explicitly. With one entry, the object gets the name of the release. Use `forceRename` only to
   keep an old name.
 
@@ -44,7 +45,7 @@ Frostlink has one shared CNPG `Cluster/postgres-19` and one shared `Dragonfly`. 
   no pooler and no client certificate. Read the DSN from the `<app>-postgres` Secret, not the
   ConfigMap. The password is generated in the cluster and stored nowhere else.
 - Do not add app roles to `spec.managed.roles` in the Cluster patch in
-  `kube/clusters/frostlink/apps/database/postgres/cluster/kustomization.yaml`.
+  `kube/apps/database/postgres/frostlink/cluster/kustomization.yaml`.
 - If the app gets `role "<app>" does not exist (SQLSTATE 42704)`, the `DatabaseRole` did not
   reconcile. Read its state with `kubectl get databaseroles -n database --context frostlink`.
 

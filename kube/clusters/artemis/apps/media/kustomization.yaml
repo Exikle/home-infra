@@ -6,27 +6,26 @@ namespace: media
 
 components:
   - ../../../../components/alerts
-  - ../../components/oidc/clients
+  - ../../../../components/oidc/clients
   - ../../../../components/postgres/roles
-
 resources:
-  - ./alcove/ks.yaml
-  - ./autobrr/ks.yaml
-  - ./bazarr/ks.yaml
-  - ./immich/ks.yaml
-  - ./komf/ks.yaml
-  - ./miru/ks.yaml
-  - ./paperless/ks.yaml
-  - ./prowlarr/ks.yaml
-  - ./qbittorrent/ks.yaml
-  - ./qui/ks.yaml
-  - ./radarr/ks.yaml
-  - ./recyclarr/ks.yaml
-  - ./rensaio/ks.yaml
-  - ./sabnzbd/ks.yaml
-  - ./seerr/ks.yaml
-  - ./shelfmark/ks.yaml
-  - ./silo/ks.yaml
-  - ./sonarr/ks.yaml
-  - ./thelounge/ks.yaml
-  - ./trawl/ks.yaml
+  - ../../../../apps/media/alcove/ks.yaml
+  - ../../../../apps/media/autobrr/ks.yaml
+  - ../../../../apps/media/bazarr/ks.yaml
+  - ../../../../apps/media/immich/ks.yaml
+  - ../../../../apps/media/komf/ks.yaml
+  - ../../../../apps/media/miru/ks.yaml
+  - ../../../../apps/media/paperless/ks.yaml
+  - ../../../../apps/media/prowlarr/ks.yaml
+  - ../../../../apps/media/qbittorrent/ks.yaml
+  - ../../../../apps/media/qui/ks.yaml
+  - ../../../../apps/media/radarr/ks.yaml
+  - ../../../../apps/media/recyclarr/ks.yaml
+  - ../../../../apps/media/rensaio/ks.yaml
+  - ../../../../apps/media/sabnzbd/ks.yaml
+  - ../../../../apps/media/seerr/ks.yaml
+  - ../../../../apps/media/shelfmark/ks.yaml
+  - ../../../../apps/media/silo/ks.yaml
+  - ../../../../apps/media/sonarr/ks.yaml
+  - ../../../../apps/media/thelounge/ks.yaml
+  - ../../../../apps/media/trawl/ks.yaml

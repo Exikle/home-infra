@@ -7,7 +7,7 @@ This file explains how single sign-on (SSO) works on Artemis and how to add it t
 New apps sign in through Zitadel at `https://sso.dcunha.io`. The `.agents/skills/add-oidc-app/SKILL.md`
 skill has the steps. These rules hold:
 
-- Add `kube/clusters/artemis/components/oidc/app` to the Flux Kustomization of the app. Set the
+- Add `kube/components/oidc/app` to the Flux Kustomization of the app. Set the
   `OIDC_*` values in `postBuild.substitute`. `components/oidc/app/inputprovider.yaml` lists each
   variable and its default.
 - A per-namespace `ResourceSet` named `oidc-clients` renders the `ZitadelOIDCClient`. For a gateway

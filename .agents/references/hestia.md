@@ -133,7 +133,7 @@ The VM is `haos`. To import its disk and create the VM, follow [HAOS VM](../../n
 
 This Home Assistant is the live one. It serves `ha.dcunha.io`, `hass.dcunha.io` and
 `home-assistant.dcunha.io` through `edge-gateway`. The first name has the ResourceSet input in
-`kube/clusters/artemis/apps/external-endpoints/services/app/home-assistant/inputs.yaml`. The other
+`kube/apps/external-endpoints/services/artemis/home-assistant/inputs.yaml`. The other
 two names are one HTTPRoute, `aliases.yaml` in the same folder. The Gatus check reads
 `https://ha.dcunha.io/manifest.json`. The cluster Home Assistant is removed. Its volumes are kept
 (§ Restore from the kept volumes or backups).
@@ -205,7 +205,7 @@ one and keeps the old one running.
   add-on refuses anonymous clients.
 - Artemis reaches the broker at `mosquitto.external-endpoints.svc.cluster.local:1883`. This is a
   headless Service and an EndpointSlice for `10.10.99.25:1883`, in
-  `kube/clusters/artemis/apps/external-endpoints/services/app/mosquitto/`. Its Gatus name is
+  `kube/apps/external-endpoints/services/artemis/mosquitto/`. Its Gatus name is
   `mosquitto-hestia`, because Gatus rejects two endpoints with the same name and group.
 - Zigbee2MQTT runs as the add-on `45df7312_zigbee2mqtt` (repository
   `https://github.com/zigbee2mqtt/hassio-zigbee2mqtt`), with its data in
@@ -296,9 +296,9 @@ Use this when the volume holds the data that you want. The data does not need a 
 
 1. Work in a T3 worktree thread on a `fix/<slug>` branch (`AGENTS.md` rule 7).
 2. Copy the folder of the app from the commit before the removal:
-   `git checkout 79b89aebb^ -- kube/clusters/artemis/apps/home-automation/<app>`. For Zigbee2MQTT,
+   `git checkout 79b89aebb^ -- kube/apps/home-automation/<app>`. For Zigbee2MQTT,
    this also restores the `zigbee-watchdog` Kustomization, which lives in the same folder.
-3. Add `- ./<app>/ks.yaml` to `kube/clusters/artemis/apps/home-automation/kustomization.yaml`, in
+3. Add `- ../../../../apps/home-automation/<app>/ks.yaml` to `kube/clusters/artemis/apps/home-automation/kustomization.yaml`, in
    alphabetical position.
 4. Set `replicas` to `1` in the HelmRelease. The old files have `replicas: 0`.
 5. Test it with `mise run //kube/clusters/artemis:test-ks home-automation <app>`. For Zigbee2MQTT,

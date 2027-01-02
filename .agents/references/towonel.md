@@ -39,7 +39,7 @@ exists only to run edges in other regions.
 
 ### The backhaul to Artemis
 
-`kube/clusters/frostlink/apps/towonel/home-backhaul` holds the Frostlink half of the backhaul.
+`kube/apps/towonel/home-backhaul` holds the Frostlink half of the backhaul.
 `oci-networking.md` § The front door says what it holds and how it works, and it wins. The
 Artemis half is in `towonel-agent.md`.
 
@@ -105,7 +105,7 @@ and a second mount mounts the volume twice.
 
 ## Why kopiur does not back it up
 
-`app/pvc.yaml` is a plain PVC with `kustomize.toolkit.fluxcd.io/prune: disabled`: Flux makes it when
+`frostlink/pvc.yaml` is a plain PVC with `kustomize.toolkit.fluxcd.io/prune: disabled`: Flux makes it when
 it is missing and never deletes it. It has no kopiur restore and no backup, on purpose
 (2026-12-24, #3997):
 
@@ -202,7 +202,7 @@ port proves nothing. The invite does not grant ports (§ Operating).
 
 The chart ships hub alerts and a ServiceMonitor. vm-operator converts them into `VMRule` and
 `VMServiceScrape`. The chart has no edge alerts. The team took them from `eleboucher/homelab` and
-put them in `app/prometheusrule-edge.yaml`. They removed the upstream `cluster="towonel-ops"`
+put them in `frostlink/prometheusrule-edge.yaml`. They removed the upstream `cluster="towonel-ops"`
 selector, which exists only because that hub runs outside its cluster.
 
 Leave `TowonelEdgeNoSessions` on. Agents now exist, so zero sessions is not a valid steady state.
@@ -240,7 +240,7 @@ mise run --yes //kube/clusters/frostlink:towonel-invite <agent> [--hostnames '<h
 
 The invite carries the hostname claims, not port grants. In v1.16.0 the hub ignores `--tcp-ports`,
 and an agent can claim any free port from 1024 up. The Artemis agent claims no hostnames. Its TCP
-and UDP services are in its `towonel-agent/app/helmrelease.yaml`. If the hub rejects a service, the
+and UDP services are in its `towonel-agent/artemis/helmrelease.yaml`. If the hub rejects a service, the
 agent setup fails and retries. The whole tunnel is then down, but the pod stays Ready.
 
 ## Gotchas

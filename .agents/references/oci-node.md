@@ -24,7 +24,7 @@ the DNS records, the ingress set of the security list and the front door are in
 
 ## Namespaces
 
-`ls kube/clusters/frostlink/apps/` lists the Flux folders. `k8tz` makes its own namespace, with no
+`ls -d kube/apps/*/*/frostlink` lists the apps. `k8tz` makes its own namespace, with no
 folder. The table keeps only the purpose column, because no command recovers it.
 
 | Namespace          | Purpose                                                                       |

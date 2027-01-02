@@ -1,7 +1,7 @@
 # Cortex MCP Fleet — per-server reference
 
 This file holds everything that the `cortex` MCP manifests used to say in comments. Manifests
-under `kube/clusters/artemis/apps/cortex/` carry no prose (`yaml-conventions.md`
+under `kube/apps/cortex/` carry no prose (`yaml-conventions.md`
 § No Comments in Manifests). The reasons live here.
 
 agentgateway replaced LiteLLM on 2026-10-26. The gateway also serves model traffic. This file
@@ -9,15 +9,15 @@ covers the MCP routes. The [CLIProxyAPI reference](cliproxyapi.md) lists the sub
 
 ## Layout
 
-| Piece                | Where                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------- |
-| Controller + CRDs    | `kube/clusters/artemis/apps/agentgateway-system/agentgateway/{crds,app}`           |
-| Gateway, models, MCP | `kube/clusters/artemis/apps/cortex/agentgateway/{gateway,models,mcp}`              |
-| MCP server workloads | `kube/clusters/artemis/apps/cortex/mcp/app/<member>` (Kustomization `mcp-servers`) |
+| Piece                | Where                                                                 |
+| -------------------- | --------------------------------------------------------------------- |
+| Controller + CRDs    | `kube/apps/agentgateway-system/agentgateway/artemis/{crds,app}`       |
+| Gateway, models, MCP | `kube/apps/cortex/agentgateway/artemis/{gateway,models,mcp}`          |
+| MCP server workloads | `kube/apps/cortex/mcp/artemis/<member>` (Kustomization `mcp-servers`) |
 
 The controller has its own `agentgateway-system` namespace, because it is an operator for the
 whole cluster (`cluster-conventions.md` § App Directory Structure). The gateway and the workloads
-are in `cortex`. `ls kube/clusters/artemis/apps/cortex/mcp/app/` lists the fleet. The shape is the
+are in `cortex`. `ls kube/apps/cortex/mcp/artemis/` lists the fleet. The shape is the
 "fleet" shape in `app-structure.md`. HelmRelease and Service names are `mcp-<name>`. The one
 exception is `victoria-logs-mcp`.
 
@@ -42,7 +42,7 @@ makes the backend, the route and a key policy (`mcp-<name>-key`). If you remove 
 deletes its three objects.
 
 The provider of a server with a workload in `cortex` sits next to that workload, in
-`mcp/app/<name>/resourcesetinputprovider.yaml`. context7, kubesearch, sparkyfitness and trawl
+`mcp/artemis/<name>/resourcesetinputprovider.yaml`. context7, kubesearch, sparkyfitness and trawl
 have no workload in `cortex`, so their providers are in
 `agentgateway/mcp/resourcesetinputprovider.yaml`. To render the objects offline, give
 `flux-operator build resourceset` the ResourceSet and all provider files
@@ -118,7 +118,7 @@ handle limits instead.
 
 forgejo registers a few hundred tools, with `FORGEJO_DISABLED_AREAS` set to turn off
 actions, organizations, packages and repo-settings. To see the tag, run
-`grep tag: kube/clusters/artemis/apps/cortex/mcp/app/forgejo/helmrelease.yaml`. The
+`grep tag: kube/apps/cortex/mcp/artemis/forgejo/helmrelease.yaml`. The
 Deny rule in the policy `mcp-forgejo-tools` (`agentgatewaypolicy.yaml`) permits 37 of them. The 37 tools keep the issue tracker, Renovate PR triage and code reads. The rule removes
 these tools:
 
@@ -137,11 +137,11 @@ keep a cached list. To make sure that the filter works, start a new session and 
 ## Adding an MCP server
 
 1. If the server needs a workload, add a member under
-   `kube/clusters/artemis/apps/cortex/mcp/app/<name>/`. Copy a sibling, and list it in
-   `mcp/app/kustomization.yaml`. Name the Service `mcp-<name>`.
+   `kube/apps/cortex/mcp/artemis/<name>/`. Copy a sibling, and list it in
+   `mcp/artemis/kustomization.yaml`. Name the Service `mcp-<name>`.
 2. Add a `ResourceSetInputProvider` named `mcp-<name>`. Copy a sibling, and keep the label
    `mcp.dcunha.io/server: "true"`. If the server has a workload in `cortex`, put the provider in
-   `mcp/app/<name>/resourcesetinputprovider.yaml` and list it in that folder's
+   `mcp/artemis/<name>/resourcesetinputprovider.yaml` and list it in that folder's
    `kustomization.yaml`. If it has none, add it to
    `agentgateway/mcp/resourcesetinputprovider.yaml`. The `name` input becomes the public path and
    the client registration name. Choose it one time.
@@ -219,7 +219,7 @@ item). To check it, call `get_authenticated_user`.
 
 <https://github.com/controlplaneio-fluxcd/flux-operator>. It comes from the same vendor as the Flux
 Operator that this cluster already runs. Keep the two versions in step. Compare
-`grep -n 'repository\|tag' kube/clusters/artemis/apps/cortex/mcp/app/flux/helmrelease.yaml` with
+`grep -n 'repository\|tag' kube/apps/cortex/mcp/artemis/flux/helmrelease.yaml` with
 the image of the `flux-operator` Deployment.
 
 It runs `serve --transport http --port 8080 --read-only --mask-secrets`. `--mask-secrets` defaults
@@ -426,7 +426,7 @@ Every member that runs a container has these settings:
 - `readOnlyRootFilesystem: true`, with a `/tmp` emptyDir.
 - `automountServiceAccountToken: false`. `k8s` and `flux` are the exceptions.
 
-`grep -rn runAsUser kube/clusters/artemis/apps/cortex/mcp/app` shows the uid of each member.
+`grep -rn runAsUser kube/apps/cortex/mcp/artemis` shows the uid of each member.
 
 Every member has liveness, readiness and startup probes (startup: 5 s period, 30 tries). The
 section of each server above gives its paths.

@@ -5,6 +5,6 @@ kind: Kustomization
 namespace: network
 
 resources:
-  - ./namespace.yaml
-  - ./certificates/ks.yaml
-  - ./cloudflare-dns/ks.yaml
+  - ../../apps/network/namespace.yaml
+  - ../../apps/network/certificates/ks.yaml
+  - ../../apps/network/cloudflare-dns/ks.yaml

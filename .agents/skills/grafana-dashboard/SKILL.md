@@ -78,7 +78,7 @@ Grafana runs in `observability`. A dashboard in any other namespace needs
 never imports the dashboard. Bind the panels with `spec.datasources[]`. Each entry has a
 `datasourceName` and the `inputName` that the JSON declares. Do not add `namespace:` to metadata.
 The `targetNamespace` of the Flux Kustomization injects it. This template copies
-`kube/clusters/artemis/apps/observability/grafana/app/grafanadashboard.yaml`:
+`kube/apps/observability/grafana/artemis/app/grafanadashboard.yaml`:
 
 ```yaml
 ---
@@ -103,7 +103,7 @@ generated ConfigMap.
 ## GrafanaDatasource Template
 
 This template copies
-`kube/clusters/artemis/apps/observability/grafana/instance/grafanadatasource.yaml`:
+`kube/apps/observability/grafana/artemis/instance/grafanadatasource.yaml`:
 
 ```yaml
 ---

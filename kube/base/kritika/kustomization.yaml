@@ -5,4 +5,4 @@ kind: Kustomization
 namespace: kritika
 
 resources:
-  - ./namespace.yaml
+  - ../../apps/kritika/namespace.yaml

@@ -5,7 +5,7 @@ kind: Kustomization
 namespace: database
 
 resources:
-  - ./namespace.yaml
-  - ./barman-mirror/ks.yaml
-  - ./dragonfly/ks.yaml
-  - ./postgres/ks.yaml
+  - ../../apps/database/namespace.yaml
+  - ../../apps/database/barman-mirror/ks.yaml
+  - ../../apps/database/dragonfly/ks.yaml
+  - ../../apps/database/postgres/ks.yaml

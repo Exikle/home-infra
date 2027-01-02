@@ -30,7 +30,7 @@ releases:
           - --namespace=kube-system
           - --server-side
           - --field-manager=kustomize-controller
-          - --filename=../../apps/kube-system/cilium/app/network.yaml
+          - --filename=../../../../apps/kube-system/cilium/artemis/network.yaml
         events:
           - postsync
         showlogs: true
@@ -93,7 +93,7 @@ releases:
           - pipefail
           - -c
           - >-
-            kubectl kustomize ../../apps/external-secrets/onepassword-connect/app
+            kubectl kustomize ../../../../apps/external-secrets/onepassword-connect/artemis
             | yq -e 'select(.kind == "ClusterSecretStore")'
             | kubectl --context={{ env "KUBE_CONTEXT" | default "artemis" }} apply --server-side --field-manager=kustomize-controller --filename=-
         events:

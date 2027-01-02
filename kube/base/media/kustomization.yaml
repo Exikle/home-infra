@@ -5,4 +5,4 @@ kind: Kustomization
 namespace: media
 
 resources:
-  - ./namespace.yaml
+  - ../../apps/media/namespace.yaml

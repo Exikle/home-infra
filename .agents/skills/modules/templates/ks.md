@@ -6,7 +6,7 @@ both clusters, and the `yaml-order` hook enforces it on both.
 Kopiur is the same on both clusters (§ With kopiur backup). On Frostlink, also set
 `KOPIUR_STAGING_STORAGECLASS: openebs-zfs` under `postBuild.substitute`, because the staging default
 `miroir-local` does not exist there. For a periodic full restore check, add
-`../../../../../../components/kopiur-deep-verify` and `KOPIUR_DEEP_VERIFY_CAPACITY`.
+`../../../../components/kopiur-deep-verify` and `KOPIUR_DEEP_VERIFY_CAPACITY`.
 
 ## Minimal (no persistence, no secrets)
 
@@ -22,7 +22,7 @@ spec:
     commonMetadata:
         labels:
             app.kubernetes.io/name: *app
-    path: ./kube/clusters/<cluster>/apps/<namespace>/<app>/app
+    path: ./kube/apps/<namespace>/<app>/<cluster>
     prune: true
     sourceRef:
         kind: ExternalArtifact
@@ -30,6 +30,8 @@ spec:
     interval: 1h
     wait: true
 ```
+
+`<cluster>` is `artemis` or `frostlink`. If both clusters run the app, write `${CLUSTER}` instead.
 
 `sourceRef.name` is the name of the app folder, not of the Kustomization. Every Kustomization in
 one `ks.yaml` uses the same name. `.agents/references/app-structure.md` § Per-app artifacts has
@@ -45,7 +47,7 @@ Kustomization installs (`flux-patterns.md` § Key Rules, which wins).
 
 ```yaml
 components:
-    - ../../../../../../components/kopiur
+    - ../../../../components/kopiur
 postBuild:
     substitute:
         APP: *app
@@ -69,7 +71,7 @@ components:
 
 ```yaml
 components:
-    - ../../../../../../components/postgres
+    - ../../../../components/postgres
 postBuild:
     substitute:
         APP: *app
@@ -89,7 +91,7 @@ spec:
     commonMetadata:
         labels:
             app.kubernetes.io/name: *app
-    path: ./kube/clusters/<cluster>/apps/<namespace>/<app>/app
+    path: ./kube/apps/<namespace>/<app>/<cluster>
     prune: true
     sourceRef:
         kind: ExternalArtifact
@@ -99,7 +101,7 @@ spec:
         - name: onepassword-connect
           namespace: external-secrets
     components:
-        - ../../../../../../components/kopiur
+        - ../../../../components/kopiur
     postBuild:
         substitute:
             APP: *app
@@ -108,20 +110,19 @@ spec:
 
 ## Components
 
-`ls kube/clusters/<cluster>/components` lists them. The substitutions of a component are the
+`ls kube/components` lists them. The substitutions of a component are the
 `${...}` references in its own files
-(`grep -rho '\${[A-Z_]*' kube/clusters/<cluster>/components/<name>`).
-`grep -rln 'components/<name>' kube/clusters/<cluster>/apps/` shows which apps use it, with a
+(`grep -rho '\${[A-Z_]*' kube/components/<name>`).
+`grep -rln 'components/<name>' kube/apps/` shows which apps use it, with a
 working example. `kopiur` renders a `Restore`, a `SnapshotPolicy` and a `SnapshotSchedule`
 (`.agents/references/kopiur.md` § The component).
 
 `kube/components/postgres` also needs `../../../../components/postgres/roles` in the namespace
 `kustomization.yaml` (`postgres-dragonfly.md` § Onboarding an app onto shared Postgres).
 
-Component paths are relative to `spec.path`, which is `<app>/app/`. Four `../` from there reaches
-`kube/clusters/<cluster>/components/`. A wrong count is the most common failure here. With three
-`../`, the path points at `apps/components`, which does not exist, and the build fails. Components
-stack.
+Component paths are relative to `spec.path`. From `<app>/<cluster>/`, four `../` reach
+`kube/components/`. From one part of an app, `<app>/<cluster>/<part>/`, it takes five. A wrong count
+is the most common failure here, and the build then fails. Components stack.
 
 ## Notes
 

@@ -69,8 +69,8 @@ To read the gateway log, run this command.
 kubectl logs -n cortex -l app.kubernetes.io/name=agentgateway --tail=200 --context artemis
 ```
 
-The gateway configuration is in `kube/clusters/artemis/apps/cortex/agentgateway/`. The MCP
-servers are in `kube/clusters/artemis/apps/cortex/mcp/app/<name>/`.
+The gateway configuration is in `kube/apps/cortex/agentgateway/artemis/`. The MCP
+servers are in `kube/apps/cortex/mcp/artemis/<name>/`.
 
 Update this section when someone changes an MCP registration.
 
@@ -96,7 +96,7 @@ nothing reads.
 - What goes to memini and what goes to `.agents/`: `session.md` (always loaded) wins.
 
 The `memini` app (embeddings and storage) runs in the cluster at
-`kube/clusters/artemis/apps/cortex/memini/`. The plugin talks to this service. The app is
+`kube/apps/cortex/memini/`. The plugin talks to this service. The app is
 separate from the plugin and client side above. It embeds with `qwen3-embedding` and reranks with
 `gte-reranker`. Both are `llmkube` models in `cortex`. `MEMINI_BACKEND` is `postgres` (shared
 CNPG).

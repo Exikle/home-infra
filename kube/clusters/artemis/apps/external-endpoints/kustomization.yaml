@@ -6,6 +6,5 @@ namespace: external-endpoints
 
 components:
   - ../../../../components/alerts
-
 resources:
-  - ./services/ks.yaml
+  - ../../../../apps/external-endpoints/services/ks.yaml

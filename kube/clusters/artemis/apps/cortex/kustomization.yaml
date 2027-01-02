@@ -6,15 +6,14 @@ namespace: cortex
 
 components:
   - ../../../../components/alerts
-  - ../../components/oidc/clients
+  - ../../../../components/oidc/clients
   - ../../../../components/postgres/roles
-
 resources:
-  - ./agentgateway/ks.yaml
-  - ./cliproxyapi/ks.yaml
-  - ./limitrange.yaml
-  - ./llmkube/ks.yaml
-  - ./mcp/ks.yaml
-  - ./memini/ks.yaml
-  - ./searxng/ks.yaml
-  - ./t3-artemis/ks.yaml
+  - ../../../../apps/cortex/agentgateway/ks.yaml
+  - ../../../../apps/cortex/cliproxyapi/ks.yaml
+  - ../../../../apps/cortex/limitrange.yaml
+  - ../../../../apps/cortex/llmkube/ks.yaml
+  - ../../../../apps/cortex/mcp/ks.yaml
+  - ../../../../apps/cortex/memini/ks.yaml
+  - ../../../../apps/cortex/searxng/ks.yaml
+  - ../../../../apps/cortex/t3-artemis/ks.yaml

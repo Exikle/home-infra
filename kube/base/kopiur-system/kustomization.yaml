@@ -5,5 +5,5 @@ kind: Kustomization
 namespace: kopiur-system
 
 resources:
-  - ./namespace.yaml
-  - ./kopiur/ks.yaml
+  - ../../apps/kopiur-system/namespace.yaml
+  - ../../apps/kopiur-system/kopiur/ks.yaml

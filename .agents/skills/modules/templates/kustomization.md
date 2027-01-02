@@ -49,5 +49,5 @@ generatorOptions:
 - A generated ConfigMap whose payload contains `${...}` must have
   `generatorOptions.annotations.kustomize.toolkit.fluxcd.io/substitute: disabled`. Without it, the
   `postBuild` substitution of Flux removes the value, and the app gets an empty value. The
-  exception is a payload in `kube/base/` whose only `${...}` text is the cluster variables
+  exception is a payload in the `base/` of a shared app whose only `${...}` text is the cluster variables
   (`app-structure.md`). It must not have the annotation.

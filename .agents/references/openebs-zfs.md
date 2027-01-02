@@ -65,7 +65,7 @@ The mover uid is pinned, not inherited. Most apps use the default 1000. vm-singl
 from the shared core (`kopiur.md` § The component). Monthly deep verify is the shared
 `kube/components/kopiur-deep-verify/` add-on. It is a real restore into scratch space, so it is the
 only check that proves the data comes back. To list the apps that use it, run
-`grep -rln components/kopiur-deep-verify kube/clusters/frostlink/apps`.
+`grep -rln components/kopiur-deep-verify kube/apps`.
 
 ### Schedule and retention
 
@@ -91,7 +91,7 @@ If you change a `KOPIUR_SCHEDULE`, read § Backup staleness alerting is per-poli
 ### The R2 credential key is unrecoverable if repointed — read before editing
 
 The `garage` repository uses the password of the old R2 repository, because `sync-to` keeps it.
-`kube/base/kopiur-system/kopiur/garage/externalsecret.yaml` (as `kopiur-${CLUSTER}`) pulls
+`kube/apps/kopiur-system/kopiur/base/garage/externalsecret.yaml` (as `kopiur-${CLUSTER}`) pulls
 `KOPIA_PASSWORD` from the 1Password item `kopiur-frostlink`. The suffix is
 load-bearing. `kopiur-artemis` belongs to Artemis. If you point this key at the wrong
 item, it syncs with no error. It fails only later, at connect time, with
@@ -108,7 +108,7 @@ went wrong once. Recovery worked only because the deleted item was still in the 
 ### barman WAL retention
 
 The shared Postgres cluster archives WAL to Garage on atlas, not to R2 (`s3://frostlink-barman/`,
-`kube/base/database/postgres/cluster/objectstore.yaml`, `postgres-dragonfly.md` § Backups to
+`kube/apps/database/postgres/base/cluster/objectstore.yaml`, `postgres-dragonfly.md` § Backups to
 Garage). Frostlink patches it to
 `retentionPolicy: 14d` (the shared value for both clusters since 2026-12-22). That gives enough PITR for a single-node homelab VPS. It also cuts both the
 size of the archive and its object count roughly in half. WAL segments are most of the object count of
@@ -323,7 +323,7 @@ There are now two layers:
 2. `KopiurPolicyBackupStale` in the shared `cluster-baseline` VMRule (`kopiur.rules`), on both
    clusters. This is the real detector. Each policy gets an allowance of about one interval plus a
    grace period. To list the exceptions and their allowances, run
-   `grep -n 'policy=' kube/base/observability/victoria/alert/vmrule.yaml`.
+   `grep -n 'policy=' kube/apps/observability/victoria/base/alert/vmrule.yaml`.
    Every other policy falls through to the 21600s (6h) catch-all.
 
 The rule builds the threshold by `or`-chaining constant vectors off the metric itself. So the label

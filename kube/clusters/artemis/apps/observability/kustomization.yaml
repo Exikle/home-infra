@@ -6,21 +6,20 @@ namespace: observability
 
 components:
   - ../../../../components/alerts
-  - ../../components/oidc/clients
+  - ../../../../components/oidc/clients
   - ../../../../components/postgres/roles
-
 resources:
-  - ./blackbox-exporter/ks.yaml
-  - ./cluster-ingest/ks.yaml
-  - ./drm-exporter/ks.yaml
-  - ./fluent-bit/ks.yaml
-  - ./gatus-sidecar/ks.yaml
-  - ./grafana/ks.yaml
-  - ./mktxp/ks.yaml
-  - ./prometheus-adapter/ks.yaml
-  - ./pve-exporter/ks.yaml
-  - ./siren/ks.yaml
-  - ./smartctl-exporter/ks.yaml
-  - ./talos-logs/ks.yaml
-  - ./unpoller/ks.yaml
-  - ./victoria-logs/ks.yaml
+  - ../../../../apps/observability/blackbox-exporter/ks.yaml
+  - ../../../../apps/observability/cluster-ingest/ks.yaml
+  - ../../../../apps/observability/drm-exporter/ks.yaml
+  - ../../../../apps/observability/fluent-bit/artemis/ks.yaml
+  - ../../../../apps/observability/gatus-sidecar/artemis/ks.yaml
+  - ../../../../apps/observability/grafana/ks.yaml
+  - ../../../../apps/observability/mktxp/ks.yaml
+  - ../../../../apps/observability/prometheus-adapter/ks.yaml
+  - ../../../../apps/observability/pve-exporter/ks.yaml
+  - ../../../../apps/observability/siren/ks.yaml
+  - ../../../../apps/observability/smartctl-exporter/ks.yaml
+  - ../../../../apps/observability/talos-logs/ks.yaml
+  - ../../../../apps/observability/unpoller/ks.yaml
+  - ../../../../apps/observability/victoria-logs/ks.yaml

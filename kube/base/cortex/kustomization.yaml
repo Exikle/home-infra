@@ -5,4 +5,4 @@ kind: Kustomization
 namespace: cortex
 
 resources:
-  - ./namespace.yaml
+  - ../../apps/cortex/namespace.yaml

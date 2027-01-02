@@ -6,7 +6,7 @@ The cluster has one shared CNPG Postgres cluster and one shared Dragonfly. Both 
 
 Shared Postgres cluster: every app that carries `kube/components/postgres`, with `APP` set in the
 `postBuild` of its `ks.yaml`, is on it. This file has no roster on purpose, because the roster
-changes with every onboarding. Run `grep -rln 'components/postgres' kube/clusters/artemis/apps/ kube/base/`
+changes with every onboarding. Run `grep -rln 'components/postgres' kube/apps/`
 for the tree. Run `kubectl get database -n database --context artemis` for what actually reconciled.
 
 Shared Dragonfly: the index table further down is the authoritative list of which app uses which
@@ -39,7 +39,7 @@ Each further app migration is its own session. Use this doc when you do one.
   folder `pg19`), with a daily schedule and on-demand `Backup` CRs (§ Backups to Garage). Restores
   from both copies worked live on 2026-12-22 (§ Restore test).
 - CA chain (both clusters): the `postgres-server-ca` and `postgres-client-ca` ClusterIssuers in
-  `cert-manager` (`kube/base/cert-manager/postgres-ca/`). The shared trust-manager Bundle
+  `cert-manager` (`kube/apps/cert-manager/postgres-ca/`). The shared trust-manager Bundle
   `postgres-server-trust` copies the public server CA into a Secret of that name in every
   namespace, and apps mount it. CNPG reads the CAs from the `ca.crt` of its own cert-manager
   Secrets (`postgres-19-server-cert`, `postgres-replication-cert`), not from a Bundle. Never
@@ -47,10 +47,10 @@ Each further app migration is its own session. Use this doc when you do one.
 
 ## Where the server manifests live
 
-Both clusters share one server definition in `kube/base/database/postgres/` (issue
+Both clusters share one server definition in `kube/apps/database/postgres/base/` (issue
 [#3968](https://git.dcunha.io/Exikle/home-infra/issues/3968)). The Postgres image and the extension images come
 from the `home-operations-minimal-trixie` `ClusterImageCatalog` (§ The image catalog). Each
-cluster's `kube/clusters/<cluster>/apps/database/postgres/cluster/kustomization.yaml` patches in
+cluster's `kube/apps/database/postgres/artemis/cluster/kustomization.yaml` patches in
 what differs: size, storage class, `pg_hba`, the server cert and, on Frostlink, the
 pooler. The extensions (pgvector, vchord) are in the base, so both clusters load them. Both clusters are named `postgres-19`.
 
@@ -77,7 +77,7 @@ runs its default metric queries there as `cnpg_metrics_exporter`. If `CNPGMetric
 check that `app` exists and that `cnpg_metrics_exporter` has `CONNECT` on it.
 
 A brand-new cluster with no backup yet adds the component
-`kube/base/database/postgres/initdb` to its `kustomization.yaml`. It switches to `initdb` and removes
+`kube/apps/database/postgres/base/initdb` to its `kustomization.yaml`. It switches to `initdb` and removes
 the annotation. Its `PostgresInitdbBootstrap` alert fires once a base backup exists. Then remove the
 component, or a later rebuild starts empty.
 
@@ -98,7 +98,7 @@ pooler components in Phase 3.
 
     ```yaml
     components:
-        - ../../../../../../components/postgres
+        - ../../../../components/postgres
     postBuild:
         substitute:
             APP: *app
@@ -200,8 +200,8 @@ pooler components in Phase 3.
 
 Extra roles live beside the app with the same pieces: a `Password` generator (or the component's),
 an ExternalSecret with `refreshPolicy: CreatedOnce`, and a `ResourceSetInputProvider` with
-`owner` and `secret`. `kritika` and `kritika_app` (`kube/clusters/artemis/apps/kritika/kritika/app/`)
-and `sparkyfitness-app` (`kube/clusters/artemis/apps/default/sparkyfitness/app/`) do this.
+`owner` and `secret`. `kritika` and `kritika_app` (`kube/apps/kritika/kritika/artemis/`)
+and `sparkyfitness-app` (`kube/apps/default/sparkyfitness/artemis/`) do this.
 
 ## There are no pgbouncer sidecars
 
@@ -274,7 +274,7 @@ Dragonfly this way with no gates.
 3. Remove the old sidecar or embedded Redis or Valkey container, its config, and any PVC it had.
    Dragonfly needs none of that.
 4. Add the namespace of the app to `dragonfly-clients`
-   (`kube/clusters/artemis/apps/database/dragonfly/cluster/networkpolicy-clients.yaml`).
+   (`kube/apps/database/dragonfly/artemis/cluster/networkpolicy-clients.yaml`).
 
     The dragonfly-operator generates its own `dragonfly` NetworkPolicy. The Dragonfly CR owns it,
     so you cannot manage it from git. Its 6379 ingress rule is a bare `podSelector: {}`. That means
@@ -285,7 +285,7 @@ Dragonfly this way with no gates.
 ## Backups to Garage
 
 Since 2026-12-22 (#3977), both clusters send barman to Garage on atlas, not to Cloudflare R2.
-The whole cluster lives in `kube/base/database/postgres/cluster/`: the `garage-store` ObjectStore
+The whole cluster lives in `kube/apps/database/postgres/base/cluster/`: the `garage-store` ObjectStore
 (`s3://${CLUSTER}-barman/`), the `barman-garage` ExternalSecret and the certificates. The
 ExternalSecret reads the `GARAGE_*` fields of the `barman` item. Each cluster's store reads its
 own vault first, so each cluster gets its own key. The cluster folders hold only the real differences: sizing and
@@ -325,7 +325,7 @@ follows the repo-wide rule: one item per app, named after the app, in the cluste
 
 ### Off-site mirror to R2
 
-`kube/base/database/barman-mirror/` runs on each cluster daily at 02:00 local, after the 00:30
+`kube/apps/database/barman-mirror/` runs on each cluster daily at 02:00 local, after the 00:30
 base backup. Each cluster syncs only its own backups, `garage:${CLUSTER}-barman/pg19/` to
 `${CLUSTER}-barman/pg19/` in R2 (2026-12-22, #3977). R2 keeps a short window, not the
 full 14 days:
@@ -622,7 +622,7 @@ commit. If you do, follow these rules:
   need a temporary shim, patch the ExternalSecret spec.
 
 - All apps share one Dragonfly memory budget (`resources.limits.memory` in
-  `kube/base/database/dragonfly/cluster/dragonfly.yaml`). There is no per-app
+  `kube/apps/database/dragonfly/base/cluster/dragonfly.yaml`). There is no per-app
   quota. A DB index only prevents key collisions. It does not stop one app from evicting the keys
   of another. If the working set of one app fills the cache, Dragonfly can evict keys from the DB
   index of any other app.
@@ -645,7 +645,7 @@ commit. If you do, follow these rules:
   the `home-operations-minimal-trixie` `ClusterImageCatalog`, not from `Cluster.spec.imageName`.
   The repo does not write that catalog. [home-operations/cnpg-catalogs](https://github.com/home-operations/cnpg-catalogs)
   publishes it as a signed OCI artifact, and the `cnpg-catalog` OCIRepository in
-  `kube/base/cnpg-system/cnpg/catalog/ocirepository.yaml` (applied by the `cnpg-catalog`
+  `kube/apps/cnpg-system/cnpg/base/catalog/ocirepository.yaml` (applied by the `cnpg-catalog`
   Kustomization) pulls it and checks the cosign signature. The `cnpg-catalog` ArtifactGenerator
   (`catalog/artifactgenerator.yaml`) copies it into the `cnpg-catalog-signed` ExternalArtifact.
   The `cnpg-catalog-signed` Kustomization, which depends on `cnpg-catalog`, applies that artifact

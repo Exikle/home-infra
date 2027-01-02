@@ -6,6 +6,5 @@ namespace: openebs-system
 
 components:
   - ../../../../components/alerts
-
 resources:
-  - ./zfs-localpv/ks.yaml
+  - ../../../../apps/openebs-system/zfs-localpv/ks.yaml

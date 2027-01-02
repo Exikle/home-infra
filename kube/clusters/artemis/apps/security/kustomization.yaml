@@ -7,6 +7,5 @@ namespace: security
 components:
   - ../../../../components/alerts
   - ../../../../components/postgres/roles
-
 resources:
-  - ./zitadel/ks.yaml
+  - ../../../../apps/security/zitadel/ks.yaml

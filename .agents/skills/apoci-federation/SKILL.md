@@ -114,10 +114,10 @@ apoci follow add "https://registry.frostlink.dev/ap/actor" \
 
 ## Garbage Collection & Retention
 
-`gc.retention` is in `kube/base/fediverse/apoci/app/resources/config.yaml`, which both clusters
+`gc.retention` is in `kube/apps/fediverse/apoci/base/resources/config.yaml`, which both clusters
 share: a global `keepLastN`, `pinnedGlobs`, and one `perRepo` rule for the cluster's own Flux
 artifact. To read the current values, run
-`grep -n -A20 'gc:' kube/base/fediverse/apoci/app/resources/config.yaml`.
+`grep -n -A20 'gc:' kube/apps/fediverse/apoci/base/resources/config.yaml`.
 
 `main` must stay in `pinnedGlobs`. The FluxInstance and the `flux-system` OCIRepository both track
 `oci://registry.dcunha.io/exikle/artemis:main`. Without an explicit pin, that tag is an ordinary

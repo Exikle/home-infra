@@ -5,4 +5,4 @@ kind: Kustomization
 namespace: external-endpoints
 
 resources:
-  - ./namespace.yaml
+  - ../../apps/external-endpoints/namespace.yaml

@@ -6,8 +6,7 @@ namespace: kritika
 
 components:
   - ../../../../components/alerts
-  - ../../components/oidc/clients
+  - ../../../../components/oidc/clients
   - ../../../../components/postgres/roles
-
 resources:
-  - ./kritika/ks.yaml
+  - ../../../../apps/kritika/kritika/ks.yaml

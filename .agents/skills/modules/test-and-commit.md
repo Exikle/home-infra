@@ -52,8 +52,8 @@ when you wait for the user.
 Stage each file by name. List the files first, then add each one, then run `git diff --staged`:
 
 ```bash
-find kube/clusters/<cluster>/apps/<namespace>/<app> -type f
-git add <each file that find listed> kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml
+find kube/apps/<namespace>/<app> -type f
+git add <each file that find listed> <the namespace list that names the app>
 ```
 
 - New app: `feat(<namespace>): deploy <app>`

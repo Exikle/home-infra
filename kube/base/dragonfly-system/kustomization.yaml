@@ -5,5 +5,5 @@ kind: Kustomization
 namespace: dragonfly-system
 
 resources:
-  - ./namespace.yaml
-  - ./dragonfly-operator/ks.yaml
+  - ../../apps/dragonfly-system/namespace.yaml
+  - ../../apps/dragonfly-system/dragonfly-operator/ks.yaml

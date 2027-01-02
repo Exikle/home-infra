@@ -1,10 +1,14 @@
 ---
 cluster/artemis:
   - changed-files:
-      - any-glob-to-any-file: "kube/clusters/artemis/**/*"
+      - any-glob-to-any-file:
+          - kube/apps/*/*/artemis/**/*
+          - kube/clusters/artemis/**/*
 cluster/frostlink:
   - changed-files:
-      - any-glob-to-any-file: "kube/clusters/frostlink/**/*"
+      - any-glob-to-any-file:
+          - kube/apps/*/*/frostlink/**/*
+          - kube/clusters/frostlink/**/*
 area/agents:
   - changed-files:
       - any-glob-to-any-file:
@@ -15,9 +19,7 @@ area/agents:
 area/backup:
   - changed-files:
       - any-glob-to-any-file:
-          - kube/base/kopiur-system/**/*
-          - kube/clusters/artemis/apps/kopiur-system/**/*
-          - kube/clusters/frostlink/apps/kopiur-system/**/*
+          - kube/apps/kopiur-system/**/*
           - kube/components/kopiur/**/*
           - kube/components/kopiur-deep-verify/**/*
 area/ci:
@@ -26,27 +28,25 @@ area/ci:
 area/database:
   - changed-files:
       - any-glob-to-any-file:
-          - kube/base/cnpg-system/**/*
-          - kube/base/database/**/*
-          - kube/base/dragonfly-system/**/*
-          - kube/clusters/artemis/apps/database/**/*
-          - kube/clusters/frostlink/apps/database/**/*
+          - kube/apps/cnpg-system/**/*
+          - kube/apps/database/**/*
+          - kube/apps/dragonfly-system/**/*
           - kube/components/postgres/**/*
 area/fediverse:
   - changed-files:
       - any-glob-to-any-file:
-          - kube/clusters/frostlink/apps/fediverse/**/*
+          - kube/apps/fediverse/**/*
 area/flux:
   - changed-files:
       - any-glob-to-any-file:
-          - kube/clusters/artemis/apps/flux-system/**/*
+          - kube/apps/flux-system/**/*
           - kube/clusters/artemis/flux/**/*
-          - kube/clusters/frostlink/apps/flux-system/**/*
           - kube/clusters/frostlink/flux/**/*
+          - kube/clusters/*/apps/flux-system/**/*
 area/home-automation:
   - changed-files:
       - any-glob-to-any-file:
-          - kube/clusters/artemis/apps/home-automation/**/*
+          - kube/apps/home-automation/**/*
 area/infra:
   - changed-files:
       - any-glob-to-any-file:
@@ -57,30 +57,28 @@ area/infra:
 area/kubernetes:
   - changed-files:
       - any-glob-to-any-file:
+          - kube/apps/**/*
           - kube/base/**/*
           - kube/clusters/*/**/*
           - kube/components/**/*
 area/media:
   - changed-files:
       - any-glob-to-any-file:
-          - kube/clusters/artemis/apps/media/**/*
+          - kube/apps/media/**/*
 area/matrix:
   - changed-files:
       - any-glob-to-any-file:
-          - kube/clusters/frostlink/apps/matrix/**/*
+          - kube/apps/matrix/**/*
 area/network:
   - changed-files:
       - any-glob-to-any-file:
-          - kube/clusters/artemis/apps/network/**/*
-          - kube/clusters/frostlink/apps/network/**/*
-          - kube/clusters/frostlink/apps/towonel/**/*
-          - kube/clusters/artemis/apps/kube-system/cilium/**/*
-          - kube/clusters/frostlink/apps/kube-system/cilium/**/*
+          - kube/apps/network/**/*
+          - kube/apps/towonel/**/*
+          - kube/apps/kube-system/cilium/**/*
 area/observability:
   - changed-files:
       - any-glob-to-any-file:
-          - kube/clusters/artemis/apps/observability/**/*
-          - kube/clusters/frostlink/apps/observability/**/*
+          - kube/apps/observability/**/*
 area/renovate:
   - changed-files:
       - any-glob-to-any-file:
@@ -89,7 +87,7 @@ area/renovate:
 area/storage:
   - changed-files:
       - any-glob-to-any-file:
-          - kube/clusters/frostlink/apps/openebs-system/**/*
+          - kube/apps/openebs-system/**/*
 area/talos:
   - changed-files:
       - any-glob-to-any-file:

@@ -5,5 +5,5 @@ kind: Kustomization
 namespace: cnpg-system
 
 resources:
-  - ./namespace.yaml
-  - ./cnpg/ks.yaml
+  - ../../apps/cnpg-system/namespace.yaml
+  - ../../apps/cnpg-system/cnpg/ks.yaml

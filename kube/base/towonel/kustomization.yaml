@@ -5,4 +5,4 @@ kind: Kustomization
 namespace: towonel
 
 resources:
-  - ./namespace.yaml
+  - ../../apps/towonel/namespace.yaml

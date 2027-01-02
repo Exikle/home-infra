@@ -6,16 +6,15 @@ namespace: kube-system
 
 components:
   - ../../../../components/alerts
-  - ../../components/oidc/clients
-
+  - ../../../../components/oidc/clients
 resources:
-  - ./cilium/ks.yaml
-  - ./coredns/ks.yaml
-  - ./descheduler/ks.yaml
-  - ./intel-gpu-resource-driver/ks.yaml
-  - ./kata-containers/ks.yaml
-  - ./lldpd/ks.yaml
-  - ./multus/ks.yaml
-  - ./renovate-operator/ks.yaml
-  - ./snapshot-controller/ks.yaml
-  - ./spegel/ks.yaml
+  - ../../../../apps/kube-system/cilium/artemis/ks.yaml
+  - ../../../../apps/kube-system/coredns/artemis/ks.yaml
+  - ../../../../apps/kube-system/descheduler/ks.yaml
+  - ../../../../apps/kube-system/intel-gpu-resource-driver/ks.yaml
+  - ../../../../apps/kube-system/kata-containers/ks.yaml
+  - ../../../../apps/kube-system/lldpd/ks.yaml
+  - ../../../../apps/kube-system/multus/ks.yaml
+  - ../../../../apps/kube-system/renovate-operator/ks.yaml
+  - ../../../../apps/kube-system/snapshot-controller/ks.yaml
+  - ../../../../apps/kube-system/spegel/ks.yaml

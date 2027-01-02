@@ -5,8 +5,8 @@ kind: Kustomization
 namespace: cert-manager
 
 resources:
-  - ./namespace.yaml
-  - ./cert-manager/ks.yaml
-  - ./issuers/ks.yaml
-  - ./postgres-ca/ks.yaml
-  - ./trust-manager/ks.yaml
+  - ../../apps/cert-manager/namespace.yaml
+  - ../../apps/cert-manager/cert-manager/ks.yaml
+  - ../../apps/cert-manager/issuers/ks.yaml
+  - ../../apps/cert-manager/postgres-ca/ks.yaml
+  - ../../apps/cert-manager/trust-manager/ks.yaml

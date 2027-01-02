@@ -4,7 +4,7 @@
     {
       customType: "regex",
       managerFilePatterns: [
-        "kube/clusters/artemis/apps/agentgateway-system/agentgateway/crds/kustomization.yaml",
+        "kube/apps/agentgateway-system/agentgateway/artemis/crds/kustomization.yaml",
       ],
       matchStrings: [
         "raw\\.githubusercontent\\.com/agentgateway/agentgateway/(?<currentValue>v[0-9.]+)/controller/",

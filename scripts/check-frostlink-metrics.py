@@ -103,7 +103,7 @@ def main():
     for error in errors:
         print(f"frostlink-metrics: {error}", file=sys.stderr)
     if errors:
-        print("The keep list is in kube/clusters/frostlink/apps/observability/victoria/agent/kustomization.yaml", file=sys.stderr)
+        print("The keep list is in kube/apps/observability/victoria/frostlink/agent/kustomization.yaml", file=sys.stderr)
     return 1 if errors else 0
 
 

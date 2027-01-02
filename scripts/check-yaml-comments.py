@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail on any YAML comment in the given files or folders (default: both clusters' apps and components, kube/base, kube/components) except schema modelines, Renovate directives and anchor markers.
+"""Fail on any YAML comment in the given files or folders (default: everything in kube/ that Flux reads) except schema modelines, Renovate directives and anchor markers.
 
 `#` inside block scalars and quoted strings is data, not a comment.
 """
@@ -37,7 +37,7 @@ def comments(text):
 
 
 def main():
-    roots = [Path(a) for a in sys.argv[1:]] or [Path("kube/base"), Path("kube/components"), *Path("kube/clusters").glob("*/apps"), *Path("kube/clusters").glob("*/components"), *Path("kube/clusters").glob("*/flux")]
+    roots = [Path(a) for a in sys.argv[1:]] or [Path("kube/apps"), Path("kube/base"), Path("kube/components"), *Path("kube/clusters").glob("*/apps"), *Path("kube/clusters").glob("*/flux")]
     found = {p for root in roots for p in ([root] if root.is_file() else root.rglob("*.yaml")) if p.suffix == ".yaml" and "resources" not in p.parts}
     bad = 0
     for path in sorted(found):

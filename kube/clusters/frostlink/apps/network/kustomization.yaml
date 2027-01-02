@@ -6,7 +6,6 @@ namespace: network
 
 components:
   - ../../../../components/alerts
-
 resources:
-  - ./envoy-gateway/ks.yaml
-  - ./headscale/ks.yaml
+  - ../../../../apps/network/envoy-gateway/frostlink/ks.yaml
+  - ../../../../apps/network/headscale/ks.yaml

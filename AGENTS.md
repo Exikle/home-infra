@@ -25,17 +25,16 @@ only when no `CLAUDE.md` exists.
 
 ## Layout
 
-`kube/` holds everything that Flux deploys. A shared app (both clusters run it) lives once,
-complete, in `kube/base/<ns>/<app>/` with its `ks.yaml`. A folder
-`kube/clusters/<cluster>/apps/<ns>/<app>/` with a `ks.yaml` is an app, or an extra part of a
-shared app, that only that cluster runs. Without a `ks.yaml`, it holds only that cluster's
-differences for a shared app. Every
-namespace lives once, in `kube/base/<ns>/namespace.yaml`. A change under `kube/base/` or
-`kube/components/` reaches both clusters in one push. `app-structure.md` § Shared apps has the
+`kube/` holds everything that Flux deploys. Every app is one folder, `kube/apps/<ns>/<app>/`:
+`ks.yaml`, `base/` for what both clusters share, and one folder for each cluster that runs it. Every
+namespace lives once, in `kube/apps/<ns>/namespace.yaml`. Lists say what runs where: `kube/base/`
+lists the apps that both clusters run, and `kube/clusters/<cluster>/apps/` lists the apps that only
+that cluster runs. A change to an app's `base/` or `ks.yaml`, or under `kube/base/` or
+`kube/components/`, reaches both clusters in one push. `app-structure.md` § Shared apps has the
 file shape and the `${CLUSTER}` wiring, and it wins.
 
-CI builds one Flux artifact per cluster. It holds only `kube/base/`, `kube/components/` and the
-Flux folders of that cluster, so Flux cannot see `terraform/`, `ansible/`, `talos/`,
+CI builds one Flux artifact per cluster. It holds only `kube/apps/`, `kube/base/`,
+`kube/components/` and the Flux folders of that cluster, without the other cluster's app folders. So Flux cannot see `terraform/`, `ansible/`, `talos/`,
 `bootstrap/` or the other cluster. Every `spec.path` is relative to the repo root and names a
 real folder.
 
@@ -93,8 +92,8 @@ The client loads `.agents/instructions/` for you. It does not load `.agents/refe
   `instructions/commit-style.md` (test, commit, land, signing) and `instructions/session.md`
   (journal, memini vs `.agents/`).
 - Loaded when you touch a matching path (Claude Code `paths:` rules, symlinked into
-  `.claude/rules/`): `instructions/cluster-conventions.md` (`kube/base/**`, `kube/components/**`,
-  `kube/clusters/*/{apps,components,flux}/**`), `instructions/yaml-conventions.md` (the same folders,
+  `.claude/rules/`): `instructions/cluster-conventions.md` (`kube/{apps,base,components}/**`,
+  `kube/clusters/*/{apps,flux}/**`), `instructions/yaml-conventions.md` (the same folders,
   `*.yaml` only) and `instructions/frostlink.md` (`kube/clusters/frostlink/{apps,components}/**`,
   wins over the other two there). If a manifest convention seems absent, make sure that the rule
   loaded before you assume that the convention changed. opencode has no path scoping and loads
@@ -200,10 +199,12 @@ symlinks, the `@` imports and this index.
       name are leftovers.
     - Relaxing PodSecurity on `network`. towonel has its own `privileged` namespace.
 - A per-cluster copy of a shared app's Kustomization, `extras/` folders and `<app>-extras` Kustomizations
-  (removed 2026-11-22). A cluster menu never lists `kube/base/`. Only the `base` Kustomization in
+  (removed 2026-11-22). A cluster list never names `kube/base/`. Only the `base` Kustomization in
   `apps/flux-system/base/ks.yaml` links a cluster to it. hk `kube-menus`
-  (`scripts/check-kube-menus.py`) fails on a cluster `ks.yaml` that repeats the name or path of
-  a shared Kustomization or points outside its own folder, and on a cluster menu that lists `kube/base/`.
+  (`scripts/check-kube-menus.py`) fails on a Kustomization name that a cluster lists twice and on a
+  path outside the app's own cluster folder.
+- App manifests in `kube/base/<ns>/` and `kube/clusters/<cluster>/apps/<ns>/`, and the `components/`
+  folder of each cluster. Apps live in `kube/apps/` and components in `kube/components/`.
 - The `overlays/` folder of each cluster and the `base` ArtifactGenerator (removed 2026-11-23).
   Two generators made artifacts with the same names and deleted each other's.
 - The `kube/clusters/current/` folder (removed 2026-11-23). It existed only inside the artifacts.

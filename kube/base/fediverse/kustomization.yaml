@@ -5,6 +5,6 @@ kind: Kustomization
 namespace: fediverse
 
 resources:
-  - ./namespace.yaml
-  - ./apoci/ks.yaml
-  - ./fingerjoin/ks.yaml
+  - ../../apps/fediverse/namespace.yaml
+  - ../../apps/fediverse/apoci/ks.yaml
+  - ../../apps/fediverse/fingerjoin/ks.yaml

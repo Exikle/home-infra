@@ -5,4 +5,4 @@ kind: Kustomization
 namespace: miroir-system
 
 resources:
-  - ./namespace.yaml
+  - ../../apps/miroir-system/namespace.yaml

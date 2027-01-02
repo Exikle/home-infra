@@ -1,15 +1,15 @@
 ---
 paths:
+    - "kube/apps/**/*.yaml"
     - "kube/base/**/*.yaml"
     - "kube/components/**/*.yaml"
     - "kube/clusters/*/apps/**/*.yaml"
-    - "kube/clusters/*/components/**/*.yaml"
     - "kube/clusters/*/flux/**/*.yaml"
 ---
 
 # YAML Conventions — home-infra
 
-These rules cover both clusters, `kube/base/` and `kube/components/`. Frostlink has no YAML rule of
+These rules cover everything in `kube/` that Flux reads. Frostlink has no YAML rule of
 its own. This file is the authority for manifest shape.
 `.agents/skills/modules/checklists/yaml-sorting.md` is the review checklist. It does not define
 rules.
@@ -60,7 +60,8 @@ Every Flux Kustomization document declares `wait`, on both clusters. No hook che
 - Put one kind in each file, named by the lowercased kind. Several objects of that kind share the
   file as separate documents. Two exceptions: `ks.yaml` holds all of the Flux Kustomizations of an
   app, and the inline `externalSecrets` of app-template live in `helmrelease.yaml`.
-- For a new app, add `- ./<app>/ks.yaml` to the namespace `kustomization.yaml`.
+- For a new app, add its `ks.yaml` to the namespace list (`cluster-conventions.md` § App Directory
+  Structure).
 
 ## No Restating Defaults
 

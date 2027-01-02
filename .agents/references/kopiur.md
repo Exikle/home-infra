@@ -16,7 +16,7 @@ VolSync is gone. `AGENTS.md` § "What was deliberately removed" is the home for 
 wins. Every backed-up app on both clusters uses kopiur against `ClusterRepository/garage`: the
 bucket `${CLUSTER}-kopiur` on Garage on atlas, at `garage.dcunha.io` (`terraform.md` § Garage on
 atlas). `kubectl get snapshotpolicy -A` lists the backed-up apps on each cluster.
-`grep -rln 'components/kopiur$' kube/base kube/clusters/*/apps` lists the files that add the
+`grep -rln 'components/kopiur$' --include=ks.yaml kube` lists the files that add the
 component. On Frostlink, `apps/flux-system/base/ks.yaml` patches it into vm-single, and sets the
 apoci schedule and staging class. The move off the old repositories is
 #3994.
@@ -31,7 +31,7 @@ to 2026-08-31, Frostlink only its 2026-10-31 snapshot per identity).
 
 `kube/components/kopiur/` is the shared core: `SnapshotPolicy`, `SnapshotSchedule` and `Restore`,
 all named `${APP}`. It is the same on both clusters, and there is no per-cluster wrapper (#3997).
-An app lists `../../../../../../components/kopiur` from its `ks.yaml`.
+An app lists `../../../../components/kopiur` from its `ks.yaml`, with one more `../` for a part folder.
 
 The app's StatefulSet owns the PVC through a claim template with `dataSourceRef` to the `Restore`
 (§ Backing up an app). Only a chart that cannot do that adds `kube/components/kopiur/pvc/`, which
@@ -87,7 +87,7 @@ annotation `kopiur.home-operations.com/allow-identity-change` (any non-empty val
 
 ### The garage repository
 
-`kube/base/kopiur-system/kopiur/garage/` holds `ClusterRepository/garage` and the
+`kube/apps/kopiur-system/kopiur/base/garage/` holds `ClusterRepository/garage` and the
 `kopiur-garage` ExternalSecret. The ExternalSecret builds `kopiur-garage-secret` from the
 1Password item `kopiur-${CLUSTER}` (`kopiur-artemis` in vault `artemis`, `kopiur-frostlink` in vault
 `frostlink`). The Artemis item was named `kopiur` until 2026-12-24. It maps `GARAGE_ACCESS_KEY_ID` and
@@ -108,7 +108,7 @@ Settings that are on purpose:
   runs `kopia maintenance` takes the owner. Set it back with
   `kopia maintenance set --owner=kopiur@kopiur-clusterrepository-garage`, because kopiur does not take
   over a lease that another owner holds.
-- `BackendTrafficPolicy/edge` (`kube/clusters/artemis/apps/network/envoy-gateway/app/envoy.yaml`)
+- `BackendTrafficPolicy/edge` (`kube/apps/network/envoy-gateway/artemis/envoy.yaml`)
   limits each source IP on every `edge-gateway` route, `garage.dcunha.io` included. All of
   Frostlink arrives from one IP, so a large Frostlink copy or maintenance is the one most likely to
   hit it.
@@ -126,7 +126,7 @@ To start one from nothing (this loses all history in that bucket):
 2. Put the key ID and secret in `GARAGE_ACCESS_KEY_ID` and `GARAGE_SECRET_ACCESS_KEY` of the
    1Password item `kopiur-<cluster>`. Keep `KOPIA_PASSWORD`: a new one cannot read any copy of the
    old repository. Force-sync `kopiur-system/kopiur-garage`.
-3. Set `create.enabled: true` in `kube/base/kopiur-system/kopiur/garage/clusterrepository.yaml`,
+3. Set `create.enabled: true` in `kube/apps/kopiur-system/kopiur/base/garage/clusterrepository.yaml`,
    test it on that cluster until `garage` is `Ready`, then set it back to `false` (the reason is
    the first bullet of § The garage repository). The other cluster's bucket already holds a
    repository, so the change is harmless there.
@@ -210,9 +210,9 @@ number stays stale for an hour. Read the `kopiur-controller` logs instead.
 
 An app that kopiur backs up runs as a StatefulSet. Its `volumeClaimTemplates` entry restores from
 kopiur when the claim is created. This is the pattern of szinn/k8s-homelab and
-onedr0p/home-ops. `kube/clusters/artemis/apps/media/thelounge/` is a small example. The exception is `cortex/t3-artemis`: its PVC comes from the HelmRelease, so its `app/kustomization.yaml` patches the policy source and removes the `Restore`.
+onedr0p/home-ops. `kube/apps/media/thelounge/` is a small example. The exception is `cortex/t3-artemis`: its PVC comes from the HelmRelease, so its `app/kustomization.yaml` patches the policy source and removes the `Restore`.
 
-- In the `ks.yaml`, add `../../../../../../components/kopiur` to the components.
+- In the `ks.yaml`, add `../../../../components/kopiur` to the components.
 - In the HelmRelease, set the controller to `type: statefulset` with
   `statefulset.podManagementPolicy: Parallel`. Add a `volumeClaimTemplates` entry with `size`,
   `storageClass: miroir` (`openebs-zfs` on Frostlink) and a `dataSourceRef` of `apiGroup: kopiur.home-operations.com`,

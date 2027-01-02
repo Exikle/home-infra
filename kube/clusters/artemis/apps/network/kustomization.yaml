@@ -6,12 +6,11 @@ namespace: network
 
 components:
   - ../../../../components/alerts
-
 resources:
-  - ./echo/ks.yaml
-  - ./edge-dns/ks.yaml
-  - ./envoy-gateway/ks.yaml
-  - ./frostlink-dns/ks.yaml
-  - ./gofinger/ks.yaml
-  - ./towonel-agent/ks.yaml
-  - ./unifi-dns/ks.yaml
+  - ../../../../apps/network/echo/ks.yaml
+  - ../../../../apps/network/edge-dns/ks.yaml
+  - ../../../../apps/network/envoy-gateway/artemis/ks.yaml
+  - ../../../../apps/network/frostlink-dns/ks.yaml
+  - ../../../../apps/network/gofinger/ks.yaml
+  - ../../../../apps/network/towonel-agent/ks.yaml
+  - ../../../../apps/network/unifi-dns/ks.yaml

@@ -3,7 +3,7 @@
   customManagers: [
     {
       customType: "regex",
-      managerFilePatterns: ["kube/clusters/artemis/apps/security/zitadel/app/helmrelease.yaml"],
+      managerFilePatterns: ["kube/apps/security/zitadel/artemis/app/helmrelease.yaml"],
       matchStrings: [
         "(?:^|\\r?\\n)    image:[ \\t]*\\r?\\n      tag:[ \\t]+[\"']?(?<currentValue>[^@\\s\"']+)@(?<currentDigest>sha256:[a-f0-9]{64})[\"']?[ \\t]*(?:\\r?\\n|$)",
       ],
@@ -12,7 +12,7 @@
     },
     {
       customType: "regex",
-      managerFilePatterns: ["kube/clusters/artemis/apps/security/zitadel/app/helmrelease.yaml"],
+      managerFilePatterns: ["kube/apps/security/zitadel/artemis/app/helmrelease.yaml"],
       matchStrings: [
         "(?:^|\\r?\\n)    login:[ \\t]*\\r?\\n(?: {6,}[^\\r\\n]*\\r?\\n)*?      image:[ \\t]*\\r?\\n        tag:[ \\t]+[\"']?(?<currentValue>[^@\\s\"']+)@(?<currentDigest>sha256:[a-f0-9]{64})[\"']?[ \\t]*(?:\\r?\\n|$)",
       ],
@@ -22,7 +22,7 @@
   ],
   packageRules: [
     {
-      matchFileNames: ["kube/clusters/artemis/apps/security/zitadel/app/helmrelease.yaml"],
+      matchFileNames: ["kube/apps/security/zitadel/artemis/app/helmrelease.yaml"],
       matchDatasources: ["docker"],
       matchPackageNames: ["ghcr.io/zitadel/zitadel", "ghcr.io/zitadel/zitadel-login"],
       matchUpdateTypes: ["major", "minor", "patch"],

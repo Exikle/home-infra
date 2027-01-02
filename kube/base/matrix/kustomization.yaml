@@ -5,4 +5,4 @@ kind: Kustomization
 namespace: matrix
 
 resources:
-  - ./namespace.yaml
+  - ../../apps/matrix/namespace.yaml

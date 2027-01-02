@@ -5,5 +5,5 @@ kind: Kustomization
 namespace: tuppr-system
 
 resources:
-  - ./namespace.yaml
-  - ./tuppr/ks.yaml
+  - ../../apps/tuppr-system/namespace.yaml
+  - ../../apps/tuppr-system/tuppr/ks.yaml

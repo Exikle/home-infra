@@ -338,9 +338,9 @@ if [[ "$usage_ns/$usage_ks" == "flux-system/base" ]]; then
             && yq 'select(load("cluster-vars.yaml").data.CLUSTER) | .spec.postBuild.substitute = load("cluster-vars.yaml").data | del(.spec.postBuild.substituteFrom)' ks.yaml) --dry-run
     exit 0
 fi
-app="$MISE_CONFIG_ROOT/apps/agentgateway-system/agentgateway"
-if [[ "$usage_ns/$usage_ks" == "agentgateway-system/agentgateway-crds" && -d "$app/crds" ]]; then
-    flux build kustomization "$usage_ks" -n "$usage_ns" --path "$app/crds" \
+app="$MISE_MONOREPO_ROOT/kube/apps/agentgateway-system/agentgateway"
+if [[ "$usage_ns/$usage_ks" == "agentgateway-system/agentgateway-crds" && -d "$app/$KUBE_CONTEXT/crds" ]]; then
+    flux build kustomization "$usage_ks" -n "$usage_ns" --path "$app/$KUBE_CONTEXT/crds" \
         --kustomization-file "$app/ks.yaml" --dry-run
     exit 0
 fi

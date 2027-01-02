@@ -5,10 +5,10 @@ kind: Kustomization
 namespace: observability
 
 resources:
-  - ./namespace.yaml
-  - ./alertmanager/ks.yaml
-  - ./chaski/ks.yaml
-  - ./kromgo/ks.yaml
-  - ./kube-state-metrics/ks.yaml
-  - ./node-exporter/ks.yaml
-  - ./victoria/ks.yaml
+  - ../../apps/observability/namespace.yaml
+  - ../../apps/observability/alertmanager/ks.yaml
+  - ../../apps/observability/chaski/ks.yaml
+  - ../../apps/observability/kromgo/ks.yaml
+  - ../../apps/observability/kube-state-metrics/ks.yaml
+  - ../../apps/observability/node-exporter/ks.yaml
+  - ../../apps/observability/victoria/ks.yaml

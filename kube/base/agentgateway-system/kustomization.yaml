@@ -5,4 +5,4 @@ kind: Kustomization
 namespace: agentgateway-system
 
 resources:
-  - ./namespace.yaml
+  - ../../apps/agentgateway-system/namespace.yaml

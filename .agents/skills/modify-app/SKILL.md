@@ -37,7 +37,7 @@ the live test and the landing, and when to wait for the user, are in
 
 ## Step 1: Locate what you are changing
 
-The app directory is `kube/clusters/artemis/apps/<namespace>/<app>/`. Two things often waste time
+The app directory is `kube/apps/<namespace>/<app>/`. Two things often waste time
 here. The commands below find both:
 
 ```bash
@@ -49,21 +49,21 @@ rg -n "^  (name|path):" kube -g '**/<namespace>/<app>/ks.yaml'
 rg --files kube -g '**/<namespace>/<app>/**' | sort
 ```
 
-A shared app has its `ks.yaml` in `kube/base/`, and a cluster can add its own next to its
+What both clusters share is in the app's `base/`, and each cluster folder holds its own
 differences. Use the Kustomization whose `path` holds the files you edit. For example,
 `flux-operator` deploys the operator, and `flux-operator-oidc` only its sign-in on Artemis.
 
 Each kind of change lives in one file:
 
-| Changing            | File                                                                      |
-| ------------------- | ------------------------------------------------------------------------- |
-| Image tag or digest | `app/helmrelease.yaml` → `controllers.<name>.containers.app.image`        |
-| Route / hostname    | `app/helmrelease.yaml` → inline under `route.app`, never a separate file  |
-| Resources, probes   | `app/helmrelease.yaml`                                                    |
-| PVC size            | `app/helmrelease.yaml` → the claim template `size`                        |
-| Adding a component  | `ks.yaml` → `components:` and the matching `postBuild.substitute` keys    |
-| Secret fields       | `app/helmrelease.yaml` → `externalSecrets.<id>`                           |
-| Chart version       | `app/helmrelease.yaml` → `spec.chart.spec.ref.tag` (bare version, no SHA) |
+| Changing            | File                                                                   |
+| ------------------- | ---------------------------------------------------------------------- |
+| Image tag or digest | `helmrelease.yaml` → `controllers.<name>.containers.app.image`         |
+| Route / hostname    | `helmrelease.yaml` → inline under `route.app`, never a separate file   |
+| Resources, probes   | `helmrelease.yaml`                                                     |
+| PVC size            | `helmrelease.yaml` → the claim template `size`                         |
+| Adding a component  | `ks.yaml` → `components:` and the matching `postBuild.substitute` keys |
+| Secret fields       | `helmrelease.yaml` → `externalSecrets.<id>`                            |
+| Chart version       | `helmrelease.yaml` → `spec.chart.spec.ref.tag` (bare version, no SHA)  |
 
 ## Step 2: Capture the live baseline first
 
@@ -130,7 +130,7 @@ If anything fails, read `.agents/skills/modules/common-issues.md`.
 The steps are the same. Change the paths and the commands. Read `.agents/instructions/frostlink.md`
 first. It wins where it differs from the shared conventions.
 
-- The app directory is `kube/clusters/frostlink/apps/<namespace>/<app>/`. Replace
+- The app directory is `kube/apps/<namespace>/<app>/`. Replace
   `kube/clusters/artemis/` with `kube/clusters/frostlink/` in every path above.
 - Run the tasks as `mise run //kube/clusters/frostlink:diff-ks`, `:render-ks` and `:test-ks`.
 - Read the live cluster with `kubectl ... --context frostlink`. Never use the MCP k8s tools. They
@@ -148,7 +148,7 @@ first. It wins where it differs from the shared conventions.
 - Never add `spec.patches` to the `ks.yaml` of an app. The root Kustomization sets `spec.patches`
   as a whole, so it overwrites the block of a child. `flate` still renders as though it worked,
   and every offline check passes. No validation catches this change. Put per-app kustomize
-  overrides in `app/kustomization.yaml` instead, except a HelmRelease field that the defaults set
+  overrides in the `kustomization.yaml` of the cluster folder instead, except a HelmRelease field that the defaults set
   (`references/flux-patterns.md` § Defaults). See `references/flux-patterns.md` § The root
   Kustomization overwrites every child's `spec.patches`.
 - Back up the data and get the user's go-ahead before you remove a component. During the

@@ -73,9 +73,9 @@ kubectl get clusterrepository garage -o yaml --context frostlink | grep -A10 sta
 ```
 
 The cadence differs per app on purpose. Most apps are hourly.
-`grep -rn KOPIUR_SCHEDULE kube/clusters/frostlink/apps` lists the overrides. Judge staleness
+`grep -rn KOPIUR_SCHEDULE kube/apps` lists the overrides. Judge staleness
 against the schedule of the app, not against one global expectation. `KopiurPolicyBackupStale` in
-`kube/base/observability/victoria/alert/vmrule.yaml` encodes the same thresholds
+`kube/apps/observability/victoria/base/alert/vmrule.yaml` encodes the same thresholds
 per policy.
 
 ## Step 5: The only check that proves the data comes back

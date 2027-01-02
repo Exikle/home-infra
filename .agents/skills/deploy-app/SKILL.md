@@ -1,6 +1,6 @@
 ---
 name: deploy-app
-description: Deploy a new app into the Flux cluster end to end — scaffold the ks.yaml and app/ manifests, wire the HelmRelease and its inline chart, routes, storage, and any ExternalSecret, then test-apply before committing. Use for "deploy X", "add app X", "set up X in namespace Y", "create a new app", or "onboard X to the cluster". Covers Artemis and Frostlink.
+description: Deploy a new app into the Flux cluster end to end — scaffold the ks.yaml and the manifests, wire the HelmRelease and its inline chart, routes, storage, and any ExternalSecret, then test-apply before committing. Use for "deploy X", "add app X", "set up X in namespace Y", "create a new app", or "onboard X to the cluster". Covers Artemis and Frostlink.
 ---
 
 # Skill: Deploy App
@@ -77,9 +77,9 @@ Before you write anything, read one or two existing apps in the same namespace t
 patterns:
 
 ```bash
-ls kube/clusters/<cluster>/apps/<namespace>/
-cat kube/clusters/<cluster>/apps/<namespace>/<existing-app>/ks.yaml
-cat kube/clusters/<cluster>/apps/<namespace>/<existing-app>/app/helmrelease.yaml
+ls -d kube/apps/<namespace>/*/<cluster>
+cat kube/apps/<namespace>/<existing-app>/ks.yaml
+find kube/apps/<namespace>/<existing-app> -name helmrelease.yaml -exec cat {} +
 ```
 
 ---
@@ -121,15 +121,13 @@ and follow it.
 
 Read `.agents/skills/modules/templates/directory.md` and create the layout.
 
-Every namespace lives once in `kube/base/<namespace>/namespace.yaml`, and both clusters get it,
-even a cluster that runs nothing there. If the namespace does not exist yet, create it in base
-first:
+Every namespace lives once in `kube/apps/<namespace>/namespace.yaml`, and both clusters get it,
+even a cluster that runs nothing there. If the namespace does not exist yet, create it first:
 
 ```
-kube/base/<namespace>/
-├── namespace.yaml
-└── kustomization.yaml        namespace: <namespace>, resources: ./namespace.yaml
-kube/base/kustomization.yaml  add - ./<namespace>
+kube/apps/<namespace>/namespace.yaml
+kube/base/<namespace>/kustomization.yaml  namespace: <namespace>, resources: ../../apps/<namespace>/namespace.yaml
+kube/base/kustomization.yaml              add - ./<namespace>
 ```
 
 Use `name: _` in `namespace.yaml`. Kustomize rewrites it from the `namespace:` field:
@@ -152,8 +150,8 @@ metadata:
 `privileged` is the default PodSecurity level for a new namespace (#3393). Do not pick a stricter
 level unless the user asks for it. The file is shared, so it must suit both clusters.
 
-The cluster menu `kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml` lists only the apps
-that this cluster runs, plus its components. It never lists `namespace.yaml`:
+The cluster list `kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml` names the apps that
+only this cluster runs, plus the components of the namespace. It never lists `namespace.yaml`:
 
 ```yaml
 ---
@@ -166,7 +164,7 @@ components:
     - ../../../../components/alerts
 
 resources:
-    - ./<app>/ks.yaml
+    - ../../../../apps/<namespace>/<app>/ks.yaml
 ```
 
 kopiur needs no namespace entry: movers read the repository secret through
@@ -184,8 +182,8 @@ For each file, read the matching template module and write the file:
 | File                     | Template module                                                               |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `ks.yaml`                | `.agents/skills/modules/templates/ks.md`                                      |
-| `app/kustomization.yaml` | `.agents/skills/modules/templates/kustomization.md`                           |
-| `app/helmrelease.yaml`   | `.agents/skills/modules/templates/helmrelease.md`                             |
+| `kustomization.yaml`     | `.agents/skills/modules/templates/kustomization.md`                           |
+| `helmrelease.yaml`       | `.agents/skills/modules/templates/helmrelease.md`                             |
 | inline `externalSecrets` | `.agents/skills/modules/templates/externalsecret.md` (only if secrets needed) |
 
 All YAML must follow `.agents/instructions/yaml-conventions.md`.
@@ -194,8 +192,10 @@ All YAML must follow `.agents/instructions/yaml-conventions.md`.
 
 ## Step 6: Add to Namespace Kustomization
 
-Add `- ./<app>/ks.yaml` to the resources in
-`kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml`, in alphabetical position.
+For an app that one cluster runs, add `- ../../../../apps/<namespace>/<app>/ks.yaml` to the resources
+in `kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml`. For an app that both clusters run,
+add `- ../../apps/<namespace>/<app>/ks.yaml` to `kube/base/<namespace>/kustomization.yaml` instead.
+Keep the list in alphabetical order.
 
 ---
 
@@ -204,7 +204,7 @@ Add `- ./<app>/ks.yaml` to the resources in
 1. Make sure that all expected files are present:
 
     ```bash
-    find kube/clusters/<cluster>/apps/<namespace>/<app> -type f | sort
+    find kube/apps/<namespace>/<app> -type f | sort
     ```
 
 2. Before you apply, make sure that the kustomization renders cleanly with flate:

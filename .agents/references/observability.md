@@ -76,8 +76,8 @@ To recover, do these steps:
 ## What the metrics stack actually is
 
 Metrics are VictoriaMetrics, put together piece by piece. Both clusters run the same stack. It
-is a shared app in `kube/base/observability/victoria/`, and each cluster keeps its differences in
-`kube/clusters/<cluster>/apps/observability/victoria/` (no `ks.yaml`). The VM operator watches
+is a shared app in `kube/apps/observability/victoria/base/`, and each cluster keeps its differences in
+`kube/apps/observability/victoria/` (no `ks.yaml`). The VM operator watches
 `ServiceMonitor`, `PodMonitor` and `PrometheusRule`. It copies each one into its own
 `VMServiceScrape`, `VMPodScrape` or `VMRule`. So both APIs are live, and a chart that ships
 either one works with no change.
@@ -90,8 +90,8 @@ either one works with no change.
 | `vm-single`   | `app/`: `victoria-metrics-single` chart, shared values only                                                                                                            | `app/values.yaml` (ConfigMap `vm-single-values`): retention, storage, resources, the Artemis route | StatefulSet `victoria-metrics-server` |
 | `vm-alert`    | `alert/`: the `VMAlert` CR plus the shared `cluster-baseline` `VMRule`                                                                                                 | `alert/vmrule.yaml`: the `artemis` or `frostlink` `VMRule`                                         | Deployment `vmalert-vmalert`          |
 
-Logs are not in `kube/base`. Artemis runs `victoria-logs`, `fluent-bit` and `talos-logs` as
-cluster-only apps in `kube/clusters/artemis/apps/observability/`. Frostlink runs only its own
+The clusters share no log app. Artemis runs `victoria-logs`, `fluent-bit` and `talos-logs` as
+apps in `kube/apps/observability/`. Frostlink runs only its own
 `fluent-bit`, which sends its pod logs to the Artemis store (§ Private write path from Frostlink).
 
 The pod logs of both clusters, the Talos logs of Artemis and the journal of hestia carry a `cluster`
@@ -169,7 +169,7 @@ revert, restarts both vmagent and VictoriaMetrics, do this on each cluster:
    `landing.md` § Step 5.
 
 The `kube-apiserver` scrape drops the histogram buckets that no rule, dashboard, badge or autoscaler
-reads (the `drop` regex in `kube/base/observability/victoria/agent/vmservicescrape.yaml`). Their
+reads (the `drop` regex in `kube/apps/observability/victoria/base/agent/vmservicescrape.yaml`). Their
 `_sum` and `_count` stay. If a new dashboard needs one of those buckets, take its name out of the
 regex first. `apiserver_request_duration_seconds_bucket` stays, because two dashboards use it.
 
@@ -188,7 +188,7 @@ VictoriaMetrics URL as `extra_filters`:
 
 Hestia is one machine, not a Kubernetes cluster, but its data carries `cluster="hestia"` so that you can
 pick it on its own. It has no `vmalert`, so the Artemis `vmalert` also reads `hestia`. The patch in
-`kube/clusters/artemis/apps/observability/victoria/alert/kustomization.yaml` sets that filter. Without
+`kube/apps/observability/victoria/artemis/alert/kustomization.yaml` sets that filter. Without
 it, most hestia alerts cannot fire, and `HestiaMetricsMissing` fires falsely. `kromgo` does not read
 hestia, because no Artemis badge uses its data.
 
@@ -251,7 +251,7 @@ through the towonel tunnel (edge port 15002).
 - The Frostlink store keeps the metrics that the Frostlink rules and badges read, a few whole
   families such as `kopiur_*`, and the alert state that `vmalert` writes. It drops the rest. The list
   is `inlineUrlRelabelConfig` in
-  `kube/clusters/frostlink/apps/observability/victoria/agent/kustomization.yaml`. Artemis still gets
+  `kube/apps/observability/victoria/frostlink/agent/kustomization.yaml`. Artemis still gets
   every metric, and keeps it for 14 days. A missing metric gives no error on the cluster: most alerts
   then never fire, and an `absent()` alert always fires. So the `render` workflow runs
   `scripts/check-frostlink-metrics.py`, which fails when a rule or badge reads a metric that is not on the
@@ -346,7 +346,7 @@ Without them, the cluster has no `container_*` metrics at all. It has no
 `container_memory_working_set_bytes` and no `container_cpu_usage_seconds_total`. So it has no way
 to compute a p95 for any workload. This fault is easy to bring back.
 
-`kube/base/observability/victoria/agent/vmnodescrape.yaml` supplies them, on both clusters. It holds three `VMNodeScrape` objects,
+`kube/apps/observability/victoria/base/agent/vmnodescrape.yaml` supplies them, on both clusters. It holds three `VMNodeScrape` objects,
 `kubelet`, `kubelet-cadvisor` and `kubelet-resource`, for `/metrics`, `/metrics/cadvisor` and
 `/metrics/resource`. The spec follows the `kubelet` block of the `values.yaml` of the upstream
 chart. When the spec needs an update, look there.
@@ -402,7 +402,7 @@ curl -s 'localhost:18428/api/v1/query?query=sum(vm_cache_entries{type="storage/h
 `observability/prometheus-adapter` backs the `v1beta1.external.metrics.k8s.io` APIService. It is
 the only provider of it. Every `components/zeroscaler` HPA scales on an `External` metric. For the
 current set, which spans more than one namespace, run
-`grep -rln 'components/zeroscaler' kube/clusters/artemis/apps/`.
+`grep -rln 'components/zeroscaler' kube/apps/`.
 
 ```text
 probe_success{job="blackbox-tcp"}  →  target value 1  →  minReplicas 0 / maxReplicas 1
@@ -457,8 +457,8 @@ These facts apply to Artemis and Frostlink:
 
 - `VMAlert.selectAllByDefault: true` evaluates every `VMRule`. This includes the ones that
   vm-operator converts from chart-shipped `PrometheusRule`s (kopiur on both clusters, towonel on
-  Frostlink). The shared `kube/base/observability/victoria/alert/vmalert.yaml` sets it.
-- kube-state-metrics runs with `honorLabels: true` (`kube/base/observability/kube-state-metrics/`).
+  Frostlink). The shared `kube/apps/observability/victoria/base/alert/vmalert.yaml` sets it.
+- kube-state-metrics runs with `honorLabels: true` (`kube/apps/observability/kube-state-metrics/`).
   Without it, the target labels of the scrape (`namespace=observability`,
   `pod=kube-state-metrics-*`) overwrite the `namespace` and `pod` labels on every `kube_*` metric.
   Then alerts name the exporter, not the broken workload. `KubePodCrashLooping` once pointed at
@@ -500,7 +500,7 @@ path serves a gallery page that prints a Markdown snippet for each badge. Open i
 an id.
 
 To list the ids, run
-`grep -n 'id:' kube/clusters/artemis/apps/observability/kromgo/app/resources/config.yaml`.
+`grep -n 'id:' kube/apps/observability/kromgo/artemis/resources/config.yaml`.
 
 | Wrong (and what older docs said) | Right                |
 | -------------------------------- | -------------------- |
@@ -602,7 +602,7 @@ come from vendored rule sets.
 
 ## chaski Notification Templates
 
-`kube/base/observability/chaski/app/helmrelease.yaml` renders every Pushover
+`kube/apps/observability/chaski/base/helmrelease.yaml` renders every Pushover
 notification. Four payload shapes share the `critical`, `warning` and `info` routes. `route-title`,
 `route-message` and `route-url` send each shape to its templates in this order. TrueNAS has its own
 route (see TrueNAS alerts below):

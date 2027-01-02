@@ -18,8 +18,8 @@ runner.
 | The jobs themselves                 | `nightport/forgejo-workflows`, `.forgejo/workflows/*.yaml` (reusable)   |
 | The callers (triggers, concurrency) | each repo's `.forgejo/workflows/`, pinned to a forgejo-workflows commit |
 | The job image                       | `ci-toolbox` in `nightport/containers` (`apps/ci-toolbox/`)             |
-| The runner, its labels and podspecs | `kube/clusters/artemis/apps/forgejo/forgejo-runner/app/resources/`      |
-| The remote image builder            | `kube/clusters/artemis/apps/forgejo/buildkit/`                          |
+| The runner, its labels and podspecs | `kube/apps/forgejo/forgejo-runner/artemis/resources/`                   |
+| The remote image builder            | `kube/apps/forgejo/buildkit/`                                           |
 
 A change to a shared workflow reaches a repo only when the pin of that repo moves. A pin is a
 commit sha. Renovate moves pins through the `forgejo-workflows` manager in `nightport/renovate-config`.
@@ -91,7 +91,7 @@ The plugin has these behaviours, which the chart does not make clear:
   `@actions/cache` picks v1 on its own off github.com.
 - The memory limit of the plugin sidecar is raised to 512Mi. Upstream reports that the 128Mi of the
   chart runs out of memory at capacity 3. This runner runs at a higher capacity. To read it, run
-  `grep capacity: kube/clusters/artemis/apps/forgejo/forgejo-runner/app/resources/runner.yaml`.
+  `grep capacity: kube/apps/forgejo/forgejo-runner/artemis/resources/runner.yaml`.
 
 ---
 
@@ -124,8 +124,8 @@ workflow, which is one job with one step. It runs on the `runner-label` that the
 
 1. It shallow-clones the commit. The `path` input names the folder that becomes the artifact
    root, and `ignore-paths` names what to leave out. This repo passes `path: .` and an ignore
-   list per cluster. So each artifact holds `kube/base/`, `kube/components/` and the Flux folders
-   of one cluster. It does not hold the other cluster, `talos/` or `bootstrap/`.
+   list per cluster. So each artifact holds `kube/apps/`, `kube/base/`, `kube/components/` and the
+   Flux folders of one cluster. It does not hold the other cluster or its app folders, `talos/` or `bootstrap/`.
 2. In the background, it releases to the Forgejo mirror (`oci://git.dcunha.io/exikle/<cluster>`).
 3. In the foreground, it releases to the standalone registry of the cluster
    (`registry.dcunha.io` for Artemis, `registry.frostlink.dev` for Frostlink). Then it sends a
@@ -155,8 +155,8 @@ costs time).
 
 `.forgejo/workflows/render.yaml` runs in three cases:
 
-- On each push to `main` that changes a folder Flux reads: `kube/base/`, `kube/components/`, or a
-  cluster's `apps/`, `components/` or `flux/`.
+- On each push to `main` that changes a folder Flux reads: `kube/apps/`, `kube/base/`,
+  `kube/components/`, or a cluster's `apps/` or `flux/`.
 - On each pull request, whatever it changes.
 - By hand (`workflow_dispatch`).
 
@@ -164,11 +164,12 @@ It is one job, `Result`, on purpose. Each extra job is a pod and a `needs:` hop 
 The old chain of `changes`, one render job per cluster, and `Result` spent about 20s of an 80s run
 on that.
 
-1. The first step picks the clusters. A change under `kube/base/` or `kube/components/` reaches
-   both. So does a change to `.mise/config.toml`: its mise-config pin sets the flate version, and a
+1. The first step picks the clusters. A change under `kube/base/` or `kube/components/`, or
+   to the `base/` or `ks.yaml` of an app, reaches both. So does a change to `.mise/config.toml`: its mise-config pin sets the flate version, and a
    new flate must render both clusters before it merges. `render.yaml` itself, which pins
    flux-schema, and `scripts/check-schema-report.py` also reach both. A change under
-   `kube/clusters/<cluster>/apps/`, `components/` or `flux/` reaches only that one. A manual run, a
+   `kube/clusters/<cluster>/apps/` or `flux/`, or in an app's `<cluster>/` folder, reaches only that
+   one. A manual run, a
    push with no previous commit, or a file list it cannot read renders both. For a pull request, it reads the
    file list of the PR from the API. The `pull_request.base.sha` of the event is `main` at the time
    that the PR opened, not the merge base, so a diff against it would also hold everything that
@@ -226,7 +227,7 @@ flate resolves every `spec.path` from the repo root, and from 0.8.1 it runs the 
 ArtifactGenerator offline, so this view equals what Flux gets. The render still applies the
 per-cluster `valuesFrom` ConfigMaps (`app-structure.md` § Per-cluster values). A full render, not
 flate's `--base` changed-only mode, is deliberate: `--base` skips the root layer, so a change under
-`kube/base/` or `kube/components/` would not be checked everywhere.
+`kube/base/`, `kube/components/` or an app's `base/` would not be checked everywhere.
 
 Branch protection on `main` requires `Render Clusters / Result (pull_request)` beside
 `Kritika / Review`. Forgejo counts a skipped required check as passed, but a check that never
@@ -336,7 +337,7 @@ and from Renovate. If the repo starts to take pull requests from other people, l
 
 ### Two boundaries, not one
 
-Two things guard port 1234: mTLS, and the NetworkPolicy inline in `buildkit/app/helmrelease.yaml`
+Two things guard port 1234: mTLS, and the NetworkPolicy inline in `buildkit/artemis/helmrelease.yaml`
 (`networkpolicies:`). Keep both. Neither one replaces the other.
 
 - mTLS: `--tlscacert` makes a client certificate mandatory. `internal-ca-issuer` issues both certs.

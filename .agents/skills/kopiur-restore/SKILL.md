@@ -78,8 +78,8 @@ Restore into a _separate_ PVC and copy out what you need.
   `runAsGroup`, and `spec.mover.podSecurityContext.fsGroup`, on the Restore. The component
   defaults are in `kopiur.md` (the Mover uid/gid row).
 - Flux Kustomizations live in the target namespace of the app. Look up the real name:
-  `grep -n "^  name:" kube/clusters/artemis/apps/<ns>/<app>/ks.yaml`. For a shared app, use
-  `kube/base/<ns>/<app>/ks.yaml`.
+  `grep -n "^  name:" kube/apps/<ns>/<app>/ks.yaml`. For a shared app, use
+  `kube/apps/<ns>/<app>/ks.yaml`.
 - Edit in a worktree. Work in a T3 worktree thread (`AGENTS.md` rule 7).
 
 ## Credentials: read this before you write a Restore
@@ -130,7 +130,7 @@ claim or the running app.
 ### 1. Stage the objects locally
 
 1. Create `recovery/` beside the `ks.yaml` of the app, in
-   `kube/clusters/artemis/apps/<ns>/<app>/`. A shared app has its `ks.yaml` there too.
+   `kube/apps/<ns>/<app>/`. A shared app has its `ks.yaml` there too.
 2. Put the two objects below in `recovery/recovery.yaml`.
 3. Add a `kustomization.yaml` in `recovery/` that lists `recovery.yaml`.
 

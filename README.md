@@ -55,18 +55,18 @@ applies a flake from Git) runs on the host and pulls that flake from `main`.
 
 ```sh
 📁 kube                    # Everything Flux deploys
-├── 📁 base                # Apps both clusters run, one copy each
-├── 📁 components          # Kustomize components both clusters use
+├── 📁 apps                # One folder per app: base (shared) plus a folder per cluster that runs it
+├── 📁 base                # Lists of the apps both clusters run
+├── 📁 components          # Kustomize components
 └── 📁 clusters
     ├── 📁 artemis
-    │   ├── 📁 apps        # Flux-managed applications, one directory per namespace
-    │   ├── 📁 components  # Kustomize components only Artemis uses
+    │   ├── 📁 apps        # Lists of the apps only Artemis runs, one folder per namespace
     │   ├── 📁 flux        # Where Flux starts: it lists apps
     │   ├── 📁 talos
     │   │   ├── 📁 nodes       # Per-node machine config as Jinja2 templates
     │   │   └── 📁 schematics  # Image schematics: extensions and kernel args per node type
     │   └── 📁 bootstrap   # Rebuild the cluster from nothing (helmfile and seed resources)
-    └── 📁 frostlink       # Same folders: apps, components, flux, talos (one node), bootstrap
+    └── 📁 frostlink       # Same folders: apps, flux, talos (one node), bootstrap
 
 📁 ansible                 # Host config for what is not in Kubernetes (see ansible/README.md)
 📁 nix                     # NixOS flake for hosts outside Kubernetes (see nix/README.md)
@@ -74,8 +74,8 @@ applies a flake from Git) runs on the host and pulls that flake from `main`.
 ```
 
 CI builds one Flux artifact per cluster from the repo root. So Flux on a cluster sees only
-`kube/base/`, `kube/components/` and the `apps/`, `components/` and `flux/` of its own cluster. Hestia
-pulls `nix/` itself through comin. You run `talos/`, `ansible/` and `terraform/` by hand through
+`kube/apps/`, `kube/base/`, `kube/components/` and the `apps/` and `flux/` of its own cluster, without
+the app folders of the other cluster. Hestia pulls `nix/` itself through comin. You run `talos/`, `ansible/` and `terraform/` by hand through
 mise tasks.
 
 ---

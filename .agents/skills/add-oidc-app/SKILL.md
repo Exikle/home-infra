@@ -15,7 +15,7 @@ Edit in a worktree. Work in a T3 worktree thread (`AGENTS.md` rule 7). Read
 
 ## How it works
 
-1. The app adds the component `kube/clusters/artemis/components/oidc/app` to its Flux Kustomization.
+1. The app adds the component `kube/components/oidc/app` to its Flux Kustomization.
    The component renders one `ResourceSetInputProvider` from the `OIDC_*` values of the Kustomization.
 2. The namespace lists the component `components/oidc/clients` in its `kustomization.yaml`. It makes
    a `ResourceSet` named `oidc-clients`. The `ResourceSet` reads every input provider in the
@@ -24,15 +24,16 @@ Edit in a worktree. Work in a T3 worktree thread (`AGENTS.md` rule 7). Read
    the gateway, it also renders an Envoy `SecurityPolicy`.
 4. The operator writes the client credentials to a Secret in the namespace of the app.
 
-Read `kube/clusters/artemis/components/oidc/app/inputprovider.yaml` for every variable and its
-default. Read `kube/clusters/artemis/components/oidc/clients/resourceset.yaml` for what it renders.
+Read `kube/components/oidc/app/inputprovider.yaml` for every variable and its
+default. Read `kube/components/oidc/clients/resourceset.yaml` for what it renders.
 The namespace must list `components/oidc/clients` already. To see which namespaces do, run
-`grep -rn 'components/oidc/clients' kube/clusters/artemis/apps --include=kustomization.yaml`. If your
-namespace is missing, add `- ../../components/oidc/clients` to its `kustomization.yaml`.
+`grep -rn 'components/oidc/clients' kube/clusters/artemis/apps`. If your
+namespace is missing, add `- ../../../../components/oidc/clients` to the `components` of
+`kube/clusters/artemis/apps/<namespace>/kustomization.yaml`.
 
 ## Groups
 
-Three groups exist. They are defined in git in `kube/clusters/artemis/apps/security/zitadel/groups/`.
+Three groups exist. They are defined in git in `kube/apps/security/zitadel/artemis/groups/`.
 
 | Group name in `OIDC_GROUPS` | Role name in the token | Access level                   |
 | --------------------------- | ---------------------- | ------------------------------ |
@@ -82,10 +83,10 @@ Rules for the list values:
 
 Examples to copy:
 
-- Native OIDC: `kube/clusters/artemis/apps/default/komga/ks.yaml`.
-- Gateway: `kube/clusters/artemis/apps/media/bazarr/ks.yaml`.
-- Two callbacks and a custom logout: `kube/clusters/artemis/apps/media/immich/ks.yaml`.
-- Custom host and name: `kube/clusters/artemis/apps/kube-system/renovate-operator/ks.yaml`.
+- Native OIDC: `kube/apps/default/komga/ks.yaml`.
+- Gateway: `kube/apps/media/bazarr/ks.yaml`.
+- Two callbacks and a custom logout: `kube/apps/media/immich/ks.yaml`.
+- Custom host and name: `kube/apps/kube-system/renovate-operator/ks.yaml`.
 
 You do not need `dependsOn` for the client. The pods wait for the Secret on their own. Use
 `dependsOn` only for CRDs.
@@ -112,7 +113,7 @@ env:
                 key: client_id
 ```
 
-`kube/clusters/artemis/apps/default/komga/app/helmrelease.yaml` is the reference. For an app with
+`kube/apps/default/komga/artemis/helmrelease.yaml` is the reference. For an app with
 `envFrom`, a `secretRef` to the Secret works when the app accepts the key names as they are.
 
 The Zitadel issuer, the discovery URL and the token endpoints come from

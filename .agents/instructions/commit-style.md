@@ -105,7 +105,8 @@ Stop and ask only when:
 The sequence is the same with the Frostlink tasks. Name the target as `frostlink:<ns>/<ks>` in
 `land`, and use `--context frostlink`.
 
-- A change under `kube/base/` or `kube/components/` reaches both clusters. Run `test-ks` on both,
+- A change to an app's `base/` or `ks.yaml`, or under `kube/base/` or `kube/components/`, reaches
+  both clusters. Run `test-ks` on both,
   check each one, and give `land` a target for each cluster.
 - Frostlink is one node. A change that restarts a core pod (Cilium, CoreDNS, the Envoy front
   door) is an outage of every public site. Say so in the commit, and test it with the user

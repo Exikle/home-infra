@@ -14,10 +14,9 @@ facts matter most for a review:
 
 - Frostlink is one node. A restart of a core pod there (Cilium, CoreDNS, the Envoy gateway, CNPG)
   is an outage of every public site.
-- A change under `kube/base/` reaches both clusters in one merge. Say so in the summary, and judge
-  it against each cluster.
-- A change under `kube/components/` or `kube/clusters/<cluster>/components/` reaches every app
-  that lists the component.
+- A change to an app's `base/` or `ks.yaml`, or under `kube/base/`, reaches both clusters in one
+  merge. Say so in the summary, and judge it against each cluster.
+- A change under `kube/components/` reaches every app that lists the component.
 
 Use the sections that fit the pull request: a Renovate update (a `renovate/` branch), a change
 under `kube/`, a change under `terraform/`, and what a check proves, for every review.
@@ -129,7 +128,8 @@ flate build hr <name> -n <namespace> --path /tmp/render-artemis --no-progress
 flate build hr <name> -n <namespace> --path /tmp/render-frostlink --no-progress
 ```
 
-For a change under `kube/base/` or `kube/components/`, render it on both clusters.
+For a change to an app's `base/` or `ks.yaml`, or under `kube/base/` or `kube/components/`, render it on
+both clusters.
 
 - A failure that the change causes is a finding on the changed line: a value that the chart schema
   rejects, or a template that errors on the values of this repo.

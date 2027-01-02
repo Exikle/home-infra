@@ -5,9 +5,9 @@ kind: Kustomization
 namespace: kube-system
 
 resources:
-  - ./namespace.yaml
-  - ./etcd-defrag/ks.yaml
-  - ./k8tz/ks.yaml
-  - ./ksgate/ks.yaml
-  - ./metrics-server/ks.yaml
-  - ./reloader/ks.yaml
+  - ../../apps/kube-system/namespace.yaml
+  - ../../apps/kube-system/etcd-defrag/ks.yaml
+  - ../../apps/kube-system/k8tz/ks.yaml
+  - ../../apps/kube-system/ksgate/ks.yaml
+  - ../../apps/kube-system/metrics-server/ks.yaml
+  - ../../apps/kube-system/reloader/ks.yaml

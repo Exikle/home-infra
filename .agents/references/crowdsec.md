@@ -14,22 +14,22 @@ It does three jobs:
   Clients without JavaScript (curl, apps, federation) also get the challenge page, unless a rule
   exempts them. CrowdSec calls this bot detection, and it marks the feature alpha. Before a
   CrowdSec bump, read the release notes for the new tag. To see the running tag, run
-  `grep tag: kube/clusters/frostlink/apps/security/crowdsec/app/helmrelease.yaml`.
+  `grep tag: kube/apps/security/crowdsec/frostlink/helmrelease.yaml`.
 - Scrape block. One in-band rule, `frostlink/forgejo-anon-label-scrape`, blocks Forgejo issue,
   pull and milestone lists that filter on two or more labels. It lives in `appsec.rules` in
-  `app/helmrelease.yaml`, and the `frostlink/appsec-bot-challenge` config loads it.
+  `frostlink/helmrelease.yaml`, and the `frostlink/appsec-bot-challenge` config loads it.
 
 ## Parts
 
 | Piece             | Where                                                  | Job                                                                 |
 | ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------- |
 | LAPI and AppSec   | `security/crowdsec`, from `apps/security/crowdsec/app` | LAPI holds the decisions and the bouncer key. AppSec scores clients |
-| Exemption overlay | `appsec.configs` in `app/helmrelease.yaml`             | The hosts, headers and paths that are never challenged              |
+| Exemption overlay | `appsec.configs` in `frostlink/helmrelease.yaml`       | The hosts, headers and paths that are never challenged              |
 | WASM filter       | `components/envoy/crowdsec/envoyextensionpolicy.yaml`  | Runs on the `https` listener of `external-gateway`, every route     |
 | Clusters and key  | `components/envoy/crowdsec/kustomization.yaml`         | Patches `EnvoyProxy/envoy` so Envoy can reach LAPI and AppSec       |
 | Key               | 1Password item `crowdsec`, field `BOUNCER_KEY_ENVOY`   | `ExternalSecret/crowdsec-wasm` in `network`, from the component     |
 
-The filter is `aarnaud/crowdsec-wasm-bouncer`. `envoy-gateway/app/kustomization.yaml` pulls in the
+The filter is `aarnaud/crowdsec-wasm-bouncer`. `envoy-gateway/artemis/kustomization.yaml` pulls in the
 component. The filter does not cover two listeners. The `http` listener only sends redirects. The
 `headscale` TLS-passthrough listener is never decrypted.
 
@@ -37,7 +37,7 @@ component. The filter does not cover two listeners. The `http` listener only sen
 
 The overlay holds our exemptions. Each rule carries a label in `ExemptFromChallenge("<label>")`.
 To list every rule and its hosts, run
-`grep -n ExemptFromChallenge kube/clusters/frostlink/apps/security/crowdsec/app/helmrelease.yaml`.
+`grep -n ExemptFromChallenge kube/apps/security/crowdsec/frostlink/helmrelease.yaml`.
 The vendored `crowdsecurity/appsec-bot-challenge-exclude-*` configs in `appsec_configs` add more
 exemptions (for example search engines, feeds and monitoring). Read both there, not here.
 
@@ -69,7 +69,7 @@ challenged or blocked, every home backhaul fails when those credentials expire.
   `appsec-bot-challenge-warn-experimental`. `appsec-default` needs out-of-band rules that are not
   installed. Either one stops the AppSec pod with `no appsec-rules found`.
 - The init container of the AppSec pod has a 50Mi memory limit in the chart. It hits the limit
-  and spins forever. A `postRenderers` patch in `app/helmrelease.yaml` raises the limit to 256Mi.
+  and spins forever. A `postRenderers` patch in `frostlink/helmrelease.yaml` raises the limit to 256Mi.
 - The image is pinned by tag and digest in `url`, so Renovate updates both. The digest is the amd64
   manifest, not the image index. The policy has no `sha256` field, because Envoy Gateway reads the
   digest from `url`.

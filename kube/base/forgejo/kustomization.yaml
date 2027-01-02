@@ -5,4 +5,4 @@ kind: Kustomization
 namespace: forgejo
 
 resources:
-  - ./namespace.yaml
+  - ../../apps/forgejo/namespace.yaml

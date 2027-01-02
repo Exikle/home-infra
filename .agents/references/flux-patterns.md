@@ -135,7 +135,7 @@ Never delete the Helm release Secrets by hand. `reset-hr` is the only route.
   `dependsOn`. One exception is deliberate: Frostlink `flux-instance` depends on `apoci` and
   `envoy-gateway`, so that a rebuild does not switch to `registry.frostlink.dev` before that
   registry serves (`oci-rebuild.md`).
-- `interval: 1h` is the standard in `ks.yaml`. `grep -h 'interval:' kube/clusters/artemis/apps/*/*/ks.yaml | sort | uniq -c`
+- `interval: 1h` is the standard in `ks.yaml`. `grep -rh 'interval:' --include=ks.yaml kube/apps | sort | uniq -c`
   shows the exceptions.
 - The child-defaults patch injects `retryInterval: 1m` and wins over a value in the child
   (§ Defaults). Do not set `retryInterval` in a `ks.yaml`.
@@ -169,9 +169,9 @@ reconciliation fails with a silent "not found". A Kustomization that reads the `
 OCIRepository (the root, and the Kustomizations that a component or a ResourceSet generates) must
 set `sourceRef.namespace: flux-system` for the same reason.
 
-| Field            | Correct            | Wrong                                                                                                                                          |
-| ---------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sourceRef.kind` | `ExternalArtifact` | `GitRepository`, or `OCIRepository` in an app `ks.yaml`. `grep -L 'kind: ExternalArtifact' kube/clusters/*/apps/*/*/ks.yaml` must list nothing |
+| Field            | Correct            | Wrong                                                                                                                                      |
+| ---------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sourceRef.kind` | `ExternalArtifact` | `GitRepository`, or `OCIRepository` in an app `ks.yaml`. `grep -rL 'kind: ExternalArtifact' --include=ks.yaml kube/apps` must list nothing |
 
 The only live `kind: GitRepository` in the repo is
 `kube/components/alerts/alertmanager/alert.yaml`. There it is a notification `eventSource`
@@ -193,7 +193,7 @@ mise run //kube/clusters/artemis:sync-flux ks <name>
 
 ## The root Kustomization overwrites every child's `spec.patches`
 
-The FluxInstance (`kube/base/flux-system/flux-instance/app/helmrelease.yaml`, shared by both
+The FluxInstance (`kube/apps/flux-system/flux-instance/base/helmrelease.yaml`, shared by both
 clusters) patches the root `flux-system` Kustomization. The root syncs
 `./kube/clusters/<cluster>/flux`, which lists `../apps`. The patch is a `patches:` block that targets
 `kustomize.toolkit.fluxcd.io/Kustomization` with `metadata.name: _`. That target matches every
@@ -206,7 +206,7 @@ app, the root silently replaces it. There is no error and no warning. A plain `f
 misses the generated root. The `render-ks` task recreates that parent from the worktree's
 FluxInstance patch, so `diff-ks` and `test-ks` render the same defaults as Flux.
 
-Put per-app kustomize overrides in the `app/kustomization.yaml` of the app. The kustomize build of
+Put per-app kustomize overrides in the `kustomization.yaml` of the app's cluster folder. The kustomize build of
 the child evaluates `patches:` there, and the parent does not touch it. The one exception is a
 HelmRelease field that the defaults set (§ Defaults). Do not add `spec.patches` to a `ks.yaml`.
 
@@ -244,7 +244,7 @@ the other's Kustomizations (`app-structure.md` § Shared apps):
 
 - `kube/components/flux-defaults/kustomization.yaml` patches the Kustomizations that `base`
   applies.
-- the root patch in `kube/base/flux-system/flux-instance/app/helmrelease.yaml` patches every
+- the root patch in `kube/apps/flux-system/flux-instance/base/helmrelease.yaml` patches every
   other Kustomization (those without the label `home-infra/flux-defaults: from-component`).
 
 The hk step `flux-defaults` (`scripts/check-flux-defaults.py`) fails when the two bodies or
@@ -294,7 +294,7 @@ so drift detection leaves them alone. To list who else owns fields on Helm objec
 Precedence: the defaults patch is a strategic merge applied by kustomize-controller after it
 builds the child. A field set in both the patch and an app's HelmRelease ends up with the patch
 value. A field only the app sets survives. So an app cannot override a default from its
-`helmrelease.yaml`, or from a patch in its `app/kustomization.yaml`, because that patch is part of
+`helmrelease.yaml`, or from a patch in its `kustomization.yaml`, because that patch is part of
 the build. Only fields the patch does not touch are real per-app settings. The ones in use today:
 
 - `miroir` `upgrade.timeout: 20m` and `rollback.timeout: 20m`: the agent DaemonSet rolls one pod
@@ -360,13 +360,13 @@ This section lists only the differences.
   again and reverts what you landed. To make sure that the artifact carries your commit, use the
   command in `.agents/instructions/commit-style.md` § Frostlink. That file wins. The same rule
   holds during a rebuild (`oci-rebuild.md`).
-- `prune: false` is set on a few Kustomizations (`grep -rln 'prune: false' kube/clusters/frostlink`).
+- `prune: false` is set on a few Kustomizations (`grep -rln 'prune: false' --include=ks.yaml kube/apps`).
   During the `kube/` move, no other Kustomization prunes either (§ Defaults). Some infrastructure `ks.yaml` files use `interval: 30m`
-  (`grep -rh 'interval:' kube/clusters/frostlink/apps/*/*/ks.yaml | sort | uniq -c`).
+  (`grep -rh 'interval:' --include=ks.yaml kube/apps | sort | uniq -c`).
   A few children override the injected `retryInterval: 1m` on purpose.
 - Root patch. Frostlink uses the same FluxInstance as Artemis,
-  `kube/base/flux-system/flux-instance/app/helmrelease.yaml`. Only the sync URL and path come
-  from `kube/clusters/frostlink/apps/flux-system/flux-instance/app/values.yaml`. The
+  `kube/apps/flux-system/flux-instance/base/helmrelease.yaml`. Only the sync URL and path come
+  from `kube/apps/flux-system/flux-instance/frostlink/values.yaml`. The
   `spec.patches` rule above applies unchanged.
 - kopiur `wait: true` stall. On Frostlink, `fediverse/apoci`, `fediverse/gotosocial` and
   `matrix/continuwuity` dropped `wait: true` and gate on the HelmRelease. `Restore` can stall the

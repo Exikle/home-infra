@@ -1,6 +1,9 @@
-{{- $cluster := printf "../../apps/%s/%s/app" .Release.Namespace .Release.Name -}}
-{{- $base := printf "../../../../base/%s/%s/app" .Release.Namespace .Release.Name -}}
-{{- $dir := ternary $cluster $base (isFile (printf "%s/helmrelease.yaml" $cluster)) -}}
-{{- $spec := (fromYaml (readFile (printf "%s/helmrelease.yaml" $dir))).spec.chart.spec -}}
+{{- $app := printf "../../../../apps/%s/%s" .Release.Namespace .Release.Name -}}
+{{- $file := "" -}}
+{{- range list "base/app" "base" "frostlink/app" "frostlink" -}}
+{{- $try := printf "%s/%s/helmrelease.yaml" $app . -}}
+{{- if isFile $try }}{{- $file = $try -}}{{- end -}}
+{{- end -}}
+{{- $spec := (fromYaml (readFile $file)).spec.chart.spec -}}
 chart: {{ $spec.url }}
 version: {{ $spec.ref.tag | quote }}

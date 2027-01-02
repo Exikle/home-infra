@@ -4,7 +4,7 @@ run = '''
 manager="${BOOTSTRAP_FIELD_MANAGER:?set BOOTSTRAP_FIELD_MANAGER in the bootstrap mise.toml}"
 apply() { kubectl --context "$KUBE_CONTEXT" apply --server-side --field-manager "$manager" --force-conflicts -f -; }
 mise run //:log info "Applying namespaces..." stage "$MISE_TASK_NAME"
-if ! kustomize build ../../../base | yq ea -e 'select(.kind == "Namespace")' | apply; then
+if ! kustomize build --load-restrictor=LoadRestrictionsNone ../../../base | yq ea -e 'select(.kind == "Namespace")' | apply; then
     mise run //:log fatal "Failed to apply namespaces" stage "$MISE_TASK_NAME"
 fi
 mise run //:log info "Applying bootstrap resources..." stage "$MISE_TASK_NAME"

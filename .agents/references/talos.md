@@ -12,7 +12,7 @@ together. Read them. Do not trust a doc:
 ```bash
 kubectl get nodes -o wide                      # live Talos + kubelet version
 grep -n installer kube/clusters/artemis/talos/cluster.yaml.j2        # installer image in git
-grep -rn version kube/clusters/artemis/apps/tuppr-system/tuppr/upgrades/   # both tuppr CRs
+grep -rn version kube/apps/tuppr-system/tuppr/artemis/upgrades/   # both tuppr CRs
 grep -n '^talos' .mise/config.toml             # talosctl pin
 ```
 
@@ -317,7 +317,7 @@ How the opt-in works, for reference only:
 - A pod opts in with `runtimeClassName: kata-qemu`. Each such pod runs in its own lightweight VM,
   so it needs `/dev/kvm`. The Proxmox workers expose it through nested virtualization.
 - The extension registers the `kata-qemu` containerd runtime handler on every node itself.
-- `kube/clusters/artemis/apps/kube-system/kata-containers/` only declares the RuntimeClass and its
+- `kube/apps/kube-system/kata-containers/` only declares the RuntimeClass and its
   `overhead.podFixed`.
 
 ## `kube-system/bootstrap-token-*` is Talos-managed — do not delete it
@@ -344,11 +344,11 @@ No RBAC is not evidence that a bootstrap token is unused.
 
 `tuppr` runs in the `tuppr-system` namespace. It owns both Talos and Kubernetes upgrades.
 Upgrades are declarative. Edit the version in
-`kube/clusters/artemis/apps/tuppr-system/tuppr/upgrades/talosupgrade.yaml` (or
+`kube/apps/tuppr-system/tuppr/artemis/upgrades/talosupgrade.yaml` (or
 `kubernetesupgrade.yaml`) and merge. tuppr then rolls the cluster. Do not upgrade a node by hand
 while tuppr is healthy.
 
-Configuration (`kube/clusters/artemis/apps/tuppr-system/tuppr/upgrades/`):
+Configuration (`kube/apps/tuppr-system/tuppr/artemis/upgrades/`):
 
 | Setting                     | Value                                                                          | Why                                                                                                                    |
 | --------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |

@@ -31,7 +31,7 @@ for c in artemis frostlink; do
     mapfile -t folders <<< "$folders"
     check "kube/clusters/$c/apps" "${folders[@]/#/./}"
     check "kube/clusters/$c/flux" ../apps
-    file=kube/clusters/$c/apps/flux-system/flux-instance/app/values.yaml
+    file=kube/apps/flux-system/flux-instance/$c/values.yaml
     start=$(git show "$tree:$file" | yq .instance.sync.path) || start=
     [[ "$start" == "kube/clusters/$c/flux" ]] || error "$file: sync.path must be kube/clusters/$c/flux"
 done

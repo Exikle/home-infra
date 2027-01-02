@@ -7,7 +7,6 @@ namespace: fediverse
 components:
   - ../../../../components/alerts
   - ../../../../components/postgres/roles
-
 resources:
-  - ./gotosocial/ks.yaml
-  - ./phanpy/ks.yaml
+  - ../../../../apps/fediverse/gotosocial/ks.yaml
+  - ../../../../apps/fediverse/phanpy/ks.yaml

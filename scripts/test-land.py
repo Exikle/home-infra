@@ -337,11 +337,13 @@ class LandSignatureTests(unittest.TestCase):
 
 class LandMovedMainTests(unittest.TestCase):
     KS = {
-        "kube/clusters/artemis/apps/media/own/ks.yaml": {"own": "./kube/clusters/artemis/apps/media/own/app"},
+        "kube/apps/media/own/ks.yaml": {"own": "./kube/apps/media/own/artemis"},
         "kube/clusters/artemis/apps/flux-system/base/ks.yaml": {"base": "./kube/base"},
-        "kube/base/media/shared/ks.yaml": {"shared": "./kube/clusters/${CLUSTER}/apps/media/shared/app",
-                                           "second": "./kube/clusters/${CLUSTER}/apps/media/shared/second"},
-        "kube/base/cert-manager/issuers/ks.yaml": {"issuers": "./kube/base/cert-manager/issuers/app"},
+        "kube/apps/media/shared/ks.yaml": {"shared": "./kube/apps/media/shared/${CLUSTER}/app",
+                                           "second": "./kube/apps/media/shared/${CLUSTER}/second"},
+        "kube/apps/media/split/artemis/ks.yaml": {"split": "./kube/apps/media/split/artemis"},
+        "kube/apps/media/split/frostlink/ks.yaml": {"split": "./kube/apps/media/split/frostlink"},
+        "kube/apps/cert-manager/issuers/ks.yaml": {"issuers": "./kube/apps/cert-manager/issuers/${CLUSTER}"},
     }
 
     def land(self, target, moved, *, force="", moved_from=None, branch_moves=None):
@@ -360,18 +362,18 @@ class LandMovedMainTests(unittest.TestCase):
                 run("git", "commit", "-q", "-m", "change")
 
             run("git", "init", "-q", "-b", "main")
-            commit("kube/clusters/artemis/apps/media/own/app/a.yaml", "moved: true\n")
+            commit("kube/apps/media/own/artemis/a.yaml", "moved: true\n")
             for path, specs in self.KS.items():
                 commit(path, "---\n".join(f"kind: Kustomization\nmetadata:\n  name: {name}\nspec:\n  path: {spec_path}\n"
                                           for name, spec_path in specs.items()))
             run("git", "branch", "fix/tested")
             if branch_moves:
                 old, new = branch_moves
-                commit(f"{old}/app/a.yaml", "a: 1\nb: 1\nc: 1\n")
-                commit(f"{old}/ks.yaml", Path(tmp, "kube/base/media/shared/ks.yaml").read_text().replace("shared", "old"))
-                commit("kube/base/media/other/app/a.yaml", "a: 1\nb: 1\nc: 1\n")
+                commit(f"{old}/artemis/a.yaml", "a: 1\nb: 1\nc: 1\n")
+                commit(f"{old}/ks.yaml", Path(tmp, "kube/apps/media/shared/ks.yaml").read_text().replace("shared", "old"))
+                commit("kube/apps/media/other/base/a.yaml", "a: 1\nb: 1\nc: 1\n")
                 run("git", "checkout", "-q", "-B", "fix/tested")
-                commit("kube/base/media/other/app/a.yaml", "a: 1\nb: 1\nc: 2\n")
+                commit("kube/apps/media/other/base/a.yaml", "a: 1\nb: 1\nc: 2\n")
                 Path(tmp, new).parent.mkdir(parents=True, exist_ok=True)
                 run("git", "mv", old, new)
                 run("git", "commit", "-q", "-m", "move")
@@ -394,57 +396,68 @@ class LandMovedMainTests(unittest.TestCase):
                                   capture_output=True, text=True, timeout=10)
 
     def test_stops_only_when_main_changed_what_was_tested(self):
-        root, shared, own = "flux-system/flux-system", "media/shared", "media/own"
+        root, base, shared, own, split = "flux-system/flux-system", "flux-system/base", "media/shared", "media/own", "media/split"
+        apps, artemis, frostlink = "kube/apps", "kube/clusters/artemis", "kube/clusters/frostlink"
         for target, moved, stops in (
-            (f"artemis:{own}", "kube/clusters/artemis/apps/media/own/app/a.yaml", True),
-            (f"artemis:{own}", "kube/clusters/artemis/apps/media/other/app/a.yaml", False),
-            (f"artemis:{shared}", "kube/clusters/artemis/apps/media/shared/app/values.yaml", True),
-            (f"artemis:{shared}", "kube/clusters/frostlink/apps/media/shared/app/values.yaml", False),
-            (f"frostlink:{shared}", "kube/clusters/frostlink/apps/media/shared/app/values.yaml", True),
-            (f"artemis:{root}", "kube/clusters/artemis/apps/media/kustomization.yaml", True),
-            (f"artemis:{root}", "kube/clusters/frostlink/apps/media/kustomization.yaml", False),
+            (f"artemis:{own}", f"{apps}/media/own/artemis/a.yaml", True),
+            (f"artemis:{own}", f"{apps}/media/own/base/a.yaml", True),
+            (f"artemis:{own}", f"{apps}/media/own/ks.yaml", True),
+            (f"artemis:{own}", f"{apps}/media/own/artemis2/a.yaml", False),
+            (f"artemis:{own}", f"{apps}/media/own/frostlink/a.yaml", False),
+            (f"artemis:{own}", f"{apps}/media/own2/base/a.yaml", False),
+            (f"artemis:{own}", f"{apps}/media/other/artemis/a.yaml", False),
+            (f"artemis:{own}", f"{apps}/media/other/ks.yaml", False),
+            (f"artemis:{own}", f"{apps}/media/namespace.yaml", True),
+            (f"artemis:{own}", f"{apps}/other/namespace.yaml", False),
+            (f"artemis:{own}", f"{apps}/flux-system/artifactgenerator.yaml", True),
+            (f"artemis:{own}", f"{apps}/flux-system/flux-instance/base/helmrelease.yaml", True),
+            (f"artemis:{own}", f"{apps}/flux-system/flux-instance/ks.yaml", True),
+            (f"artemis:{own}", f"{apps}/flux-system/flux-webhook/base/a.yaml", False),
+            (f"artemis:{own}", "kube/components/alerts/a.yaml", True),
+            (f"artemis:{shared}", f"{apps}/media/shared/artemis/app/values.yaml", True),
+            (f"artemis:{shared}", f"{apps}/media/shared/frostlink/app/values.yaml", False),
+            (f"frostlink:{shared}", f"{apps}/media/shared/frostlink/app/values.yaml", True),
+            (f"frostlink:{shared}", f"{apps}/media/shared/artemis/app/values.yaml", False),
+            (f"frostlink:{shared}", f"{apps}/media/shared/base/app/a.yaml", True),
+            (f"artemis:{shared} artemis:{own}", f"{apps}/media/shared/base/app/a.yaml", True),
+            ("artemis:media/second", f"{apps}/media/shared/artemis/second/a.yaml", True),
+            ("artemis:media/second", f"{apps}/media/shared/artemis/app/a.yaml", False),
+            (f"artemis:{split}", f"{apps}/media/split/artemis/ks.yaml", True),
+            (f"artemis:{split}", f"{apps}/media/split/frostlink/ks.yaml", False),
+            (f"frostlink:{split}", f"{apps}/media/split/frostlink/ks.yaml", True),
+            (f"frostlink:{split}", f"{apps}/media/split/artemis/a.yaml", False),
+            (f"frostlink:{split}", f"{apps}/media/split/base/a.yaml", True),
+            (f"artemis:{root}", f"{artemis}/apps/media/kustomization.yaml", True),
+            (f"artemis:{root}", f"{frostlink}/apps/media/kustomization.yaml", False),
             (f"artemis:{root}", "README.md", False),
-            (f"artemis:{root}", "kube/clusters/artemis/talos/a.yaml", False),
-            ("artemis:flux-system/base", "kube/clusters/artemis/apps/flux-system/base/cluster-vars.yaml", True),
-            (f"artemis:{shared}", "kube/clusters/artemis/apps/flux-system/base/cluster-vars.yaml", True),
-            (f"artemis:{shared}", "kube/clusters/frostlink/apps/flux-system/base/cluster-vars.yaml", False),
-            (f"artemis:{own}", "kube/clusters/artemis/apps/media/own/app2/a.yaml", False),
-            (f"artemis:{own}", "kube/clusters/artemis/apps/media/own/ks.yaml", True),
-            (f"artemis:{own}", "kube/clusters/artemis/apps/media/kustomization.yaml", True),
-            (f"artemis:{own}", "kube/clusters/artemis/apps/other/kustomization.yaml", False),
-            (f"artemis:{own}", "kube/clusters/frostlink/apps/media/kustomization.yaml", False),
-            (f"artemis:{own}", "kube/clusters/artemis/components/oidc/app/a.yaml", True),
-            (f"artemis:{own}", "kube/clusters/frostlink/components/envoy/a.yaml", False),
-            (f"artemis:{own}", "kube/clusters/artemis/flux/kustomization.yaml", True),
-            (f"artemis:{own}", "kube/clusters/frostlink/flux/kustomization.yaml", False),
-            (f"artemis:{own}", "kube/clusters/artemis/apps/kustomization.yaml", True),
-            (f"artemis:{own}", "kube/clusters/frostlink/apps/kustomization.yaml", False),
-            (f"artemis:{own}", "kube/base/media/other/app/a.yaml", False),
+            (f"artemis:{root}", f"{artemis}/talos/a.yaml", False),
+            (f"artemis:{root}", "kube/base/other/kustomization.yaml", True),
+            (f"artemis:{root}", f"{apps}/other/app/base/a.yaml", True),
+            (f"artemis:{root}", f"{apps}/other/app/ks.yaml", True),
+            (f"artemis:{root}", f"{apps}/other/app/artemis/a.yaml", True),
+            (f"artemis:{root}", f"{apps}/other/app/frostlink/a.yaml", False),
+            (f"artemis:{base}", f"{apps}/other/app/base/a.yaml", True),
+            (f"frostlink:{base}", f"{apps}/other/app/artemis/a.yaml", False),
+            (f"artemis:{base} frostlink:{base}", f"{apps}/other/app/frostlink/a.yaml", True),
+            (f"artemis:{base} frostlink:{own.replace('own', 'shared')}", f"{apps}/other/app/frostlink/a.yaml", False),
+            (f"artemis:{base}", "kube/base/other/kustomization.yaml", True),
+            (f"artemis:{base}", f"{artemis}/apps/flux-system/base/cluster-vars.yaml", True),
+            (f"artemis:{shared}", f"{artemis}/apps/flux-system/base/cluster-vars.yaml", True),
+            (f"artemis:{shared}", f"{frostlink}/apps/flux-system/base/cluster-vars.yaml", False),
+            (f"artemis:{own}", f"{artemis}/apps/media/kustomization.yaml", True),
+            (f"artemis:{own}", f"{artemis}/apps/other/kustomization.yaml", False),
+            (f"artemis:{own}", f"{frostlink}/apps/media/kustomization.yaml", False),
+            (f"artemis:{own}", f"{artemis}/flux/kustomization.yaml", True),
+            (f"artemis:{own}", f"{frostlink}/flux/kustomization.yaml", False),
+            (f"artemis:{own}", f"{artemis}/apps/kustomization.yaml", True),
+            (f"artemis:{own}", f"{frostlink}/apps/kustomization.yaml", False),
             (f"artemis:{own}", "kube/base/kustomization.yaml", True),
-            (f"artemis:{own}", "kube/base/flux-system/artifactgenerator.yaml", True),
-            (f"artemis:{own}", "kube/base/flux-system/flux-instance/app/helmrelease.yaml", True),
-            (f"artemis:{own}", "kube/base/flux-system/flux-webhook/app/a.yaml", False),
-            (f"artemis:{own}", "kube/base/media/namespace.yaml", True),
             (f"artemis:{own}", "kube/base/other/kustomization.yaml", False),
             (f"artemis:{own}", "kube/base/media2/kustomization.yaml", False),
             (f"artemis:{own} artemis:cert-manager/issuers", "kube/base/media/kustomization.yaml", True),
             (f"artemis:{own} artemis:cert-manager/issuers", "kube/base/cert-manager/kustomization.yaml", True),
-            (f"artemis:{root}", "kube/base/other/kustomization.yaml", True),
-            ("artemis:flux-system/base", "kube/base/other/kustomization.yaml", True),
-            (f"artemis:{shared}", "kube/base/media/other/ks.yaml", False),
-            (f"artemis:{shared}", "kube/base/media/shared2/app/a.yaml", False),
-            (f"artemis:{shared}", "kube/base/media/shared/ks.yaml", True),
-            (f"artemis:{shared}", "kube/base/media/shared/app/a.yaml", True),
-            (f"artemis:{shared} artemis:{own}", "kube/base/media/shared/app/a.yaml", True),
-            ("artemis:media/second", "kube/clusters/artemis/apps/media/shared/second/a.yaml", True),
-            ("artemis:media/second", "kube/clusters/artemis/apps/media/shared/app/a.yaml", False),
-            (f"artemis:{root}", "kube/base/media/other/app/a.yaml", True),
-            ("artemis:flux-system/base", "kube/base/media/other/app/a.yaml", True),
-            (f"artemis:{own}", "kube/components/alerts/a.yaml", True),
-            (f"artemis:{root}", "kube/clusters/artemis/components/oidc/clients/a.yaml", True),
-            ("artemis:flux-system/base", "kube/clusters/artemis/apps/media/own/app/a.yaml", False),
-            (f"artemis:{root} frostlink:{shared}", "kube/clusters/frostlink/apps/media/shared/app/values.yaml", True),
-            (f"artemis:{own} frostlink:{shared}", "kube/clusters/artemis/apps/media/own/app/a.yaml", True),
+            (f"artemis:{root} frostlink:{shared}", f"{apps}/media/shared/frostlink/app/values.yaml", True),
+            (f"artemis:{own} frostlink:{shared}", f"{apps}/media/own/artemis/a.yaml", True),
         ):
             with self.subTest(target=target, moved=moved):
                 result = self.land(target, moved)
@@ -453,20 +466,19 @@ class LandMovedMainTests(unittest.TestCase):
                 self.assertEqual("Rebasing onto origin/main" in result.stderr, not stops)
 
     def test_stops_when_main_moved_a_file_out_of_what_was_tested(self):
-        result = self.land("artemis:media/own", "kube/clusters/artemis/apps/media/other/a.yaml",
-                           moved_from="kube/clusters/artemis/apps/media/own/app/a.yaml")
+        result = self.land("artemis:media/own", "kube/apps/media/other/artemis/a.yaml",
+                           moved_from="kube/apps/media/own/artemis/a.yaml")
         self.assertEqual(result.returncode, 1)
         self.assertIn("main moved under your test", result.stderr)
 
     def test_stops_when_main_changed_the_old_folder_of_a_moved_app(self):
-        base, cluster = "kube/base", "kube/clusters/artemis/apps"
-        for folder, moved, stops in ((base, f"{base}/old-media/old/app/a.yaml", True),
-                                     (cluster, f"{cluster}/old-media/old/app/a.yaml", True),
-                                     # The branch edits this file too, but does not move it.
-                                     (base, f"{base}/media/other/app/a.yaml", False)):
+        apps = "kube/apps"
+        for moved, stops in ((f"{apps}/old-media/old/artemis/a.yaml", True),
+                             # The branch edits this file too, but does not move it.
+                             (f"{apps}/media/other/base/a.yaml", False)):
             with self.subTest(moved=moved):
                 result = self.land("artemis:media/old", moved,
-                                   branch_moves=(f"{folder}/old-media/old", f"{folder}/media/old"))
+                                   branch_moves=(f"{apps}/old-media/old", f"{apps}/media/old"))
                 self.assertEqual("main moved under your test" in result.stderr, stops, result.stderr)
                 self.assertEqual(result.returncode, 1 if stops else 0, result.stderr)
 
@@ -484,6 +496,7 @@ class RootListTests(unittest.TestCase):
         apps, flux = "frostlink/apps/kustomization.yaml", "artemis/flux/kustomization.yaml"
         with tempfile.TemporaryDirectory() as tmp:
             kube = Path(tmp, "kube/clusters")
+            shutil.copytree(root / "kube/apps/flux-system", Path(tmp, "kube/apps/flux-system"))
             shutil.copytree(root / "kube/clusters", kube, ignore=shutil.ignore_patterns("kubeconfig", "talosconfig", "talos", "bootstrap", ".*"))
             Path(tmp, ".gitignore").write_text(".DS_Store\n")
             subprocess.run(["git", "init", "-q", tmp], check=True)
@@ -499,10 +512,10 @@ class RootListTests(unittest.TestCase):
                 (flux, "  - ../apps\n", "", "kustomization.yaml must hold exactly"),
                 (flux, "  - ../apps\n", "  - ../apps\n  - ../../../base\n", "kustomization.yaml must hold exactly"),
                 (flux, "resources:\n", "namespace: default\nresources:\n", "kustomization.yaml must hold exactly"),
-                ("artemis/apps/flux-system/flux-instance/app/values.yaml", "artemis/flux", "frostlink/flux", "sync.path must be"),
-                ("frostlink/apps/flux-system/flux-instance/app/values.yaml", "frostlink/flux", "frostlink/apps", "sync.path must be"),
-                ("artemis/apps/flux-system/flux-instance/app/values.yaml", '"kube/clusters/artemis/flux"', "kube/clusters/artemis/flux", ""),
-                ("artemis/apps/flux-system/flux-instance/app/values.yaml", '    path: "kube', '    path: kube/clusters/artemis/apps\n  other:\n    path: "kube', "sync.path must be"),
+                ("../apps/flux-system/flux-instance/artemis/values.yaml", "artemis/flux", "frostlink/flux", "sync.path must be"),
+                ("../apps/flux-system/flux-instance/frostlink/values.yaml", "frostlink/flux", "frostlink/apps", "sync.path must be"),
+                ("../apps/flux-system/flux-instance/artemis/values.yaml", '"kube/clusters/artemis/flux"', "kube/clusters/artemis/flux", ""),
+                ("../apps/flux-system/flux-instance/artemis/values.yaml", '    path: "kube', '    path: kube/clusters/artemis/apps\n  other:\n    path: "kube', "sync.path must be"),
                 ("artemis/apps/loose.yaml", None, "kind: ConfigMap\n", "loose.yaml: nothing lists this"),
                 ("artemis/flux/loose.yaml", None, "kind: ConfigMap\n", "loose.yaml: nothing lists this"),
             ):
@@ -533,7 +546,11 @@ class LandArtifactTests(unittest.TestCase):
             ("kube/clusters/artemis/flux/kustomization.yaml", "artemis"),
             ("kube/clusters/frostlink/flux/kustomization.yaml", "frostlink"),
             ("kube/clusters/artemis/apps/media/a.yaml", "artemis"),
-            ("kube/clusters/frostlink/components/a.yaml", "frostlink"),
+            ("kube/apps/media/own/artemis/a.yaml", "artemis"),
+            ("kube/apps/media/own/frostlink/upgrades/a.yaml", "frostlink"),
+            ("kube/apps/media/own/base/a.yaml", "artemis frostlink"),
+            ("kube/apps/media/own/ks.yaml", "artemis frostlink"),
+            ("kube/apps/media/namespace.yaml", "artemis frostlink"),
             ("kube/base/media/a.yaml", "artemis frostlink"),
             ("kube/components/a.yaml", "artemis frostlink"),
             ("kube/clusters/artemis/talos/a.yaml", ""),
@@ -552,20 +569,6 @@ class LandArtifactTests(unittest.TestCase):
 
 
 class PublishedClustersTests(unittest.TestCase):
-    def test_artifact_holds_only_its_own_cluster(self):
-        workflow = (MISE.parent / ".forgejo/workflows/oci-push.yaml").read_text()
-        rules = dict(zip(("artemis", "frostlink"), re.findall(r'ignore-paths: "(.*)"', workflow), strict=True))
-        for cluster, other in (("artemis", "frostlink"), ("frostlink", "artemis")):
-            shipped = ["kube/apps/a/b/ks.yaml", "kube/apps/a/b/base/x.yaml", f"kube/apps/a/b/{cluster}/x.yaml", "kube/apps/a/namespace.yaml",
-                       "kube/components/a/x.yaml", "kube/base/a/b/x.yaml", f"kube/clusters/{cluster}/components/a/x.yaml", f"kube/clusters/{cluster}/apps/a/x.yaml", f"kube/clusters/{cluster}/flux/x.yaml"]
-            left_out = [f"kube/apps/a/b/{other}/x.yaml", f"kube/clusters/{other}/apps/a/x.yaml", f"kube/clusters/{cluster}/talos/x.yaml",
-                        f"kube/clusters/{cluster}/bootstrap/x.yaml", f"kube/clusters/{cluster}/kubeconfig", "kube/clusters/tasks.toml", "AGENTS.md"]
-            with self.subTest(cluster=cluster), tempfile.TemporaryDirectory() as tmp:
-                subprocess.run(["git", "init", "-q", tmp], check=True)
-                Path(tmp, ".gitignore").write_text(rules[cluster].replace(",", "\n") + "\n")
-                found = subprocess.run(["git", "check-ignore", "--no-index", *shipped, *left_out], cwd=tmp, capture_output=True, text=True)
-                self.assertEqual(found.stdout.split(), left_out, found.stderr)
-
     def test_every_folder_that_flux_reads_starts_a_publish(self):
         paths = (MISE.parent / ".forgejo/workflows/oci-push.yaml").read_text().split("    paths:\n")[1].split("  workflow_dispatch")[0]
         shared = [f"kube/{d.name}" for d in (MISE.parent / "kube").iterdir() if d.is_dir() and d.name != "clusters"]
@@ -643,97 +646,111 @@ class PublishedClustersTests(unittest.TestCase):
                 self.assertEqual((result.returncode, out.read_text(), calls.read_text()), (0, both, "45\n" * 3), result.stdout + result.stderr)
 
 
-class BaseFolderReadTests(unittest.TestCase):
-    def check(self, path, change):
+class LayoutTests(unittest.TestCase):
+    def check(self, *changes):
+        """Run the layout check on a copy of kube/ after each (path, change). A change of None deletes the path."""
         root = Path(__file__).resolve().parent.parent
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copytree(root / "kube", Path(tmp, "kube"), ignore=shutil.ignore_patterns("kubeconfig", "talosconfig", ".*"))
             Path(tmp, "scripts").mkdir()
             shutil.copy(root / "scripts/check-kube-menus.py", Path(tmp, "scripts"))
-            file = Path(tmp, "kube", path)
-            text = file.read_text() if file.exists() else ""
-            file.write_text(change(text))
+            for path, change in changes:
+                file = Path(tmp, "kube", path)
+                if change is None:
+                    shutil.rmtree(file) if file.is_dir() else file.unlink()
+                    continue
+                file.parent.mkdir(parents=True, exist_ok=True)
+                before = file.read_text() if file.exists() else ""
+                if isinstance(change, tuple):
+                    self.assertEqual(before.count(change[0]), 1, (path, change[0]))
+                    file.write_text(before.replace(*change))
+                else:
+                    file.write_text(change)
             return subprocess.run([root / "hooks/python", Path(tmp, "scripts/check-kube-menus.py")],
                                   capture_output=True, text=True, timeout=60)
 
-    def test_rejects_cross_app_base_reads(self):
-        other = "base/kube-system/ksgate/app"
-        for path, old, new in (
-            ("base/kustomization.yaml", "", ""),
-            ("clusters/artemis/apps/kube-system/k8tz/app/kustomization.yaml", "base/kube-system/k8tz/app", other),
-            ("base/kube-system/reloader/app/kustomization.yaml", "resources:\n", "resources:\n  - ../../ksgate/app\n"),
-            ("base/kube-system/reloader/app/kustomization.yaml", "resources:\n", "components: [../../ksgate/app, ./x]\nresources:\n"),
-            ("base/kube-system/reloader/app/kustomization.yaml", "resources:\n", "resources:\n  - x/../../../ksgate/app\n"),
-            ("base/fediverse/apoci/ks.yaml", "components/kopiur\n", other + "\n"),
-            ("base/kube-system/reloader/ks.yaml", "./kube/base/kube-system/reloader/app", "./kube/" + other),
-            ("base/tuppr-system/tuppr/ks.yaml", "./kube/clusters/${CLUSTER}/apps/tuppr-system/tuppr/upgrades", "./kube/" + other),
-            ("clusters/frostlink/apps/security/crowdsec/ks.yaml", "./kube/clusters/frostlink/apps/security/crowdsec/app", "./kube/" + other),
-            ("components/alerts/kustomization.yaml", "resources:\n", f"resources:\n  - ../../{other}\n"),
-            ("clusters/frostlink/components/envoy/response-hardening/kustomization.yaml", "kind: Component\n",
-             f"kind: Component\nresources:\n  - ../../../../../{other}\n"),
-        ):
-            def change(text):
-                self.assertTrue(not old or text.count(old) == 1)
-                return text.replace(old, new) if old else text
+    def rejects(self, message, *changes):
+        with self.subTest(message=message, paths=[path for path, _ in changes]):
+            result = self.check(*changes)
+            self.assertIn(message, result.stdout, result.stderr)
+            self.assertEqual(result.returncode, 1)
 
-            with self.subTest(path=path, new=new):
-                result = self.check(path, change)
-                self.assertEqual(f"{path}: reads kube/{other}, the base folder" in result.stdout, bool(old), result.stdout + result.stderr)
-                self.assertEqual(result.returncode, 1 if old else 0, result.stdout + result.stderr)
+    RELOADER, OPERATOR, CRD = "apps/kube-system/reloader", "apps/flux-system/flux-operator", "apps/security/crowdsec"
+    LINK = "clusters/frostlink/apps/flux-system/base"
+    KSGATE = "kube-system/ksgate"
 
-    def test_cluster_part_of_a_shared_app(self):
-        path = "clusters/artemis/apps/flux-system/flux-operator/ks.yaml"
-        name, oidc = "  name: flux-operator-oidc\n", "flux-operator/oidc\n"
-        for change, message in (
-            (lambda text: text, ""),
-            (lambda text: text.replace(name, "  name: flux-operator\n"), "flux-operator is already a Kustomization"),
-            (lambda text: text.replace(name, "  name: flux-instance\n"), "flux-instance is already a Kustomization"),
-            (lambda text: text + text.replace(name, "  name: flux-operator\n"), "flux-operator is already a Kustomization"),
-            (lambda text: text.replace(oidc, "flux-operator/app\n"), "which kube/base/flux-system/flux-operator/ks.yaml already applies"),
-            (lambda text: text.replace(oidc, "flux-instance/app\n"), "is not a folder inside"),
-            (lambda text: text.replace("artemis/apps/flux-system/" + oidc, "frostlink/apps/flux-system/flux-operator/app\n"), "is not a folder inside"),
-            (lambda text: text.replace(oidc, "flux-operator/missing\n"), "is not a folder inside"),
-            (lambda text: "".join(line for line in text.splitlines(True) if not line.startswith("  path:")), "is not a folder inside"),
-        ):
-            with self.subTest(message=message):
-                result = self.check(path, change)
-                self.assertIn(message, result.stdout, result.stderr)
-                self.assertEqual(result.returncode, 1 if message else 0, result.stdout + result.stderr)
+    def test_passes_on_the_repo(self):
+        result = self.check()
+        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
 
-    def test_a_quoted_shared_path_is_still_found(self):
-        path = "base/flux-system/flux-operator/ks.yaml"
-        shared = "./kube/clusters/${CLUSTER}/apps/flux-system/flux-operator/"
-        result = self.check(path, lambda text: text.replace(shared + "app\n", f'"{shared}oidc"\n'))
-        self.assertIn(f"flux-operator/oidc, which kube/{path} already applies", result.stdout, result.stderr)
-        self.assertEqual(result.returncode, 1)
+    def test_lists(self):
+        ks = "  - ../../apps/kube-system/reloader/ks.yaml\n"
+        self.rejects("reloader/ks.yaml: exists but no cluster lists it", ("base/kube-system/kustomization.yaml", (ks, "")))
+        self.rejects("lists it 2 times", ("base/kube-system/kustomization.yaml", (ks, ks + ks)))
+        self.rejects("entry does not exist", ("base/kube-system/kustomization.yaml", (ks, ks.replace("reloader", "gone"))))
+        self.rejects("commented-out entry", ("base/kube-system/kustomization.yaml", (ks, ks + "  # - ./x\n")))
+        self.rejects("belongs to the list of another namespace", ("base/media/kustomization.yaml", ("resources:\n", "resources:\n" + ks)))
+        self.rejects("namespace.yaml: exists but frostlink does not list it", ("apps/new/namespace.yaml", "kind: Namespace\n"))
+        self.rejects("new: no namespace.yaml", ("apps/new/app/ks.yaml", "{}\n"))
+        self.rejects("loose.yaml: exists but no cluster lists it", ("apps/kube-system/loose.yaml", "kind: ConfigMap\n"))
+        media, clients = "clusters/artemis/apps/media/kustomization.yaml", "  - ../../../../components/oidc/clients\n"
+        for ref in ("../../components/oidc/clients", "../../../../components/gone", "../../../../components/oidc"):
+            self.rejects(f"component {ref} is not a folder", (media, (clients, f"  - {ref}\n")))
 
-    def test_cluster_only_app_with_a_shared_name(self):
-        path = "clusters/artemis/apps/kube-system/multus/ks.yaml"
-        for name, message in (("reloader", "reloader is already a Kustomization in kube/base/kube-system"), ("flux-operator", "")):
-            with self.subTest(name=name):
-                result = self.check(path, lambda text: text.replace("&app multus\n", f"&app {name}\n"))
-                self.assertIn(message, result.stdout, result.stderr)
-                self.assertEqual(result.returncode, 1 if message else 0, result.stdout + result.stderr)
+    def test_cluster_folders(self):
+        self.rejects("frostlink lists this app, but it has no frostlink/ folder", (f"{self.RELOADER}/frostlink", None))
+        self.rejects("crowdsec/artemis: artemis does not list this app", (f"{self.CRD}/artemis/kustomization.yaml", "resources: []\n"))
+        self.rejects("only ks.yaml, base/ and cluster folders are allowed", (f"{self.RELOADER}/app/kustomization.yaml", "resources: []\n"))
+        self.rejects("no cluster folder, so no cluster runs it", ("apps/kube-system/new/base/kustomization.yaml", "resources: []\n"))
+        self.rejects("reloader/frostlink: reads nothing from base/", (f"{self.RELOADER}/frostlink/kustomization.yaml", "resources: []\n"))
+        self.rejects("frostlink/old: no cluster reads this folder", (f"{self.RELOADER}/frostlink/old/kustomization.yaml", "resources: []\n"))
+        self.rejects("entry does not exist: ./gone.yaml", (f"{self.RELOADER}/base/kustomization.yaml", ("resources:\n", "resources:\n  - ./gone.yaml\n")))
+        self.rejects("frostlink/old: no cluster reads this folder", (f"{self.RELOADER}/frostlink/old/kustomization.yaml", ""))
+        self.rejects("base/helmrelease.yaml: no kustomization.yaml reads this file", (f"{self.RELOADER}/base/kustomization.yaml", ("  - ./helmrelease.yaml\n", "")))
+        self.rejects("file does not exist: ./gone.yaml", (f"{self.RELOADER}/artemis/kustomization.yaml", ("resources:\n", "patches:\n  - path: ./gone.yaml\nresources:\n")))
+        self.rejects("file does not exist: ./values.yaml", ("apps/flux-system/flux-instance/artemis/values.yaml", None))
+        self.rejects("components/oidc is not a folder", ("apps/fediverse/apoci/ks.yaml", ("components/kopiur\n", "components/oidc\n")))
+        self.rejects("has no kustomization.yaml", (f"{self.RELOADER}/frostlink/kustomization.yaml", None), (f"{self.RELOADER}/frostlink/a.yaml", "a: 1\n"))
 
-    def test_rejects_what_would_hide_a_read(self):
-        reloader, base = "base/kube-system/reloader", "clusters/frostlink/apps/flux-system/base/ks.yaml"
-        component = "- ../../../../../../components/kopiur\n"
-        for path, change, message in (
-            (f"{reloader}/app/kustomization.yml", lambda _: "resources: []\n", "name it kustomization.yaml"),
-            (f"{reloader}/app/Kustomization", lambda _: "resources: []\n", "name it kustomization.yaml"),
-            (f"{reloader}/ks.yaml", lambda text: text.replace("./kube/base/kube-system/reloader/app", "./kube/base"),
-             "reads kube/base, the base folder"),
-            # A check of Artemis alone would not report the Frostlink folder.
-            (f"{reloader}/ks.yaml", lambda text: text.replace("kube-system/reloader/app", "${CLUSTER}/app"),
-             "reads kube/base/frostlink/app, the base folder"),
-            (base, lambda text: text.replace(component, "- ../../ksgate/app\n"), "a patch adds the path ../../ksgate/app"),
-            (base, lambda text: text.replace(component, "- ../../../../../../base/kube-system/ksgate/app\n"), "a patch adds the path"),
-            (base, lambda text: text.replace("value: H */6 * * *", "value: ./kube/base/kube-system/ksgate/app"), "a patch adds the path ./kube"),
-        ):
-            with self.subTest(path=path, message=message):
-                result = self.check(path, change)
-                self.assertIn(f"{path}: {message}", result.stdout, result.stderr)
-                self.assertEqual(result.returncode, 1)
+    def test_kustomizations(self):
+        part = f"{self.OPERATOR}/artemis/ks.yaml"
+        self.rejects("flux-operator is already a Kustomization", (part, ("  name: flux-operator-oidc\n", "  name: flux-operator\n")))
+        self.rejects("flux-instance is already a Kustomization", (part, ("  name: flux-operator-oidc\n", "  name: flux-instance\n")))
+        self.rejects("reloader is already a Kustomization", ("apps/kube-system/multus/ks.yaml", ("&app multus\n", "&app reloader\n")))
+        for path in ("flux-instance/artemis", "flux-operator/frostlink/app", "flux-operator/artemis/missing", "flux-operator/base/app"):
+            self.rejects("is not a folder inside", (part, ("flux-operator/artemis/oidc\n", path + "\n")))
+        self.rejects("is not a folder inside", (part, ("  path: ./kube/apps/flux-system/flux-operator/artemis/oidc\n", "")))
+        self.rejects("must name artemis", (part, ("flux-operator/artemis/oidc\n", "flux-operator/${CLUSTER}/oidc\n")))
+        for path in (f"{self.KSGATE}/${{CLUSTER}}", "kube-system/reloader/base", "kube-system/reloader/artemis"):
+            self.rejects("is not a folder inside", (f"{self.RELOADER}/ks.yaml", ("kube-system/reloader/${CLUSTER}", path)))
+        self.rejects("sourceRef must be the ExternalArtifact reloader", (f"{self.RELOADER}/ks.yaml", ("    name: reloader\n", "    name: ksgate\n")))
+        self.rejects("sourceRef must be the ExternalArtifact reloader", (f"{self.RELOADER}/ks.yaml", (
+            "    kind: ExternalArtifact\n    name: reloader\n", "    kind: OCIRepository\n    name: flux-system\n")))
+        self.rejects("is not a folder in kube/components/", ("apps/fediverse/apoci/ks.yaml", ("components/kopiur\n", "components/gone\n")))
+        self.rejects("lists the ks.yaml of another cluster", ("clusters/frostlink/apps/kube-system/kustomization.yaml", (
+            "cilium/frostlink/ks.yaml", "cilium/artemis/ks.yaml")))
+
+    def test_reads(self):
+        kust, other = "kustomization.yaml", "../../ksgate/base"
+        for ref in (other, "../frostlink", "..", "x/../../../ksgate/base", "../../../../clusters"):
+            self.rejects(f"reads {ref};", (f"{self.RELOADER}/artemis/{kust}", ("resources:\n", f"resources:\n  - {ref}\n")))
+        self.rejects("reads ../artemis;", (f"{self.RELOADER}/base/{kust}", ("resources:\n", "resources:\n  - ../artemis\n")))
+        self.rejects(f"reads {other};", (f"{self.RELOADER}/base/{kust}", ("resources:\n", f"components: [{other}, ./x]\nresources:\n")))
+        self.rejects("reads ../../apps/", (f"components/alerts/{kust}", ("resources:\n", f"resources:\n  - ../../apps/{self.KSGATE}/base\n")))
+        for name in ("kustomization.yml", "Kustomization"):
+            self.rejects("name it kustomization.yaml", (f"{self.RELOADER}/base/{name}", "resources: []\n"))
+
+    def test_link_and_patches(self):
+        link, component = f"{self.LINK}/ks.yaml", "            - ../../../../../components/kopiur\n"
+        self.rejects("must exist with path", (link, ("  path: ./kube/base\n", "  path: ./kube\n")))
+        self.rejects("a patch adds the path ../../ksgate", (link, (component, "            - ../../ksgate\n")))
+        self.rejects("a patch adds the path ../../../../../components/gone", (link, (component, component.replace("kopiur", "gone"))))
+        self.rejects("a patch adds the path ./kube/apps", (link, ("value: H */6 * * *", f"value: ./kube/apps/{self.KSGATE}/base")))
+        self.rejects("replaces a whole postBuild", (link, ("path: /spec/postBuild/substitute/KOPIUR_SCHEDULE", "path: /spec/postBuild")))
+        self.rejects("a patch targets gone, which frostlink lists 0 times", (link, ("        name: vm-agent\n", "        name: gone\n")))
+        self.rejects("postBuild must be only substituteFrom", (link, ("        name: cluster-vars\n", "        name: other\n")))
+        self.rejects("with CLUSTER: frostlink", (f"{self.LINK}/cluster-vars.yaml", ("CLUSTER: frostlink", "CLUSTER: artemis")))
+        self.rejects("hands on", (f"{self.LINK}/cluster-vars.yaml", ("  CLUSTER: frostlink\n", "  CLUSTER: frostlink\n  EXTRA: a\n")))
 
 
 # Stand in for Forgejo. It squashes in its own repo, so the main checkout sees nothing until it fetches.
@@ -824,9 +841,77 @@ export -f mise fjo
 """
 
 
+class PathTests(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def test_globs_match_a_file(self):
+        """A glob that matches nothing fails silently in hk, Renovate, Kritika and the labeler."""
+        files = [".kritika.yaml", ".forgejo/labeler.yaml", "hk.pkl", ".k8s-schema-hook.yaml", *(p.relative_to(self.ROOT) for p in
+                 [*self.ROOT.glob(".renovate/**/*.json5"), *self.ROOT.glob(".agents/instructions/*.md")])]
+        for file in files:
+            text = (self.ROOT / file).read_text()
+            if str(file).endswith(".md"):
+                text = text.split("---")[1] if text.startswith("---") else ""
+            for glob in re.findall(r"""(?:- |["'])(kube/[^"'\s]*)""", text):
+                with self.subTest(file=str(file), glob=glob):
+                    options = re.search(r"{(.*?)}", glob)
+                    each = [glob.replace(options[0], o) for o in options[1].split(",")] if options else [glob]
+                    self.assertTrue(any(next(self.ROOT.glob(g), None) for g in each))
+
+    def test_artifact_holds_only_its_own_cluster(self):
+        workflow = (self.ROOT / ".forgejo/workflows/oci-push.yaml").read_text()
+        rules = dict(zip(("artemis", "frostlink"), re.findall(r'ignore-paths: "(.*)"', workflow), strict=True))
+        for cluster, other in (("artemis", "frostlink"), ("frostlink", "artemis")):
+            shipped = ["kube/apps/a/b/ks.yaml", "kube/apps/a/b/base/x.yaml", f"kube/apps/a/b/{cluster}/x.yaml", "kube/apps/a/namespace.yaml",
+                       "kube/components/a/x.yaml", "kube/base/a/b/x.yaml", f"kube/clusters/{cluster}/components/a/x.yaml", f"kube/clusters/{cluster}/apps/a/x.yaml", f"kube/clusters/{cluster}/flux/x.yaml"]
+            left_out = [f"kube/apps/a/b/{other}/x.yaml", f"kube/clusters/{other}/apps/a/x.yaml", f"kube/clusters/{cluster}/talos/x.yaml",
+                        f"kube/clusters/{cluster}/bootstrap/x.yaml", f"kube/clusters/{cluster}/kubeconfig", "kube/clusters/tasks.toml", "AGENTS.md"]
+            with self.subTest(cluster=cluster), tempfile.TemporaryDirectory() as tmp:
+                subprocess.run(["git", "init", "-q", tmp], check=True)
+                Path(tmp, ".gitignore").write_text(rules[cluster].replace(",", "\n") + "\n")
+                found = subprocess.run(["git", "check-ignore", "--no-index", *shipped, *left_out], cwd=tmp, capture_output=True, text=True)
+                self.assertEqual(found.stdout.split(), left_out, found.stderr)
+
+    def test_bootstrap_reads_the_apps(self):
+        for cluster in ("artemis", "frostlink"):
+            for stage in ("00-crds", "01-apps"):
+                with self.subTest(cluster=cluster, stage=stage), tempfile.TemporaryDirectory() as tmp:
+                    result = subprocess.run(["helmfile", "-f", f"helmfile.d/{stage}.yaml", "write-values", "--output-file-template",
+                                             tmp + "/{{ .Release.Namespace }}-{{ .Release.Name }}.yaml"],
+                                            cwd=self.ROOT / "kube/clusters" / cluster / "bootstrap", capture_output=True, text=True, timeout=120)
+                    self.assertEqual(result.returncode, 0, result.stderr[-2000:])
+            for file in (self.ROOT / "kube/clusters" / cluster / "bootstrap").rglob("*"):
+                if file.suffix not in (".toml", ".yaml"):
+                    continue
+                for ref in re.findall(r"(?:\.\./)+apps/[\w./-]*", file.read_text()):
+                    with self.subTest(file=str(file), ref=ref):
+                        self.assertTrue((file.parent / ref).exists())
+
+    def test_tasks_name_real_folders(self):
+        for path in re.findall(r"\$MISE_MONOREPO_ROOT/(kube/[\w./-]+)", (self.ROOT / "kube/clusters/tasks.toml").read_text()):
+            with self.subTest(path=path):
+                self.assertTrue((self.ROOT / path).exists())
+
+    def test_yaml_checks_find_a_problem(self):
+        """A comment (the script finds the folders itself) and a list with namespace.yaml in the wrong place."""
+        for script, text in (("check-yaml-comments.py", "---\n# A note.\nkind: ConfigMap\n"),
+                             ("normalize-yaml-order.py", "---\napiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - ../../a/ks.yaml\n  - ../../a/namespace.yaml\n")):
+            for folder in ("kube/apps/a/b/base", "kube/clusters/artemis/apps/a"):
+                with self.subTest(script=script, folder=folder), tempfile.TemporaryDirectory() as tmp:
+                    Path(tmp, "scripts").mkdir()
+                    shutil.copy(self.ROOT / "scripts" / script, Path(tmp, "scripts"))
+                    file = Path(tmp, folder, "kustomization.yaml")
+                    file.parent.mkdir(parents=True)
+                    file.write_text(text)
+                    check = ["--check", "kube"] if script.startswith("normalize") else []
+                    result = subprocess.run([self.ROOT / "hooks/python", f"scripts/{script}", *check], cwd=tmp, capture_output=True, text=True, timeout=60)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn(f"{folder}/kustomization.yaml", result.stdout + result.stderr)
+
+
 class LandPullRequestTests(unittest.TestCase):
-    OWN = "kube/clusters/artemis/apps/media/own"
-    MOVED_AWAY = "kube/base/other/old/app/a.yaml"
+    OWN = "kube/apps/media/own"
+    MOVED_AWAY = "kube/apps/other/old/base/a.yaml"
 
     def land(self, *, pr_number="7", checks=0, scenario="", moved="README.md", dirty=False, force="", late="",
              target="media/own", race_checks="", race_merge="", race_after="", head_ref="feat/tested",

@@ -36,7 +36,7 @@ releases:
           - pipefail
           - -c
           - >-
-            kubectl kustomize ../../apps/external-secrets/onepassword-connect/app
+            kubectl kustomize ../../../../apps/external-secrets/onepassword-connect/frostlink
             | yq -e 'select(.kind == "ClusterSecretStore")'
             | kubectl apply --server-side --field-manager=kustomize-controller --filename=-
         events:

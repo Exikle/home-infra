@@ -8,7 +8,7 @@
 | `edge-gateway`     | `network` | `10.10.99.90` | `*.frostlink.dev`, `*.dcunha.io`, `dcunha.io` | Public via towonel on frostlink + LAN | Every public service   |
 | `external-gateway` | `network` | `10.10.99.97` | `*.dcunha.io`                                 | Nothing upstream                      | Nothing. No new routes |
 
-All three gateways are in `kube/clusters/artemis/apps/network/envoy-gateway/app/envoy.yaml`.
+All three gateways are in `kube/apps/network/envoy-gateway/artemis/envoy.yaml`.
 `external-gateway` was the Cloudflare-tunnel path. The team retired the tunnel (`06a0fe138`) after
 every public `*.dcunha.io` app moved to `edge-gateway`. The gateway still exists. It carries only
 the shared `https-redirect`.
@@ -107,7 +107,7 @@ Two routes for one app are correct only for different hostnames (the jellyfin ex
 Never use one route with two parents.
 
 The one correct route with two parents in the tree is `https-redirect` in
-`kube/clusters/artemis/apps/network/envoy-gateway/app/envoy.yaml`. It attaches to the `http`
+`kube/apps/network/envoy-gateway/artemis/envoy.yaml`. It attaches to the `http`
 listener of all three gateways (`edge-gateway`, `external-gateway`, `internal-gateway`). It carries
 no hostnames, so it makes no DNS record.
 
@@ -133,7 +133,7 @@ CRD is a leftover.
 
 `garage.dcunha.io` is the Garage S3 store on atlas (`terraform.md` § Garage on atlas). It is public
 on `edge-gateway`, so Frostlink can write its barman backups there. The files are in
-`kube/clusters/artemis/apps/external-endpoints/services/app/garage/`.
+`kube/apps/external-endpoints/services/artemis/garage/`.
 
 - The path picks the backend. `/ui/`, `/v2`, `/oauth2/callback` and `/logout` go to the admin port
   (3903), behind Zitadel SSO (`app-admin`). `/` with an `Accept` header that contains `text/html`
@@ -452,7 +452,7 @@ All of them run `--policy=sync`. They delete anything that they think they own a
 
 ## CoreDNS
 
-Manifest: `kube/clusters/artemis/apps/kube-system/coredns/app/helmrelease.yaml`. It is the upstream
+Manifest: `kube/apps/kube-system/coredns/artemis/helmrelease.yaml`. It is the upstream
 coredns chart with the home-operations plugin chain. The two `template` plugins between `autopath`
 and `forward` are ours, and the cluster depends on them. Their reasons live here, not in the
 manifest.
@@ -528,7 +528,7 @@ uses `${...}`, so it does not touch them either.
 
 ```bash
 helm template coredns oci://ghcr.io/coredns/charts/coredns --version <ver> \
-  -f <(yq eval '.spec.values' kube/clusters/artemis/apps/kube-system/coredns/app/helmrelease.yaml) \
+  -f <(yq eval '.spec.values' kube/apps/kube-system/coredns/artemis/helmrelease.yaml) \
   --show-only templates/configmap.yaml
 ```
 

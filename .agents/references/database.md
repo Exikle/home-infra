@@ -84,16 +84,16 @@ The test passes when `restartCount` on both bridges does not change after Postgr
 - The server CA carries `nameConstraints`. Apps dial `postgres-19-rw.database.svc`, covered by
   `.database.svc`; the short `-r`, `-ro` and `-rw` names are listed for in-cluster tools. A new
   Cluster name needs its short names added in
-  `kube/base/cert-manager/postgres-ca/app/server-ca.yaml`.
+  `kube/apps/cert-manager/postgres-ca/base/server-ca.yaml`.
 - `spec.monitoring.enablePodMonitor` is deprecated in the CNPG API itself
   (`kubectl explain cluster.spec.monitoring.enablePodMonitor --context frostlink`). The
-  `PodMonitor` is written by hand in `kube/base/database/postgres/cluster/podmonitor.yaml`. Do not
+  `PodMonitor` is written by hand in `kube/apps/database/postgres/base/cluster/podmonitor.yaml`. Do not
   bring the field back.
 
 ## The shared Dragonfly has no consumers
 
 `Dragonfly/dragonfly` in `database` is the cache and queue half of the shared data layer
 (`frostlink.md` § Database and cache). To find its consumers, run
-`grep -rn 'dragonfly.database' kube/clusters/frostlink`. Today the command finds none. The rules
+`grep -rn 'dragonfly.database' kube/apps/*/*/{base,frostlink}`. Today the command finds none. The rules
 for DB indexes, including the reserved index 0, are in `postgres-dragonfly.md` § Onboarding an app
 onto shared Dragonfly, which wins.

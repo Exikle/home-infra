@@ -1,6 +1,6 @@
 # CLIProxyAPI subscription access
 
-`kube/clusters/artemis/apps/cortex/cliproxyapi` runs CLIProxyAPI. It serves the Claude and Codex
+`kube/apps/cortex/cliproxyapi` runs CLIProxyAPI. It serves the Claude and Codex
 subscriptions through their model APIs. See the [upstream project](https://github.com/router-for-me/CLIProxyAPI).
 
 ## What uses it
@@ -81,7 +81,7 @@ It refreshes the access token in that file. The kopiur component backs up the vo
 (`kopiur.md`).
 
 To see the configured image tag, run
-`rg 'eceasy/cli-proxy-api' -A1 kube/clusters/artemis/apps/cortex/cliproxyapi/app/helmrelease.yaml`.
+`rg 'eceasy/cli-proxy-api' -A1 kube/apps/cortex/cliproxyapi/artemis/helmrelease.yaml`.
 
 ## Add or renew a login
 

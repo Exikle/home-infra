@@ -99,36 +99,40 @@ fi
 
 # Set overlap to the files that changed between two commits and belong to what was tested.
 find_overlap() {
-    local changed gone patterns shared t c nsks found ksfile kpath
+    local changed gone patterns shared whole t c other nsks found ksfile kpath
     changed="$(git_main diff --no-renames --name-only "$1" "$2")"
     # Git carries an edit on main along to the new place of a file that the branch moved.
     gone="$(git_main diff --no-renames --diff-filter=D --name-only "$base" "$usage_branch" -- kube/)"
     # The FluxInstance patches every Kustomization that the root applies.
-    patterns=(kube/components/ kube/base/flux-system/flux-instance/)
+    patterns=(kube/components/ kube/apps/flux-system/flux-instance/base/ kube/apps/flux-system/flux-instance/ks.yaml)
     shared=flux-system
+    whole=""
     for t in "${targets[@]}"; do
         c="${t%%:*}"; nsks="${t#*:}"
         shared+="|${nsks%/*}"
-        patterns+=("kube/clusters/$c/components/" "kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/flux-system/base/" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml")
-        if [[ "$nsks" == flux-system/flux-system ]]; then
+        patterns+=("kube/clusters/$c/flux/" "kube/clusters/$c/apps/kustomization.yaml" "kube/clusters/$c/apps/flux-system/base/" "kube/clusters/$c/apps/${nsks%/*}/kustomization.yaml")
+        if [[ "$nsks" == flux-system/flux-system || "$nsks" == flux-system/base ]]; then
             patterns+=("kube/clusters/$c/apps/" kube/base/)
+            other=artemis; [[ "$c" != artemis ]] || other=frostlink
+            whole+="${whole:+ }$other"
             continue
         fi
-        found="$(find "$dir/kube/clusters/$c/apps/${nsks%/*}" "$dir/kube/base/${nsks%/*}" -name ks.yaml -print0 2>/dev/null \
+        found="$(find "$dir/kube/apps/${nsks%/*}"/*/ks.yaml "$dir/kube/apps/${nsks%/*}"/*/"$c"/ks.yaml -print0 2>/dev/null \
             | xargs -0 -r yq -r "select(.kind == \"Kustomization\" and .metadata.name == \"${nsks#*/}\" and .spec.path) | filename + \" \" + .spec.path" \
             | head -1 || true)"
         [[ -n "$found" ]] || mise run //:log fatal "Cannot find the path of the Kustomization" target "$t"
         ksfile="${found% *}"; kpath="${found##* }"
         kpath="${kpath//\$\{CLUSTER\}/$c}"
         ksfile="${ksfile#"$dir"/}"
-        [[ "$ksfile" != kube/base/* ]] || ksfile="${ksfile%ks.yaml}"
-        patterns+=("$ksfile" "${kpath#./}/")
+        patterns+=("$ksfile" "${ksfile%"${ksfile#kube/apps/*/*/}"}base/" "${kpath#./}/")
     done
-    # check-kube-menus.py keeps each shared app in its own kube/base/<ns>/<app>/.
-    # Above those folders, the menu of another namespace cannot change what was tested.
+    # check-kube-menus.py keeps each app in its own kube/apps/<ns>/<app>/.
+    # Above those folders, the list of another namespace cannot change what was tested.
     overlap="$(printf '%s\n' "$changed" | while read -r f; do
-        if [[ "$f" =~ ^kube/base/(($shared)/)?[^/]+$ ]] || grep -qxF -- "$f" <<<"$gone"; then echo "$f"; continue; fi
-        for p in "${patterns[@]}"; do [[ "$f" == "$p"* ]] && echo "$f" && break; done
+        if [[ "$f" =~ ^kube/(apps|base)/(($shared)/)?[^/]+$ ]] || grep -qxF -- "$f" <<<"$gone"; then echo "$f"; continue; fi
+        for p in "${patterns[@]}"; do [[ "$f" == "$p"* ]] && echo "$f" && continue 2; done
+        # The root and base reach every app, but not the folders of the other cluster.
+        for other in $whole; do [[ "$f" == kube/apps/* && ! "$f" =~ ^kube/apps/[^/]+/[^/]+/$other/ ]] && echo "$f" && break; done
     done || true)"
 }
 
@@ -180,7 +184,8 @@ mise run //:log info "On main" sha "$sha"
 resume_hint() { for c in $clusters; do echo "  mise run //kube/clusters/$c:resume-ks <ns> <ks> for each target, after the root and base applied $sha or a later commit"; done; }
 declare -A unchanged=()
 for c in $clusters; do
-    if [[ -z "$(git_main diff --no-renames --name-only "$before" "$sha" -- kube/base/ kube/components/ "kube/clusters/$c/"{apps,components,flux}/)" ]]; then
+    other=artemis; [[ "$c" != artemis ]] || other=frostlink
+    if [[ -z "$(git_main diff --no-renames --name-only "$before" "$sha" -- kube/apps/ kube/base/ kube/components/ "kube/clusters/$c/"{apps,flux}/ ":(exclude,glob)kube/apps/*/*/$other/**")" ]]; then
         unchanged["$c"]=yes
         mise run //:log info "Commit changes nothing in the artifact, skipping the wait" cluster "$c"
         continue

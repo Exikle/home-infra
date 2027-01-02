@@ -6,6 +6,5 @@ namespace: miroir-system
 
 components:
   - ../../../../components/alerts
-
 resources:
-  - ./miroir/ks.yaml
+  - ../../../../apps/miroir-system/miroir/ks.yaml

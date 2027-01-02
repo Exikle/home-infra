@@ -54,25 +54,22 @@ Make sure that you have these before you continue:
 - Namespace (for example `media`)
 - Fix mode: report only, or apply fixes in place
 
-Derive the root path: `kube/clusters/<cluster>/apps/<namespace>/<app>/`
+Derive the root path: `kube/apps/<namespace>/<app>/`
 
 ---
 
 ## Step 2: Read All Manifests
 
 ```bash
-find kube/clusters/<cluster>/apps/<namespace>/<app> -type f | sort
-cat kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml
-cat kube/clusters/<cluster>/apps/<namespace>/<app>/ks.yaml
-cat kube/clusters/<cluster>/apps/<namespace>/<app>/app/kustomization.yaml
-cat kube/clusters/<cluster>/apps/<namespace>/<app>/app/helmrelease.yaml
+find kube/apps/<namespace>/<app> -type f | sort
+cat kube/base/<namespace>/kustomization.yaml kube/clusters/<cluster>/apps/<namespace>/kustomization.yaml
+cat kube/apps/<namespace>/<app>/ks.yaml
 ```
 
-A shared app has its `ks.yaml` and manifests in `kube/base/<namespace>/<app>/`. Read those too.
 Read the files before you evaluate them. Do not guess their contents.
 
-Read every file that `find` listed, not only the four named above. Non-standard kinds live flat in
-`app/`. Examples: an `externalsecret.yaml`, a `securitypolicy.yaml`, an `oidcclient.yaml`, a
+Read every file that `find` listed, not only the `ks.yaml`. Non-standard kinds live flat in
+the folder of the app part. Examples: an `externalsecret.yaml`, a `securitypolicy.yaml`, an `oidcclient.yaml`, a
 `resourceclaimtemplate.yaml`, a `resources/` directory of config files. If `find` shows a file that
 the list does not name, read it and say so in the report. A file that you did not read is a file
 that you did not check.
@@ -87,7 +84,7 @@ Read each checklist module and work through every item. Mark each one PASS, FAIL
 | ------------------------------------- | ----------------------------------------------------- |
 | Directory structure                   | `.agents/skills/modules/checklists/directory.md`      |
 | `ks.yaml`                             | `.agents/skills/modules/checklists/ks.md`             |
-| `app/helmrelease.yaml`                | `.agents/skills/modules/checklists/helmrelease.md`    |
+| `helmrelease.yaml`                    | `.agents/skills/modules/checklists/helmrelease.md`    |
 | ExternalSecret (inline or standalone) | `.agents/skills/modules/checklists/externalsecret.md` |
 | YAML sorting (all files)              | `.agents/skills/modules/checklists/yaml-sorting.md`   |
 | Advisory (optimizations)              | `.agents/skills/modules/checklists/advisory.md`       |
@@ -123,7 +120,7 @@ This is a local build, not a cluster call. It touches nothing.
 Then check the field order with the same script that the `yaml-order` hook runs. It only reads:
 
 ```bash
-hooks/python scripts/normalize-yaml-order.py --check kube/clusters/<cluster>/apps/<namespace>/<app>
+hooks/python scripts/normalize-yaml-order.py --check kube/apps/<namespace>/<app>
 ```
 
 A non-zero exit is a FAIL against the yaml-sorting checklist. The script names each file that is

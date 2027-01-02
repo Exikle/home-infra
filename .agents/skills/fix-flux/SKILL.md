@@ -71,11 +71,11 @@ Fix:
 ### Kustomization Not Reconciling
 
 First, look up the exact Kustomization name. It is the `metadata.name` in `ks.yaml`. It is not
-always `<namespace>-<app>`. A shared app has its `ks.yaml` in `kube/base/`. Everything that
-only one cluster runs has it in that cluster's tree:
+always `<namespace>-<app>`. It is in the app folder, or in a cluster folder of
+the app when only that cluster has it:
 
 ```bash
-rg -n "^  (name|path):" kube -g '**/<namespace>/<app>/ks.yaml'
+rg -n "^  (name|path):" kube -g '**/<namespace>/<app>/**/ks.yaml'
 flux describe kustomization <ks-name> -n <namespace>
 ```
 

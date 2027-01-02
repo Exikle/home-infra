@@ -178,7 +178,7 @@ as the package `python/cpython`, and `matchPackageNames` matches that package na
 ### Gotenberg — hold below 9
 
 Paperless sends its PDF work to the Gotenberg sidecar
-(`kube/clusters/artemis/apps/media/paperless/gotenberg/`). Gotenberg 9 removes the
+(`kube/apps/media/paperless/artemis/gotenberg/`). Gotenberg 9 removes the
 `/forms/pdfengines/merge` route that the mail parser of Paperless calls. It also refuses the
 `pdfa` form field that Paperless sends for PDF/A output. So a merge of 9.x breaks mail import
 and PDF/A conversion. kritika found both on #3360 (8.40.0 ➔ 9.10.3), which was closed.
@@ -232,7 +232,7 @@ Without the guard, 0.x minors on core infrastructure automerge to production una
 
 `cluster.json` makes one exception. The 0.x minors of the VictoriaMetrics charts, flux-operator
 and flux-instance automerge. These publishers ship a 0.x minor almost every week, and the open PRs
-piled up. Both clusters get the exception, because these charts live in `kube/base/`. Every other
+piled up. Both clusters get the exception, because these charts live in the `base/` folder of their app. Every other
 0.x package keeps the guard.
 
 The labels do not follow that split. The `type/*` labels come from the `packageRules` of
@@ -331,7 +331,7 @@ queue grew (2026-11-21). A ticked rebase box in the PR body overrides the window
 
 The operator runs one cron schedule per RenovateJob, in UTC. So each group of repos that needs its
 own pace gets its own job. The three jobs live in
-`kube/clusters/artemis/apps/kube-system/renovate-operator/jobs/`. They share the `default`
+`kube/apps/kube-system/renovate-operator/artemis/jobs/`. They share the `default`
 RenovateJobTemplate, which holds the image, the provider, the secret and the webhook.
 
 | Job              | Repos                                                                 | Schedule (UTC)                      |
@@ -556,7 +556,7 @@ is in `lib/util/template/index.ts`.
 kritika reviews every pull request on this repo (#3334). It runs on Artemis in the `kritika`
 namespace. It acts on Forgejo as `dusk-bot`, through a Generic JWT authorized integration of that
 user. Its repo rules are in `.kritika.yaml`. Its instance configuration is in the HelmRelease under
-`kube/clusters/artemis/apps/kritika/`.
+`kube/apps/kritika/`.
 
 kritika posts a summary comment, inline findings, and a commit status named `Kritika / Review`.
 
@@ -686,7 +686,7 @@ hosts trigger it here:
 - `registry.dcunha.io` (hostType `docker`, Artemis only).
 
 The grant lives in `RENOVATE_HOST_RULES`, in the template of the `renovate-secret` ExternalSecret
-(`kube/clusters/artemis/apps/kube-system/renovate-operator/jobs/externalsecret.yaml`). It is not in
+(`kube/apps/kube-system/renovate-operator/artemis/jobs/externalsecret.yaml`). It is not in
 `.renovaterc.json5`. The same value also gives Renovate a login for `ghcr.io`, with the GitHub
 token. Without that login, a single 429 from ghcr.io stops the whole run before the merge step.
 The grant part is:
@@ -722,7 +722,7 @@ over waiting for v45. Also, if the team missed an internal host, enforcement sto
 ## Where Artemis and Frostlink deliberately differ
 
 Frostlink's rules match `kube/clusters/frostlink/**` only. They do not apply to shared apps
-under `kube/base/`, even though Frostlink runs them too.
+under an app's `base/`, even though Frostlink runs them too.
 
 | Rule                       | Artemis and shared paths                                    | Frostlink paths                                                            |
 | -------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -730,7 +730,7 @@ under `kube/base/`, even though Frostlink runs them too.
 | Talos and Kubernetes       | Shared hand-merge guard                                     | Same guard, plus a 7-day release-age hold                                  |
 | Branch creation            | 00:00–03:59 Toronto time, unless another rule sets a window | At any time, subject to release-age holds                                  |
 
-CNPG lives in `kube/base/`. The shared cluster preset holds CNPG updates for hand merge. There
+The CNPG chart lives in the `base/` folder of its app. The shared cluster preset holds CNPG updates for hand merge. There
 is no Frostlink-only CNPG group or Saturday window.
 
 ---
@@ -742,7 +742,7 @@ Frostlink has no Renovate configuration of its own. Its rules sit in `.renovate/
 only the reasons. The two cluster presets and the guards above apply to both clusters.
 
 - Single node. A merged tuppr bump reboots the only node, and there is nowhere to drain to. So the
-  tuppr upgrade files (`kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/`) never
+  tuppr upgrade files (`kube/apps/tuppr-system/tuppr/frostlink/upgrades/`) never
   automerge, and they wait 7 days. The never-automerge rule must stay after the broad automerge
   rules, because later `packageRules` win. The Frostlink pins use their own Talos and Kubernetes
   groups.

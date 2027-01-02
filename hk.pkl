@@ -5,7 +5,7 @@ import "package://github.com/jdx/hk/releases/download/v2.17.0/hk@2.17.0#/Builtin
 // `hk check --all` / `hk fix --all` run the same steps by hand. Steps run in parallel, so
 // anything that rewrites a file another step also rewrites is ordered with `depends`.
 
-local yaml_k8s = List("kube/base/**/*.{yml,yaml}", "kube/components/**/*.{yml,yaml}", "kube/clusters/artemis/apps/**/*.{yml,yaml}", "kube/clusters/artemis/components/**/*.{yml,yaml}", "kube/clusters/artemis/flux/**/*.{yml,yaml}", "kube/clusters/frostlink/apps/**/*.{yml,yaml}", "kube/clusters/frostlink/components/**/*.{yml,yaml}", "kube/clusters/frostlink/flux/**/*.{yml,yaml}")
+local yaml_k8s = List("kube/apps/**/*.{yml,yaml}", "kube/base/**/*.{yml,yaml}", "kube/components/**/*.{yml,yaml}", "kube/clusters/artemis/apps/**/*.{yml,yaml}", "kube/clusters/artemis/flux/**/*.{yml,yaml}", "kube/clusters/frostlink/apps/**/*.{yml,yaml}", "kube/clusters/frostlink/flux/**/*.{yml,yaml}")
 
 local linters = new Mapping<String, Step> {
   // --- Hygiene ---------------------------------------------------------------------------
@@ -71,14 +71,13 @@ local linters = new Mapping<String, Step> {
 
   // No prose comments in manifests (AGENTS.md, yaml-conventions.md § No Comments in Manifests).
   ["yaml-comments"] {
-    glob = List("kube/base/**/*.yaml", "kube/components/**/*.yaml", "kube/clusters/*/apps/**/*.yaml", "kube/clusters/*/components/**/*.yaml", "kube/clusters/*/flux/**/*.yaml")
+    glob = List("kube/apps/**/*.yaml", "kube/base/**/*.yaml", "kube/components/**/*.yaml", "kube/clusters/*/apps/**/*.yaml", "kube/clusters/*/flux/**/*.yaml")
     check = "python3 scripts/check-yaml-comments.py {{files}}"
   }
 
-  // Namespace menus under kube/ (#3333): every base app is listed, every app folder is listed,
-  // every entry exists, base apps with extras list them, no commented-out entries.
+  // The lists and app folders under kube/ (#3333): every app is listed, every entry exists, and a
+  // cluster folder exists exactly when that cluster runs the app. No glob, for the reason below.
   ["kube-menus"] {
-    glob = List("kube/**/kustomization.yaml", "kube/**/kustomization.yml", "kube/**/Kustomization", "kube/**/ks.yaml", "kube/**/cluster-vars.yaml")
     check = "hooks/python scripts/check-kube-menus.py"
   }
 
@@ -89,11 +88,11 @@ local linters = new Mapping<String, Step> {
 
   // The two copies of the Flux defaults stay equal (#4040, flux-patterns.md § Defaults).
   ["flux-defaults"] {
-    glob = List("scripts/check-flux-defaults.py", "kube/clusters/*/apps/flux-system/base/ks.yaml", "kube/components/flux-defaults/kustomization.yaml", "kube/base/flux-system/flux-instance/app/helmrelease.yaml")
+    glob = List("scripts/check-flux-defaults.py", "kube/clusters/*/apps/flux-system/base/ks.yaml", "kube/components/flux-defaults/kustomization.yaml", "kube/apps/flux-system/flux-instance/base/helmrelease.yaml")
     check = "hooks/python scripts/check-flux-defaults.py"
   }
   ["render-flux-defaults"] {
-    glob = List("kube/clusters/tasks.toml", "scripts/*render-flux-ks.sh", "kube/components/flux-defaults/kustomization.yaml", "kube/base/flux-system/flux-instance/app/helmrelease.yaml")
+    glob = List("kube/clusters/tasks.toml", "scripts/*render-flux-ks.sh", "kube/components/flux-defaults/kustomization.yaml", "kube/apps/flux-system/flux-instance/base/helmrelease.yaml")
     check = "bash scripts/test-render-flux-ks.sh"
   }
 

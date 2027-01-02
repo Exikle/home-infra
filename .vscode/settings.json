@@ -79,7 +79,7 @@
     "vs-kubernetes.knownKubeconfigs": ["/home/exikle/.kube/config"]
   },
   "yaml.schemas": {
-    "kubernetes": "./kube/clusters/*/**/*.yaml"
+    "kubernetes": ["./kube/apps/**/*.yaml", "./kube/clusters/*/**/*.yaml"]
   },
   "yaml.validate": false,
   "[jinja-yaml]": {

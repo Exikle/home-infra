@@ -3,9 +3,7 @@
   customManagers: [
     {
       customType: "regex",
-      managerFilePatterns: [
-        "kube/clusters/artemis/apps/observability/cluster-ingest/app/vmauth.yaml",
-      ],
+      managerFilePatterns: ["kube/apps/observability/cluster-ingest/artemis/vmauth.yaml"],
       matchStrings: [
         "repository: (?<depName>\\S+)\\n\\s+tag: (?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
       ],
@@ -13,9 +11,7 @@
     },
     {
       customType: "regex",
-      managerFilePatterns: [
-        "kube/clusters/artemis/apps/observability/cluster-ingest/app/vmauth.yaml",
-      ],
+      managerFilePatterns: ["kube/apps/observability/cluster-ingest/artemis/vmauth.yaml"],
       matchStrings: [
         "configReloaderImage: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
       ],
@@ -26,7 +22,7 @@
   packageRules: [
     {
       description: "cluster-ingest: never automerge the config-reloader. It must match the VictoriaMetrics operator version",
-      matchFileNames: ["kube/clusters/artemis/apps/observability/cluster-ingest/app/vmauth.yaml"],
+      matchFileNames: ["kube/apps/observability/cluster-ingest/artemis/vmauth.yaml"],
       matchPackageNames: ["docker.io/victoriametrics/operator"],
       automerge: false,
       prBodyNotes: [

@@ -77,8 +77,8 @@ spec:
           name: _
         spec:
           components:
-            - ../../../../../../components/kopiur
-            - ../../../../../../components/kopiur/pvc
+            - ../../../../../components/kopiur
+            - ../../../../../components/kopiur/pvc
           postBuild:
             substitute:
               APP: server-volume-victoria-metrics-server-0

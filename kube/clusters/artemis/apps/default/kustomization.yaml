@@ -6,13 +6,12 @@ namespace: default
 
 components:
   - ../../../../components/alerts
-  - ../../components/oidc/clients
+  - ../../../../components/oidc/clients
   - ../../../../components/postgres/roles
-
 resources:
-  - ./atuin/ks.yaml
-  - ./glance/ks.yaml
-  - ./komga/ks.yaml
-  - ./printbuddy/ks.yaml
-  - ./sparkyfitness/ks.yaml
-  - ./xbrowsersyncgo/ks.yaml
+  - ../../../../apps/default/atuin/ks.yaml
+  - ../../../../apps/default/glance/ks.yaml
+  - ../../../../apps/default/komga/ks.yaml
+  - ../../../../apps/default/printbuddy/ks.yaml
+  - ../../../../apps/default/sparkyfitness/ks.yaml
+  - ../../../../apps/default/xbrowsersyncgo/ks.yaml

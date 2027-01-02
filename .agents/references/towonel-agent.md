@@ -9,13 +9,13 @@ Artemis publishes no hostname through towonel. The Envoy on frostlink terminates
 public name and runs CrowdSec. It then encrypts the traffic again and sends it to Artemis over one
 towonel TCP service.
 
-| Part           | Value                                                                |
-| -------------- | -------------------------------------------------------------------- |
-| Service name   | `artemis-backhaul`                                                   |
-| Edge port      | `15001`                                                              |
-| Origin         | `edge-gateway.network.svc.cluster.local:443`                         |
-| Defined in     | `TOWONEL_AGENT_TCP_SERVICES` in `towonel-agent/app/helmrelease.yaml` |
-| frostlink side | the `home-backhaul` app in the `towonel` namespace on frostlink      |
+| Part           | Value                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| Service name   | `artemis-backhaul`                                                                         |
+| Edge port      | `15001`                                                                                    |
+| Origin         | `edge-gateway.network.svc.cluster.local:443`                                               |
+| Defined in     | `TOWONEL_AGENT_TCP_SERVICES` in `kube/apps/network/towonel-agent/artemis/helmrelease.yaml` |
+| frostlink side | the `home-backhaul` app in the `towonel` namespace on frostlink                            |
 
 The agent connects out over iroh QUIC (UDP 51820 on frostlink) and keeps the connection open.
 Artemis opens no inbound port.
@@ -34,7 +34,7 @@ Artemis opens no inbound port.
 
 The agent is app-template (`git.ow-ops.eu/towonel/towonel-agent` image), not the upstream chart. Its
 configuration is `TOWONEL_AGENT_*` environment variables plus `TOWONEL_INVITE_TOKEN`. To find the versions, run
-`grep -h 'tag:' kube/clusters/artemis/apps/network/towonel-agent/app/*.yaml`.
+`grep -h 'tag:' kube/apps/network/towonel-agent/artemis/*.yaml`.
 
 Both clusters live in this repo. The interface between the two towonel sides is one invite token
 and the backhaul port.
@@ -64,8 +64,8 @@ frostlink, which checks them over the backhaul, and LAN clients. So a certificat
 public name belongs to frostlink, unless the backhaul check fails.
 
 `frostlink-dev-tls` in `network` is imported from 1Password. It is not issued here. Its import is
-`kube/clusters/artemis/apps/network/certificates/import/externalsecret.yaml`. The import of
-`dcunha-io-tls` is in `kube/base/network/certificates/import/`. To import another cert, copy the
+`kube/apps/network/certificates/artemis/import/externalsecret.yaml`. The import of
+`dcunha-io-tls` is in `kube/apps/network/certificates/base/import/`. To import another cert, copy the
 shape of the frostlink one, not the `dcunha-io-tls` one. The two imports differ:
 
 - The frostlink import keeps the ExternalSecret defaults (`refreshInterval` 1h,
@@ -82,7 +82,7 @@ metrics do not cover it.
 The records for the public names are grey, and they point at `edge.frostlink.dev`. The Envoy on
 frostlink answers there. A proxied record sends the connection to Cloudflare instead.
 
-- dcunha.io: `external-dns-edge` (`kube/clusters/artemis/apps/network/edge-dns/`) writes one grey
+- dcunha.io: `external-dns-edge` (`kube/apps/network/edge-dns/`) writes one grey
   CNAME for each `edge-gateway` route. It reads only `edge-dns.kubernetes.io/` annotations
   (`--annotation-prefix`). So `external-dns-unifi` can keep the standard
   `external-dns.kubernetes.io/target: edge.dcunha.io` for the LAN. To see the configuration, run
@@ -138,7 +138,7 @@ HelmRelease (`dataFrom.extract.key: towonel`). The agent reads it as a `secretKe
 
 ## Shape
 
-`kube/clusters/artemis/apps/network/towonel-agent/` holds `ks.yaml`, plus `app/` with
+`kube/apps/network/towonel-agent/` holds `ks.yaml`, plus `artemis/` with
 `helmrelease.yaml` and `dnsendpoint.yaml`. The agent is stateless: no PVC and
 no kopiur. The invite token is all of its state.
 
@@ -209,7 +209,7 @@ feel worse than direct play.
 
 1. Make sure that `towonel_edge_active_sessions` on the frostlink edge is at least 1 while the
    agent runs.
-2. Make sure that the frostlink `TowonelEdgeNoSessions` alert (`app/prometheusrule-edge.yaml`) is
+2. Make sure that the frostlink `TowonelEdgeNoSessions` alert (`frostlink/prometheusrule-edge.yaml`) is
    on. It is the only alert for a dead tunnel. Leave it on.
 3. Run `curl -sI https://<name>.dcunha.io` from outside. Make sure that it answers and that the
    certificate is the frostlink one.

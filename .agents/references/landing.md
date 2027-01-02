@@ -11,16 +11,18 @@ PR. The examples use Artemis. For Frostlink, use the same tasks under `//kube/cl
 clean, and the main checkout is on `main` and clean. If `origin/main` moved, it rebases the branch.
 It stops with "main moved under your test, re-test" when the new commits touch:
 
-- the `ks.yaml`, path or namespace `kustomization.yaml` of a tested Kustomization, or its
-  `kube/base/<ns>/<app>/` folder if it is a shared app
-- `components/`, `flux/`, `apps/kustomization.yaml` or `apps/flux-system/base/` of a target's cluster
-- `kube/components/`, or `kube/base/flux-system/flux-instance/`, which patches every Kustomization
-- a file directly in `kube/base/`, `kube/base/flux-system/` or a target's `kube/base/<ns>/`
+- the `ks.yaml`, path or namespace `kustomization.yaml` of a tested Kustomization, or the `base/` of
+  its app
+- `flux/`, `apps/kustomization.yaml` or `apps/flux-system/base/` of a target's cluster
+- `kube/components/`, or the `ks.yaml` or `base/` of `kube/apps/flux-system/flux-instance/`, which patches every Kustomization
+- a file directly in `kube/apps/` or `kube/base/`, or in their folder for `flux-system` or for the
+  namespace of a target
 - a file under `kube/` that your branch deleted or moved
-- anything in `kube/base/` when a target is the root or `base`, and anything in
-  `kube/clusters/<cluster>/apps/` when it is the root
+- anything in `kube/base/`, `kube/clusters/<cluster>/apps/` or `kube/apps/` when a target is the root
+  or `base`, except the app folders of the other cluster
 
-A change to another shared app, or to the menu of another namespace, does not stop it. `--force`
+A change to another app, to the other cluster's folder of the same app, or to the list of another
+namespace, does not stop it. `--force`
 skips that stop. `land` also stops before the push when the root or `base` is suspended and is not
 one of the targets, because another session owns that pause. It waits up to 15 minutes for the
 artifact of each cluster. If the OCIRepository goes `Ready=False`, or the `Push OCI Artifact` run
@@ -128,7 +130,7 @@ After step 5, run `mise run //:wt:rm <type>/<slug>`.
 
 Wait for the `Push OCI Artifact` run on your commit to go green. It is one workflow with an
 `Artemis` job and a `Frostlink` job. A cluster's job runs when its `apps/`, `components/` or `flux/`
-changed, and both run when `kube/base/` or `kube/components/` changed. A skipped job did not
+changed, and both run when something that both clusters read changed (`ci.md`). A skipped job did not
 run. Then run `mise run //kube/clusters/artemis:sync-flux ocirepo flux-system` until the
 artifact carries your commit:
 

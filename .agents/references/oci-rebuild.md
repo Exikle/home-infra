@@ -198,9 +198,9 @@ namespace under `kube/clusters/frostlink/apps/`. After that, it applies the CRDs
 These three are not in `kube/clusters/frostlink/bootstrap/helmfile.d/01-apps.yaml`.
 `mise run //kube/clusters/frostlink/bootstrap:cni` installs all three directly with
 `helm upgrade --install`, one per iteration. `phase2` runs it between `base` and `apps`. The task
-reads `chart` and `version` from `spec.chart.spec` in the `helmrelease.yaml` of each app. It looks in the folder of
-this cluster first, then in `kube/base/`. It reads `values` from the `helmrelease.yaml` of the app,
-merged with the `app/values.yaml` of the cluster app if that file exists. So the install at bootstrap always matches
+reads `chart` and `version` from `spec.chart.spec` in the `helmrelease.yaml` of each app. It looks in
+the `base/` folder of the app first, then in `frostlink/`. It reads `values` from the `helmrelease.yaml` of the app,
+merged with the `values.yaml` of its `frostlink/` folder if that file exists. So the install at bootstrap always matches
 what is checked in. Nothing is hard-coded, so nothing goes stale.
 
 The reason for not using helmfile (not checked again since the typed-document migration, and it

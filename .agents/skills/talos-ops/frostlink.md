@@ -59,7 +59,7 @@ a schematic ID, and never read it from a comment in a file.
 ## Upgrades
 
 tuppr owns upgrades. Edit the version in
-`kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/talosupgrade.yaml` (or
+`kube/apps/tuppr-system/tuppr/frostlink/upgrades/talosupgrade.yaml` (or
 `kubernetesupgrade.yaml`) and merge. The upgrade is full cluster downtime (`oci-talos.md` § Talos +
 Kubernetes Upgrades — owned by tuppr).
 

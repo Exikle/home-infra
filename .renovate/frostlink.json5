@@ -3,7 +3,7 @@
   packageRules: [
     {
       description: "Frostlink: container digests do not auto-merge by default, only trusted ones below",
-      matchFileNames: ["kube/clusters/frostlink/**"],
+      matchFileNames: ["kube/apps/*/*/frostlink/**", "kube/clusters/frostlink/**"],
       matchDatasources: ["docker"],
       matchUpdateTypes: ["digest"],
       matchPackageNames: ["!/home-operations/"],
@@ -14,7 +14,7 @@
     },
     {
       description: "Frostlink: auto-merge trusted container digests",
-      matchFileNames: ["kube/clusters/frostlink/**"],
+      matchFileNames: ["kube/apps/*/*/frostlink/**", "kube/clusters/frostlink/**"],
       matchDatasources: ["docker"],
       matchUpdateTypes: ["digest"],
       matchPackageNames: ["/home-operations/"],
@@ -23,23 +23,19 @@
     },
     {
       description: "Frostlink: update at any time, not only in the Artemis window",
-      matchFileNames: ["kube/clusters/frostlink/**"],
+      matchFileNames: ["kube/apps/*/*/frostlink/**", "kube/clusters/frostlink/**"],
       schedule: ["at any time"],
     },
     {
       description: "Use dated upstream releases for the Frostlink Talos Factory pin",
-      matchFileNames: [
-        "kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/talosupgrade.yaml",
-      ],
+      matchFileNames: ["kube/apps/tuppr-system/tuppr/frostlink/upgrades/talosupgrade.yaml"],
       matchDatasources: ["custom.talos-factory"],
       matchDepNames: ["siderolabs/talos"],
       overrideDatasource: "github-releases",
     },
     {
       description: "Use Sidero's published kubelet releases for the Frostlink tuppr pin",
-      matchFileNames: [
-        "kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/kubernetesupgrade.yaml",
-      ],
+      matchFileNames: ["kube/apps/tuppr-system/tuppr/frostlink/upgrades/kubernetesupgrade.yaml"],
       matchDepNames: ["ghcr.io/siderolabs/kubelet"],
       overrideDatasource: "github-releases",
       overridePackageName: "siderolabs/kubelet",
@@ -53,7 +49,7 @@
     },
     {
       description: "Frostlink: hold Talos for 7 days before opening the PR",
-      matchFileNames: ["kube/clusters/frostlink/**"],
+      matchFileNames: ["kube/apps/*/*/frostlink/**", "kube/clusters/frostlink/**"],
       matchPackageNames: ["siderolabs/talos"],
       groupName: "Frostlink Talos",
       minimumReleaseAgeBehaviour: "timestamp-required",
@@ -61,7 +57,7 @@
     },
     {
       description: "Never auto-merge tuppr-driven Talos or Kubernetes upgrades",
-      matchFileNames: ["kube/clusters/frostlink/apps/tuppr-system/tuppr/upgrades/**"],
+      matchFileNames: ["kube/apps/tuppr-system/tuppr/frostlink/upgrades/**"],
       automerge: false,
       minimumReleaseAge: "7 days",
       prBodyNotes: [
@@ -70,7 +66,7 @@
     },
     {
       description: "Frostlink: hold the Kubernetes group for 7 days before opening the PR",
-      matchFileNames: ["kube/clusters/frostlink/**"],
+      matchFileNames: ["kube/apps/*/*/frostlink/**", "kube/clusters/frostlink/**"],
       matchDepNames: [
         "/siderolabs\\/kubelet/",
         "/kube-apiserver/",

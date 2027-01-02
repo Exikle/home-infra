@@ -6,7 +6,6 @@ namespace: home-automation
 
 components:
   - ../../../../components/alerts
-  - ../../components/oidc/clients
-
+  - ../../../../components/oidc/clients
 resources:
-  - ./homebridge/ks.yaml
+  - ../../../../apps/home-automation/homebridge/ks.yaml

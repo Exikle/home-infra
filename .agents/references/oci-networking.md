@@ -7,7 +7,7 @@ detail of `external-gateway`:
 
 - It is the front door. Issue #3082 has the decision and the history. It owns the public 80
   and 443 of the node. The Envoy Service is `ClusterIP` with `externalIPs: [10.0.0.203]` (the
-  `envoyService.patch` in `envoy-gateway/app/envoy.yaml`). The kube-proxy replacement of Cilium
+  `envoyService.patch` in `envoy-gateway/frostlink/envoy.yaml`). The kube-proxy replacement of Cilium
   serves that address. See _The front door_ below.
 - TLS certs: `frostlink-dev-tls` and `dcunha-io-tls`. Both are imported or issued in `network`. See
   _Wildcard cert_ below. Envoy terminates TLS for both domains.
@@ -16,8 +16,8 @@ detail of `external-gateway`:
 - HTTPS listener: `allowedRoutes.namespaces.from: All`. Routes from all namespaces can attach.
 - `headscale` listener: TLS passthrough on the same port, for `headscale.frostlink.dev` only. See
   _Headscale ingress_.
-- CrowdSec runs on the whole gateway (`kube/clusters/frostlink/components/envoy/crowdsec`,
-  `crowdsec.md`). `kube/clusters/frostlink/components/envoy/response-hardening` adds the response
+- CrowdSec runs on the whole gateway (`kube/components/envoy/crowdsec`,
+  `crowdsec.md`). `kube/components/envoy/response-hardening` adds the response
   headers.
 
 Where a route is defined: `frostlink.md` § Apps, which wins.
@@ -26,8 +26,8 @@ Where a route is defined: `frostlink.md` § Apps, which wins.
 
 ### external-dns-cloudflare
 
-The app is shared: `kube/base/network/cloudflare-dns/`. What differs on Frostlink is in
-`kube/clusters/frostlink/apps/network/cloudflare-dns/`. The Deployment is named
+The app is shared: `kube/apps/network/cloudflare-dns/`. What differs on Frostlink is in
+`kube/apps/network/cloudflare-dns/`. The Deployment is named
 `external-dns-cloudflare`. Search for that name when you inspect the cluster. These flags cause
 trouble:
 
@@ -38,7 +38,7 @@ Frostlink does not set `--cloudflare-proxied`, so its records are grey (DNS-only
 at the node.
 
 The DNS target annotation on the gateway is `external-dns.kubernetes.io/target: external.frostlink.dev`.
-`DNSEndpoint/front-door` (`envoy-gateway/app/dnsendpoint.yaml`) makes `external.frostlink.dev` a
+`DNSEndpoint/front-door` (`envoy-gateway/frostlink/dnsendpoint.yaml`) makes `external.frostlink.dev` a
 CNAME to `edge.frostlink.dev`. `edge.frostlink.dev` is a grey A record to the public IP of the
 node. To test it, run `dig +short frostlink.dev @1.1.1.1`. A Cloudflare address (`104.x` or
 `172.64.x`) means that a record went orange.
@@ -77,12 +77,12 @@ cert-manager issues the `*.frostlink.dev` wildcard cert through Cloudflare DNS-0
 `Certificate`, cert-manager adopts the existing cert. If not, it requests a new one. Nothing sets the
 order, on purpose: a new domain has no 1Password item until its first cert exists, so with a
 `dependsOn` on the import it would never get that cert. Each cluster does this for its own domain,
-from `kube/base/network/certificates/`.
+from `kube/apps/network/certificates/base/`.
 
 Frostlink does not issue the `dcunha.io` cert. Artemis issues it (`Certificate/dcunha-io`), and an
 Artemis PushSecret writes it to the 1Password item `dcunha-io-tls`. On Frostlink, the
 `dcunha-io-tls` ExternalSecret in
-`kube/clusters/frostlink/apps/network/certificates/import/externalsecret.yaml` reads that item. So
+`kube/apps/network/certificates/frostlink/import/externalsecret.yaml` reads that item. So
 every public `*.dcunha.io` TLS handshake on Frostlink depends on Artemis renewing the cert. If
 Artemis stops renewing it, the Frostlink copy expires.
 
@@ -208,7 +208,7 @@ Talos rule must also allow it.
 ### Egress budget alerts
 
 `OciEgressBudgetHigh` (7 to 9 TB) and `OciEgressBudgetCritical` (over 9 TB) are in
-`kube/clusters/frostlink/apps/observability/victoria/alert/vmrule.yaml`. They watch the transmit bytes of `enp0s6` over 28d,
+`kube/apps/observability/victoria/frostlink/alert/vmrule.yaml`. They watch the transmit bytes of `enp0s6` over 28d,
 against the 10 TB Always Free allowance. `enp0s6` is the closest proxy for what Oracle bills. It
 over-counts, which is the safe direction.
 
@@ -239,7 +239,7 @@ the only break-glass path.
 ## Tailnet policy — Headscale
 
 Every device is on Headscale. No Tailscale SaaS tailnet remains. The policy is checked in at
-`kube/clusters/frostlink/apps/network/headscale/app/resources/policy.hujson`. It is mounted into
+`kube/apps/network/headscale/frostlink/resources/policy.hujson`. It is mounted into
 the Headscale pod at `/etc/headscale/policy.hujson`. § Headscale ingress says how clients reach the
 server. To list the live devices, run
 `kubectl --context frostlink -n network exec sts/headscale -c app -- headscale nodes list`. The

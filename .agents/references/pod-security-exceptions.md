@@ -5,10 +5,10 @@ app, and it wins. A few apps cannot run under it. This file records the reason f
 deviation. The manifests carry no comments (`yaml-conventions.md` § No Comments in Manifests). If
 a deviation has no recorded reason, someone will "fix" it back to the default and break the app.
 
-This file covers Artemis and `kube/base/`. The tree gives the current set, not a list here:
+This file covers every app that Artemis runs. The tree gives the current set, not a list here:
 
 ```bash
-grep -rlnE 'runAsNonRoot: false|readOnlyRootFilesystem: false|runAsUser: 0\b|privileged: true|hostNetwork: true|hostPID: true|allowPrivilegeEscalation: true|^\s+add:' kube/clusters/artemis/apps/ kube/base/
+grep -rlnE 'runAsNonRoot: false|readOnlyRootFilesystem: false|runAsUser: 0\b|privileged: true|hostNetwork: true|hostPID: true|allowPrivilegeEscalation: true|^\s+add:' kube/apps/*/*/{base,artemis}
 ```
 
 The command also lists files that are not pod security contexts (for example a `recyclarr.yml`

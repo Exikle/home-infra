@@ -1,12 +1,12 @@
 # Media Stack — home-infra
 
-`ls kube/clusters/artemis/apps/media/` is the roster. The tables below record only the role of
+`ls kube/apps/media/` is the roster. The tables below record only the role of
 each app, which the tree does not show. To read an image, run
-`grep -h -A1 'repository:' kube/clusters/artemis/apps/media/<app>/app/helmrelease.yaml`.
+`grep -rh -A1 'repository:' --include=helmrelease.yaml kube/apps/media/<app>`.
 
 ## Architecture
 
-These apps live in `kube/clusters/artemis/apps/media/`.
+These apps live in `kube/apps/media/`.
 
 ### Acquisition
 
@@ -61,7 +61,7 @@ metric. The set of apps that carry it changes, so this file does not list them. 
 commands:
 
 ```bash
-grep -rln 'components/zeroscaler' kube/clusters/artemis/apps/   # the tree
+grep -rln 'components/zeroscaler' kube/apps/   # the tree
 kubectl get hpa -A --context artemis                             # what is actually live
 ```
 
@@ -107,7 +107,7 @@ observability nicety, which wins.
   `ko` goes to the Korean Dramas profile and `/media/kdrama`. `zh|cn` goes to the Chinese Dramas
   profile and `/media/cdrama`. seerr skips the rules for anime TV, so anime keeps its own route.
   To list the rules, call `GET /api/v1/overrideRule`.
-- Recyclarr owns the quality profiles (`recyclarr/app/resources/recyclarr.yml`). The
+- Recyclarr owns the quality profiles (`recyclarr/artemis/resources/recyclarr.yml`). The
   configuration refers to them by TRaSH `trash_id`, not by name. A reference by name silently
   stops matching when the guide renames a profile. For example, `SQP-1 (2160p)` became
   `[SQP] SQP-1 (2160p)`, and its scores went to 0.
@@ -259,7 +259,7 @@ to `10.10.99.95` with `io.cilium/lb-ipam-ips`, and it sets `externalTrafficPolic
 - A dropped IRC network does not come back without help. A tracker restarts its IRC services,
   and the reconnect fails (for example with `SASL negotiation failed`). autobrr then holds the
   network in an error state and never tries again. The `irc-watchdog` CronJob runs every 15 min
-  (`app/resources/irc-watchdog.sh`). It uses its own API key, `AUTOBRR_WATCHDOG_API_KEY`, in the
+  (`artemis/resources/irc-watchdog.sh`). It uses its own API key, `AUTOBRR_WATCHDOG_API_KEY`, in the
   `autobrr` 1Password item. It restarts the networks that are unhealthy with a connection error.
   It fails if any network is still unhealthy after that. It never restarts a network that is only
   slow to join. A restart during a connect leaves the network stuck in `JoiningChannels`
@@ -494,7 +494,7 @@ live. `pv` slows the table data down, but not the index builds at the end.
 Media apps that need a database or a cache use the shared Postgres and Dragonfly in `database`,
 not their own. `postgres-dragonfly.md` wins, and its index registry is the list of Dragonfly
 users. To list the Postgres users, run
-`grep -rln 'components/postgres' kube/clusters/artemis/apps/media/`.
+`grep -rln 'components/postgres' kube/apps/media/`.
 
 ## TrueNAS NFS
 

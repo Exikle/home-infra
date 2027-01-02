@@ -7,13 +7,12 @@ namespace: matrix
 components:
   - ../../../../components/alerts
   - ../../../../components/postgres/roles
-
 resources:
-  - ./continuwuity/ks.yaml
-  - ./livekit-server/ks.yaml
-  - ./lk-jwt-service/ks.yaml
-  - ./mautrix-discord/ks.yaml
-  - ./mautrix-instagram/ks.yaml
-  - ./mautrix-meta/ks.yaml
-  - ./mautrix-signal/ks.yaml
-  - ./mautrix-whatsapp/ks.yaml
+  - ../../../../apps/matrix/continuwuity/ks.yaml
+  - ../../../../apps/matrix/livekit-server/ks.yaml
+  - ../../../../apps/matrix/lk-jwt-service/ks.yaml
+  - ../../../../apps/matrix/mautrix-discord/ks.yaml
+  - ../../../../apps/matrix/mautrix-instagram/ks.yaml
+  - ../../../../apps/matrix/mautrix-meta/ks.yaml
+  - ../../../../apps/matrix/mautrix-signal/ks.yaml
+  - ../../../../apps/matrix/mautrix-whatsapp/ks.yaml
